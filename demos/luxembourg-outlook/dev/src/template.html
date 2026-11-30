@@ -111,6 +111,24 @@ input[type=range]{accent-color:var(--accent);width:100%;min-width:0;margin:0}
 .maplegend .row{display:flex;flex-wrap:wrap;gap:2px 12px}
 .maplegend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
 .maplegend .in{background:var(--accent2)}.maplegend .out{background:var(--accent)}.maplegend .gh{background:var(--ink2);opacity:.35;height:7px}.maplegend .bs{background:var(--ink2);opacity:.6}.maplegend .st{background:var(--ink)}.maplegend .dm{background:var(--ink2)}
+.explain{position:fixed;z-index:21;pointer-events:none;width:min(318px,calc(100vw - 16px));padding:13px 14px 12px;font:400 12.5px/1.45 var(--sans);box-shadow:0 10px 34px rgba(0,0,0,.28)}
+.explain[hidden]{display:none}
+.explain{background:rgba(249,248,245,.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}body.night .explain{background:rgba(7,15,31,.96)}
+.explain strong{display:block;font:600 14px/1.3 var(--sans)}
+.explain h4{font:500 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin:13px 0 6px}
+.explain p{margin:9px 0 0;color:var(--ink2);font-size:12px}.explain p.lead{margin-top:5px;color:var(--ink);font-size:12.5px}
+.explain .rows div{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:2.5px 0;border-bottom:1px solid var(--line)}.explain .rows div:last-child{border-bottom:0}
+.explain .rows span{color:var(--ink2)}.explain .rows b{font:500 12px/1.45 var(--mono);text-align:right;max-width:150px}
+.explain .chain{list-style:none;margin:0;padding:0;display:grid;gap:13px}
+.explain .chain li{position:relative;padding:6px 10px;border-radius:8px;background:var(--chip);box-shadow:inset 0 0 0 1px var(--line)}
+.explain .chain li::first-letter{text-transform:uppercase}
+.explain .chain li+li::before{content:"";position:absolute;left:18px;top:-11px;width:1px;height:8px;background:var(--accent)}
+.explain .chain li+li::after{content:"";position:absolute;left:14.5px;top:-6px;border:4px solid transparent;border-top-color:var(--accent);border-bottom:0}
+.explain table{width:100%;border-collapse:collapse;font:400 12px/1.4 var(--mono)}.explain th{font-weight:400;color:var(--ink2);text-align:right;padding:0 0 3px}
+.explain td{padding:2.5px 0;text-align:right;border-top:1px solid var(--line)}.explain td:first-child{text-align:left;font-family:var(--sans);color:var(--ink2)}
+.why{all:unset;display:none;cursor:pointer;width:22px;height:22px;border-radius:50%;text-align:center;font:500 12px/22px var(--mono);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.sc{position:relative}.sc>.why{position:absolute;top:7px;right:8px}.big .why{margin-left:auto;align-self:center}
+@media (hover:none){.why{display:inline-block}.sc-head{padding-right:28px}}
 .tip{position:fixed;z-index:20;pointer-events:none;padding:8px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line);backdrop-filter:blur(8px);font:400 11.5px/1.4 var(--mono);max-width:280px}
 .tip strong{display:block;font:600 12.5px/1.3 var(--sans);margin-bottom:3px}
 .tip div{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:2px 0}.tip span{color:var(--ink2)}.tip b{font-weight:500}.tip i{grid-column:1/-1;font-style:normal;color:var(--accent);text-align:right}
@@ -191,6 +209,7 @@ tbody th{font-weight:400}td{font-variant-numeric:tabular-nums;font-family:var(--
   <div class="row"><span id="storyStep"></span><div><button class="btn" id="storyClose" data-copy="story.close"></button> <button class="btn" id="storyBack" data-copy="story.back"></button> <button class="btn primary" id="storyNext"></button></div></div>
 </section>
 <div class="tip" id="tip" hidden></div>
+<div class="explain glass" id="explain" role="tooltip" hidden></div>
 <dialog id="method" aria-labelledby="methodH"><div class="mwrap">
   <div class="mhead"><h2 id="methodH" data-copy="method.title"></h2><button class="btn" id="methodClose" data-copy="method.close"></button></div>
   <div id="methodTabs" role="tablist"><button role="tab" aria-selected="true" data-tab="mHow" data-copy="method.tabHow"></button><button role="tab" aria-selected="false" data-tab="mChecks" data-copy="method.tabChecks"></button><button role="tab" aria-selected="false" data-tab="mParams" data-copy="method.tabParams"></button><button role="tab" aria-selected="false" data-tab="mLimits" data-copy="method.tabLimits"></button></div>

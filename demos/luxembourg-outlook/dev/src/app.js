@@ -35,7 +35,7 @@ function buildScenarioList() {
     for (const s of SCENARIOS.filter(x => x.family === fam)) {
       const c = el('div', { class: 'sc', 'data-id': s.id });
       c.innerHTML = `<label class="sc-head" for="sc-${s.id}"><input type="checkbox" id="sc-${s.id}"><span class="sc-name" data-copy="scen.${s.id}.name"></span></label>
-<p class="sc-desc"><span data-copy="scen.${s.id}.desc"></span> <span class="tag basis-${s.basis}" data-copy="basis.${s.basis}"></span></p>
+<p class="sc-desc"><span data-copy="scen.${s.id}.desc"></span> <span class="tag basis-${s.basis}" data-copy="basis.${s.basis}"></span></p><button type="button" class="why" aria-label="${s.id}">?</button>
 <div class="sc-ctl" hidden>${s.twoSided ? `<div class="seg dir" role="group"><button type="button" data-dir="1" aria-pressed="true" data-copy="scen.${s.id}.plus"></button><button type="button" data-dir="-1" aria-pressed="false" data-copy="scen.${s.id}.minus"></button></div>` : ''}
 <label for="k-${s.id}"><span data-copy="scen.size"></span><input type="range" id="k-${s.id}" min="25" max="200" step="25" value="100"><output>100%</output></label>
 <label for="y-${s.id}"><span data-copy="scen.start"></span><input type="range" id="y-${s.id}" min="2027" max="2040" step="1" value="2028"><output>2028</output></label></div>`;
@@ -50,7 +50,7 @@ function buildCards() {
     state.metric[c.id] = 0;
     const s = el('section', { class: 'card', 'data-card': c.id });
     s.innerHTML = `<header><h3>${c.flow ? `<button type="button" class="cardflow" data-copy="out.${c.id}.title"></button><span class="maptag" data-copy="out.onMap"></span>` : `<span data-copy="out.${c.id}.title"></span>`}</h3><div class="chips" role="group">${c.metrics.map((m, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}" data-copy="m.${m.k}"></button>`).join('')}</div></header>
-<div class="big"><span class="val"></span><span class="delta"></span></div><div class="unit"></div><div class="plot"></div>`;
+<div class="big"><span class="val"></span><span class="delta"></span><button type="button" class="why">?</button></div><div class="unit"></div><div class="plot"></div>`;
     host.appendChild(s);
   }
 }
@@ -125,6 +125,75 @@ function chartHover(e) {
   const cross = $('.cross', svg); cross.removeAttribute('hidden'); const cx = 34 + (w - 44) * i / T; cross.setAttribute('x1', cx); cross.setAttribute('x2', cx);
   const rows = (m.two || [m.k]).map(k => `<div><span>${m.two ? t(k === 'commuters' ? 'out.com' : 'out.res') : t('m.' + m.k)}</span><b>${fmt(scen.det[k][i] * mul, m.d)}</b>${scen.on ? `<i>${t('out.legendBase')} ${fmt(base.det[k][i] * mul, m.d)}</i>` : ''}</div>`).join('');
   tip.innerHTML = `<strong>${YEARS[i]}</strong>${rows}`; placeTip(e.clientX, e.clientY);
+}
+/* ---------- explanations: hover a scenario or an outcome ----------
+   A scenario shows the inputs it shifts at its current size, the path through the model, and its effect on its own.
+   An outcome shows what it measures and what moves it. All text is in the copy file; figures are filled in here. */
+const TIPV = {   // figures quoted for a scenario at size 100%; they scale with the size
+  crisis: { mkt: 19, out: 4.5, ea: 4, rate: 1.5 }, tradewar: { ea: 0.3, ind: 0.6, tr: 0.3, mkt: 4 }, energy: { e1: 80, e4: 10, ea: 0.8, rate: 1 },
+  stagnation: { ea: 1, mkt: 1, prod: 0.4 }, cmu: { sales: 1, ea: 0.1 }, saturation: { cap: 18, pool: 0.4 }, friction: { gain: 25, quit: 0.75, cap: 5, tfp: 0.2 },
+  housing: {}, pension: { tau: 2, ben: 5, part: 8 }, erosion: { sales: 2, sales2: 1, tax: 15, dem: 0.5 }, aiboom: { tfp: 0.6, ea: 0.4, mkt: 1 },
+  automation: { save: 2, tfp: 0.4 }, compute: { inv: 0.8, pub: 0.2, dem: 0.4, en: 25 }, niche: { sales: 1, dem: 0.2, eta: 0.1 / V.srFmkt * 100 },
+  laggard: { prodN: 0.5, prod: 0.1, dT: 0.2, dF: 0.1 }, ageing: { pool: 1, wage: 0.4 }, immigration: { f: 30, sig: 10, oth: 1500 },
+  worklonger: { part: 15, part2: 6, ben: 4 }, carbon: { fuel: 8, en: 15, ind: 0.3 }, transition: { inv: 0.6, en: 3 },
+};
+const num = x => new Intl.NumberFormat('en-GB', { maximumFractionDigits: Math.abs(x) >= 10 ? 0 : Math.abs(x) >= 1 ? 1 : 2 }).format(x);
+const aloneMemo = new Map();
+function alone(id, a) {
+  const key = [id, a.k, a.year, a.dir].join('|');
+  if (!aloneMemo.has(key)) { if (aloneMemo.size > 60) aloneMemo.clear(); aloneMemo.set(key, run(V, compose([{ id, ...a }]))); }
+  return aloneMemo.get(key);
+}
+const sg = (x, d = 1) => signed(+x.toFixed(d) || 0, d);
+const chainHtml = text => `<ol class="chain">${text.split('>').map(x => `<li>${x.trim()}</li>`).join('')}</ol>`;
+function scenarioTip(id) {
+  const s = SCENARIOS.find(x => x.id === id), on = state.active.get(id), a = on || { k: 1, year: 2028, dir: 1 };
+  const r = alone(id, a), b = base.det, side = s.twoSided ? (a.dir > 0 ? '.plus' : '.minus') : '';
+  const vars = Object.fromEntries(Object.entries(TIPV[id]).map(([k, v]) => [k, num(v * a.k)]));
+  if (id === 'housing') { vars.homes = fmt(Math.round(r.completions[T] * 100) * 10); vars.homes0 = fmt(Math.round(b.completions[T] * 100) * 10); }
+  const rows = t(`tip.${id}.in${side}`, vars).split('|').map(x => { const i = x.lastIndexOf(':'); return `<div><span>${x.slice(0, i).trim()}</span><b>${x.slice(i + 1).trim()}</b></div>`; }).join('');
+  const i1 = Math.min(T, a.year - BASE + 5), cols = i1 < T ? [i1, T] : [T];
+  const eff = [['tip.rowGdp', i => sg((r.gdp[i] / b.gdp[i] - 1) * 100)], ['tip.rowJobs', i => sg(r.jobs[i] - b.jobs[i])],
+    ['tip.rowGni', i => sg((r.gniPerHead[i] / b.gniPerHead[i] - 1) * 100)], ['tip.rowDebt', i => sg(r.debtPct[i] - b.debtPct[i])]];
+  return `<strong>${t(`scen.${id}.name`)}${s.twoSided ? ': ' + t(`scen.${id}${side}`) : ''}</strong>
+<h4>${t('tip.inTitle', { k: Math.round(a.k * 100) })}</h4><div class="rows">${rows}</div>
+<h4>${t('tip.chainTitle')}</h4>${chainHtml(t(`tip.${id}.chain${side}`))}
+<h4>${t('tip.aloneTitle')}</h4><table><thead><tr><th></th>${cols.map(i => `<th>${YEARS[i]}</th>`).join('')}</tr></thead><tbody>${eff.map(([k, f]) => `<tr><td>${t(k)}</td>${cols.map(i => `<td>${f(i)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+<p>${on ? t('tip.size', { y: a.year }) : t('tip.off')}</p>`;
+}
+const metricTip = k => `<strong>${t('m.' + k)}</strong><p class="lead">${t(`tipm.${k}.what`)}</p><h4>${t('tip.mChain')}</h4>${chainHtml(t(`tipm.${k}.chain`))}<h4>${t('tip.mRead')}</h4><p>${t(`tipm.${k}.read`)}</p>`;
+let exOpen = null, exTimer = 0;   // exOpen = { kind: 'scen' | 'metric', key, anchor, pinned }
+function drawExplain() {
+  const ex = $('#explain'); if (!exOpen || !exOpen.anchor.isConnected) { ex.hidden = true; return; }
+  ex.innerHTML = exOpen.kind === 'scen' ? scenarioTip(exOpen.key) : metricTip(exOpen.key); ex.hidden = false;
+  const r = exOpen.anchor.getBoundingClientRect(), p = exOpen.anchor.closest('.panel').getBoundingClientRect(), w = ex.offsetWidth, h = ex.offsetHeight;
+  if (innerWidth < 980) { ex.style.left = Math.max(8, (innerWidth - w) / 2) + 'px'; ex.style.top = Math.max(8, p.top - h - 8) + 'px'; }
+  else { ex.style.left = (exOpen.kind === 'scen' ? p.right + 10 : p.left - w - 10) + 'px'; ex.style.top = Math.max(76, Math.min(innerHeight - h - 12, r.top - 10)) + 'px'; }
+}
+function explain(next, now) {
+  clearTimeout(exTimer);
+  if (!next) { if (exOpen && exOpen.pinned) return; exOpen = null; drawExplain(); return; }
+  if (exOpen && exOpen.kind === next.kind && exOpen.key === next.key && exOpen.anchor === next.anchor) return;
+  const go = () => { exOpen = next; drawExplain(); };
+  if (now || exOpen) go(); else exTimer = setTimeout(go, 220);
+}
+function setupExplain() {
+  const list = $('#scenList'), cards = $('#cards');
+  const ofScen = e => { const c = e.target.closest && e.target.closest('.sc'); return c ? { kind: 'scen', key: c.dataset.id, anchor: c } : null; };
+  const ofCard = e => { const el = e.target.closest && e.target.closest('.chips button, .card h3, .card .big, .card .unit'); if (!el) return null;
+    const card = el.closest('.card'), c = CARDS.find(q => q.id === card.dataset.card); return { kind: 'metric', key: c.metrics[el.dataset.i !== undefined ? +el.dataset.i : state.metric[c.id]].k, anchor: card }; };
+  for (const [host, of] of [[list, ofScen], [cards, ofCard]]) {
+    host.addEventListener('mouseover', e => { if (!matchMedia('(hover: hover)').matches) return; const n = of(e); if (n || !(exOpen && exOpen.pinned)) explain(n); });
+    host.addEventListener('mouseleave', () => explain(null));
+    host.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) explain(of(e), true); });
+    host.addEventListener('focusout', () => explain(null));
+    host.addEventListener('click', e => { const b = e.target.closest('.why'); if (!b) return; e.preventDefault(); e.stopPropagation();
+      const n = of(e); if (exOpen && exOpen.pinned && exOpen.key === n.key) { exOpen = null; drawExplain(); } else { exOpen = { ...n, pinned: true }; drawExplain(); } });
+  }
+  addEventListener('pointerdown', e => { if (exOpen && exOpen.pinned && !e.target.closest('.why, #explain')) { exOpen = null; drawExplain(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && exOpen) { exOpen = null; drawExplain(); } });
+  $$('.panel .scroll').forEach(n => n.addEventListener('scroll', () => { if (exOpen) drawExplain(); }, { passive: true }));
+  addEventListener('resize', () => { if (exOpen) drawExplain(); });
 }
 function placeTip(x, y) { const tip = $('#tip'); tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 14)) + 'px'; tip.style.top = Math.max(8, Math.min(innerHeight - h - 8, y + 14)) + 'px'; }
 function renderCounts() {
@@ -423,7 +492,7 @@ function setScenario(id, on, patch) {
   const a = state.active.get(id);
   $('input[type=checkbox]', card).checked = !!a; $('.sc-ctl', card).hidden = !a; card.classList.toggle('on', !!a);
   if (a) { $(`#k-${id}`).value = a.k * 100; $(`#k-${id}`).nextElementSibling.textContent = Math.round(a.k * 100) + '%'; $(`#y-${id}`).value = a.year; $(`#y-${id}`).nextElementSibling.textContent = a.year; $$('.dir button', card).forEach(b => b.setAttribute('aria-pressed', +b.dataset.dir === a.dir)); }
-  recompute(); renderLegend();
+  recompute(); renderLegend(); if (exOpen) drawExplain();
 }
 function clearScenarios() { for (const id of [...state.active.keys()]) setScenario(id, false); }
 function setLook(night) { document.body.classList.toggle('night', night); C = colors(); $('#btnLook').textContent = t(night ? 'hud.lookDay' : 'hud.lookNight'); $('#btnLook').setAttribute('aria-pressed', night); }
@@ -486,10 +555,10 @@ function buildMethod() {
 
 /* ---------- start ---------- */
 async function start() {
-  buildScenarioList(); buildCards();
+  buildScenarioList(); buildCards(); setupExplain();
   window.__COPY__ = window.__COPY_ALL__[LANG] || window.__COPY_ALL__.en;
   const copy = await setupCopy({ url: '', demo: 'luxembourg-outlook' });
-  t = copy.t; copy.onChange(() => { renderCards(); renderLegend(); renderCounts(); });
+  t = copy.t; copy.onChange(() => { renderCards(); renderLegend(); renderCounts(); if (exOpen) drawExplain(); });
   const viewerTheme = document.documentElement.dataset.theme;
   setLook(viewerTheme ? viewerTheme === 'dark' : true);
   resize(); addEventListener('resize', resize);
