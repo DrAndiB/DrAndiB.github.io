@@ -108,6 +108,18 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
   .brand{left:16px;top:20px;font-size:11px}.brand span{display:none}.tr{right:10px;top:12px;gap:6px}.pillbtn{padding:9px 10px;font-size:10px}.callout{font-size:9.5px;padding:5px 7px}
   .look button{padding:7px 9px;font-size:10px}
 }
+
+.series{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--paper);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.series a{font:500 11px/1 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);text-decoration:none;padding:8px 12px;border-radius:999px;transition:background .3s,color .3s}
+.series a:hover{color:var(--ink)}
+.series a[aria-current=page]{background:var(--ink);color:var(--paper)}
+body.night .series a[aria-current=page]{background:var(--accent2);color:#04101e}
+.series i{font-style:normal;font:400 11px/1 'IBM Plex Mono',monospace;color:var(--ink2);opacity:.55}
+.series a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+@media (max-width:1180px){.series{top:62px}}
+@media (max-width:760px){.series{top:54px;padding:2px}.series a{padding:7px 8px;font-size:9.5px}.series i{font-size:9px}.card.hero{top:110px}}
+@media (max-width:760px){.note.keep{display:block}}
+.card p a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 </style>
 <script type="importmap">
 {"imports":{"three":"../ai-gigafactory/vendor/three/three.module.min.js","three/addons/":"../ai-gigafactory/vendor/three/addons/"}}
@@ -120,6 +132,7 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
 <div id="spacer"></div>
 
 <div class="brand ui"><a href="https://andreasbraun.lu/demos/" data-copy="hud.back">← Demos</a> <span data-copy="hud.title">Quantum Computer</span></div>
+<nav class="series ui" aria-label="Explainer series"><a href="../chip-factory/" data-copy="series.chips">Chips</a><i aria-hidden="true">→</i><a href="../ai-gigafactory/" data-copy="series.gigafactory">Gigafactory</a><i aria-hidden="true">→</i><a href="../quantum-computer/" aria-current="page" data-copy="series.quantum">Quantum</a></nav>
 <div class="tr">
 <button class="pillbtn ui" id="labelsBtn" aria-pressed="true" title="Show or hide labels (L)" data-copy="hud.labels">Labels</button>
 <div class="look ui" role="group" aria-label="Art direction">
@@ -161,8 +174,8 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
 <section class="card ui" data-a="0.235" data-b="0.375">
   <div class="kicker" data-copy="fridge.kicker">02 · The fridge</div>
   <h2 data-copy="fridge.title">Six plates, each colder than the last</h2>
-  <p data-copy="fridge.text">Take the shields off and the chandelier appears. A dilution refrigerator cools in stages, from room temperature at the top to about a hundredth of a degree above absolute zero at the bottom. Outer space is 270 times warmer.</p>
-  <dl class="stats" style="margin-top:16px"><dt data-copy="fridge.stat1.label">Heat noise at 293 K</dt><dd data-copy="fridge.stat1">≈ 1,200 photons per mode at 5 GHz</dd><dt data-copy="fridge.stat2.label">Heat noise at 0.01 K</dt><dd data-copy="fridge.stat2">practically none</dd><dt data-copy="fridge.stat3.label">Aluminium below 1.2 K</dt><dd data-copy="fridge.stat3">superconducting</dd></dl>
+  <p data-copy="fridge.text">Take the shields off and the chandelier appears. A dilution refrigerator cools in stages, from room temperature at the top to about a hundredth of a degree above absolute zero at the bottom. Outer space is 270 times warmer. The cold matters because qubits run on microwaves, and room heat is itself random microwave noise, enough to scramble them.</p>
+  <dl class="stats" style="margin-top:16px"><dt data-copy="fridge.stat1.label">Heat noise at 293 K</dt><dd data-copy="fridge.stat1">≈ 1,200 photons per mode at 5 GHz</dd><dt data-copy="fridge.stat2.label">Heat noise at 0.01 K</dt><dd data-copy="fridge.stat2">practically none</dd><dt data-copy="fridge.stat3.label">Aluminium below 1.2 K</dt><dd data-copy="fridge.stat3">superconducting, no resistance</dd></dl>
   <p class="note" data-copy="fridge.dots">The dots are heat noise: crowded and restless at the top, almost gone at the bottom.</p>
   <div class="legend ramp"><span data-copy="fridge.legend.warm">Warmer</span><i></i><span data-copy="fridge.legend.cold">Colder</span></div>
 </section>
@@ -185,18 +198,18 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
 <section class="card ui" data-a="0.74" data-b="0.82">
   <div class="kicker" data-copy="qubit.kicker">06 · The qubit</div>
   <h2 data-copy="qubit.title">An atom you can draw</h2>
-  <p data-copy="qubit.text">A cross of aluminium, less than a millimetre across, cooled until it superconducts. Together with one tiny junction it behaves like a single atom with two energy levels. Call them 0 and 1. They sit about 5 GHz apart, which is why the controls are microwaves.</p>
+  <p data-copy="qubit.text">A cross of aluminium, less than a millimetre across, cooled until it superconducts. Together with one tiny junction it behaves like a single atom: it can hold energy only in fixed amounts. Call its two lowest energy levels 0 and 1. They sit about 5 GHz apart, which is why the controls are microwaves.</p>
 </section>
 <section class="card ui" data-a="0.84" data-b="0.89">
   <div class="kicker" data-copy="junction.kicker">07 · The junction</div>
   <h2 data-copy="junction.title">A barrier a few atoms thick</h2>
-  <p data-copy="junction.text">Two layers of aluminium, separated by one to two nanometres of oxide. Pairs of electrons tunnel straight through it. This Josephson junction is the one component that turns an ordinary circuit into a qubit.</p>
+  <p data-copy="junction.text">Two layers of aluminium, separated by one to two nanometres of oxide. Pairs of electrons tunnel straight through it. This Josephson junction is the one component that turns an ordinary circuit into a qubit. It makes the energy steps uneven, so a pulse tuned to the step from 0 to 1 does not spill into the levels above.</p>
 </section>
 <section class="card ui" data-a="0.91" data-b="0.997">
   <div class="kicker" data-copy="state.kicker">08 · Superposition</div>
   <h2 data-copy="state.title">Not 0, not 1, a point on a sphere</h2>
-  <p data-copy="state.text">A bit is a switch. A qubit is an arrow that can point anywhere on a sphere. The poles are 0 and 1, and everywhere else is a blend of both. Looking forces it to choose.</p>
-  <div class="try" data-copy="state.hint">Press H, then Measure. Repeat a few times.</div>
+  <p data-copy="state.text">A bit is a switch. A qubit is an arrow that can point anywhere on a sphere. The poles are 0 and 1, and everywhere else is a blend of both. Looking forces it to choose: 0 or 1, at random, with odds set by where the arrow points. Afterwards the blend is gone.</p>
+  <div class="try" data-copy="state.hint">H tips the arrow onto the equator, X flips it over. Press H, then Measure, a few times.</div>
   <div class="gates" role="group" aria-label="Qubit operations">
     <button data-gate="h" title="Hadamard gate: from a pole to the equator" data-copy="state.h">H</button>
     <button data-gate="x" title="X gate: flip 0 and 1" data-copy="state.x">X</button>
@@ -212,13 +225,14 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
 <section class="card ui" data-a="1.015" data-b="1.075">
   <div class="kicker" data-copy="gates.kicker">09 · Entanglement</div>
   <h2 data-copy="gates.title">Neighbours that share one state</h2>
-  <p data-copy="gates.text">Qubits talk only to their nearest neighbours, through couplers. A two-qubit gate entangles them: afterwards neither has a state of its own, only the pair does. Each extra qubit doubles what the chip holds in play at once.</p>
-  <dl class="stats" style="margin-top:16px"><dt data-copy="gates.stat1.label">One gate takes</dt><dd data-copy="gates.stat1">tens of nanoseconds</dd><dt data-copy="gates.stat2.label">A qubit lasts</dt><dd data-copy="gates.stat2">≈ 0.1 milliseconds</dd><dt data-copy="gates.stat3.label">97 qubits span</dt><dd data-copy="gates.stat3">2⁹⁷ ≈ 1.6 × 10²⁹ amplitudes</dd></dl>
+  <p data-copy="gates.text">Qubits talk only to their nearest neighbours, through couplers. A two-qubit gate, one operation on both, entangles them: afterwards neither has a state of its own, only the pair does. That shared state grows fast: each extra qubit doubles the number of values, called amplitudes, that the chip holds in play at once.</p>
+  <dl class="stats" style="margin-top:16px"><dt data-copy="gates.stat1.label">One gate takes</dt><dd data-copy="gates.stat1">tens of nanoseconds</dd><dt data-copy="gates.stat2.label">A qubit's state lasts</dt><dd data-copy="gates.stat2">≈ 0.1 milliseconds</dd><dt data-copy="gates.stat3.label">97 qubits span</dt><dd data-copy="gates.stat3">2⁹⁷ ≈ 1.6 × 10²⁹ amplitudes</dd></dl>
+  <p class="note keep" data-copy="gates.note">Measuring gives just one row of 0s and 1s, so an algorithm lets wrong answers cancel out, like waves, and leaves the right one likely.</p>
 </section>
 <section class="card ui" data-a="1.09" data-b="1.228">
   <div class="kicker" data-copy="qec.kicker">10 · Error correction</div>
   <h2 data-copy="qec.title">Many fragile qubits, one reliable one</h2>
-  <p data-copy="qec.text">A qubit goes wrong about once in every few hundred operations. So one logical qubit is spread across many physical ones. Checks between them run nearly a million times a second, and a classical decoder undoes each error without ever looking at the data.</p>
+  <p data-copy="qec.text">A qubit goes wrong about once in a few hundred operations, so one logical qubit is spread across many physical ones. Measure qubits check only whether neighbouring data qubits agree, never what they hold: looking would destroy the blend. A classical decoder undoes each error, nearly a million checks a second. A bigger patch (higher code distance) survives more errors and fails less often.</p>
   <div class="seg ui" role="group" aria-label="Code distance">
     <span class="cap" data-copy="qec.distance">Code distance</span>
     <button data-dist="3" aria-pressed="false">3</button>
@@ -226,7 +240,7 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
     <button data-dist="7" aria-pressed="true">7</button>
   </div>
   <dl class="stats" id="qecStats"></dl>
-  <p class="note" data-copy="qec.note">Error rates measured on Google's Willow chip, 2024.</p>
+  <p class="note" data-copy="qec.note">Measured on Google's Willow chip, 2024. Each bigger patch halves the error; at distance 7, the whole 97-qubit chip makes one logical qubit.</p>
   <div class="try" id="qecHint" data-copy="qec.hint.mouse">Click qubits to flip them. Try several at once.</div>
   <div class="status" id="qecStatus"><i></i><span></span></div>
 </section>
@@ -234,12 +248,12 @@ body.night .tag.ok{color:#04101e;background:var(--accent2)}body.night .tag.ok::a
   <div class="kicker" data-copy="scale.kicker">11 · Scale</div>
   <h2 data-copy="scale.title">One fridge is not enough</h2>
   <p data-copy="scale.text">A useful machine needs hundreds of logical qubits, each built from hundreds of physical ones. That means many refrigerators wired into one computer, with classical supercomputers beside them doing the decoding.</p>
-  <dl class="stats" style="margin-top:16px"><dt data-copy="scale.stat1.label">Chips today</dt><dd data-copy="scale.stat1">≈ 100 – 150 qubits each</dd><dt data-copy="scale.stat2.label">IBM's plan for 2029</dt><dd data-copy="scale.stat2">200 logical qubits</dd><dt data-copy="scale.stat3.label">To break RSA-2048</dt><dd data-copy="scale.stat3">under a million qubits (2025 estimate)</dd></dl>
+  <dl class="stats" style="margin-top:16px"><dt data-copy="scale.stat1.label">Chips today</dt><dd data-copy="scale.stat1">≈ 100 – 150 qubits each</dd><dt data-copy="scale.stat2.label">IBM's plan for 2029</dt><dd data-copy="scale.stat2">200 logical qubits</dd><dt data-copy="scale.stat3.label">To break RSA-2048 encryption</dt><dd data-copy="scale.stat3">under a million physical qubits (2025 estimate)</dd></dl>
 </section>
 <section class="card ui" data-a="1.35" data-b="1.395">
   <div class="kicker" data-copy="use.kicker">12 · Purpose</div>
   <h2 data-copy="use.title">Not faster. Different.</h2>
-  <p data-copy="use.text">A quantum computer will not replace the gigafactory next door. It is a specialist: simulating molecules and materials the way nature computes them, and factoring the large numbers that today's encryption relies on. Luxembourg is getting its own. MeluXina-Q is planned to start with at least ten semiconductor spin qubits, a different kind of qubit from the one in this tour, wired into the MeluXina supercomputer in Bissen.</p>
+  <p data-copy="use.text">A quantum computer will not replace ordinary computers, nor AI data centres like the <a href="https://andreasbraun.lu/demos/ai-gigafactory/">gigafactory</a>. It is a specialist: simulating molecules and materials the way nature computes them, and factoring the large numbers that today's encryption relies on. Luxembourg is getting its own: MeluXina-Q, planned with at least ten semiconductor spin qubits (a different kind from this tour's), wired into the MeluXina supercomputer in Bissen.</p>
 </section>
 <section class="card credits ui" data-a="1.40" data-b="9">
   <div class="kicker" data-copy="credits.kicker">About this demo</div>

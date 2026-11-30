@@ -88,6 +88,17 @@ body.night .look button[aria-pressed=true],body.night .seg button[aria-pressed=t
   .brand{left:16px;top:20px;font-size:11px}.brand span{display:none}.tr{right:10px;top:12px;gap:6px}.pillbtn{padding:9px 10px;font-size:10px}.callout{font-size:9.5px;padding:5px 7px}
   .look button{padding:7px 9px;font-size:10px}
 }
+
+.series{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--paper);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.series a{font:500 11px/1 'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);text-decoration:none;padding:8px 12px;border-radius:999px;transition:background .3s,color .3s}
+.series a:hover{color:var(--ink)}
+.series a[aria-current=page]{background:var(--ink);color:var(--paper)}
+body.night .series a[aria-current=page]{background:var(--accent2);color:#04101e}
+.series i{font-style:normal;font:400 11px/1 'IBM Plex Mono',monospace;color:var(--ink2);opacity:.55}
+.series a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+@media (max-width:1180px){.series{top:62px}}
+@media (max-width:760px){.series{top:54px;padding:2px}.series a{padding:7px 8px;font-size:9.5px}.series i{font-size:9px}.card.hero{top:110px}}
+.note{margin-top:10px!important;font:400 11px/1.5 'IBM Plex Mono',monospace!important;opacity:.8}
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}
@@ -100,6 +111,7 @@ body.night .look button[aria-pressed=true],body.night .seg button[aria-pressed=t
 <div id="spacer"></div>
 
 <div class="brand ui"><a href="https://andreasbraun.lu/demos/" data-copy="hud.back">← Demos</a> <span data-copy="hud.title">AI Gigafactory</span></div>
+<nav class="series ui" aria-label="Explainer series"><a href="../chip-factory/" data-copy="series.chips">Chips</a><i aria-hidden="true">→</i><a href="../ai-gigafactory/" aria-current="page" data-copy="series.gigafactory">Gigafactory</a><i aria-hidden="true">→</i><a href="../quantum-computer/" data-copy="series.quantum">Quantum</a></nav>
 <div class="tr">
 <button class="pillbtn ui" id="labelsBtn" aria-pressed="true" title="Show or hide labels (L)" data-copy="hud.labels">Labels</button>
 <div class="look ui" role="group" aria-label="Art direction">
@@ -127,61 +139,62 @@ body.night .look button[aria-pressed=true],body.night .seg button[aria-pressed=t
 <section class="card hero ui" data-a="-1" data-b="0.055">
   <div class="kicker" data-copy="hero.kicker">An explainer in one scroll</div>
   <h1 data-copy="hero.title">The AI <em>Giga</em>factory</h1>
-  <p data-copy="hero.text">Where electricity, water and silicon are turned into intelligence. Scroll to take the tour, from the grid connection down to a single chip.</p>
+  <p data-copy="hero.text">A data centre built to train and run AI models, where electricity, water and silicon are turned into intelligence. Scroll to take the tour, from the grid connection down to a single chip.</p>
 </section>
 <section class="card ui" data-a="0.075" data-b="0.175">
   <div class="kicker" data-copy="campus.kicker">01 · The campus</div>
   <h2 data-copy="campus.title">A power plant in reverse</h2>
-  <p data-copy="campus.text">Hundreds of megawatts flow in from the grid. What leaves is heat, and tokens. Data halls, a substation, cooling yards and a solar field, sized for on the order of a hundred thousand accelerators.</p>
+  <p data-copy="campus.text">Hundreds of megawatts flow in from the Luxembourg grid. What leaves is heat, and tokens: the small pieces of text a model's answers are made of. Data halls, a substation, cooling yards and a solar field, sized for on the order of a hundred thousand accelerator chips (GPUs).</p>
 </section>
 <section class="card ui" data-a="0.27" data-b="0.45">
   <div class="kicker" data-copy="cooling.kicker">02 · Cooling</div>
   <h2 data-copy="cooling.title">Every watt becomes heat</h2>
-  <p data-copy="cooling.text">Practically all the power a GPU draws ends up as heat. AI racks now draw well over 100 kW each, far more than air can carry away. So the coolant goes straight to the chips.</p>
+  <p data-copy="cooling.text">Practically all the power a GPU draws ends up as heat. AI racks now draw well over 100 kW each, far more than air can carry away. So the coolant goes straight to the chips, and less energy is spent on cooling.</p>
   <div class="seg ui" role="group" aria-label="Cooling method">
     <button data-cool="liquid" aria-pressed="true" data-copy="cooling.liquid">Liquid</button>
     <button data-cool="air" aria-pressed="false" data-copy="cooling.air">Air</button>
   </div>
   <dl class="stats" id="coolStats"></dl>
+  <p class="note" data-copy="cooling.note">PUE is the facility's total energy divided by what the computers use. The closer to 1, the less goes to cooling and other overhead.</p>
   <div class="legend"><span><i style="background:#2f7fc1"></i><span data-copy="cooling.legend.supply">Supply</span></span><span><i style="background:#d9643a"></i><span data-copy="cooling.legend.return">Return / heat</span></span></div>
 </section>
 <section class="card ui" data-a="0.475" data-b="0.535">
   <div class="kicker" data-copy="hall.kicker">03 · The hall</div>
   <h2 data-copy="hall.title">Hundreds of racks, one machine</h2>
-  <p data-copy="hall.text">This hall holds 560 racks. During training they behave like a single computer, and every GPU waits for every other one at each step.</p>
+  <p data-copy="hall.text">This hall, one of several, holds 560 racks. During training they all work on one model, each GPU on its own slice of the training data, and behave like a single computer: at each step, every GPU waits for every other one.</p>
 </section>
 <section class="card ui" data-a="0.55" data-b="0.61">
   <div class="kicker" data-copy="rack.kicker">04 · The rack</div>
   <h2 data-copy="rack.title">One rack, 72 GPUs</h2>
-  <p data-copy="rack.text">Current flagship racks wire 72 GPUs into one shared memory domain. Each weighs well over a tonne and draws as much power as a few hundred homes.</p>
+  <p data-copy="rack.text">Current flagship racks wire 72 GPUs so tightly that they share one pool of memory and act almost like one giant GPU. Each weighs well over a tonne and draws as much power as a few hundred homes.</p>
 </section>
 <section class="card ui" data-a="0.625" data-b="0.69">
   <div class="kicker" data-copy="lightsOut.kicker">05 · Lights out</div>
   <h2 data-copy="lightsOut.title">Switch off the daylight</h2>
-  <p data-copy="lightsOut.text">…and you see what actually moves: electrons, heat and data. From here on, everything that carries a signal glows.</p>
+  <p data-copy="lightsOut.text">…and you see what actually moves: electrons, heat and data. Inside this compute tray, each GPU sits under a cold plate, a metal block the coolant flows through. From here on, everything that carries a signal glows.</p>
 </section>
 <section class="card ui" data-a="0.715" data-b="0.815">
   <div class="kicker" data-copy="silicon.kicker">06 · Silicon</div>
   <h2 data-copy="silicon.title">Two dies, eight memory stacks</h2>
-  <p data-copy="silicon.text">One GPU package: two compute dies stitched together, flanked by stacks of high-bandwidth memory. Roughly 200 billion transistors, all doing one thing extremely fast: multiplying matrices.</p>
+  <p data-copy="silicon.text">One GPU package: two compute dies stitched together, flanked by stacks of high-bandwidth memory (HBM). Roughly 200 billion transistors, all doing one thing extremely fast: multiplying matrices, the enormous tables of numbers an AI model is made of. The memory sits this close because the dies need those numbers faster than distant memory could deliver them.</p>
 </section>
 <section class="card ui" data-a="0.875" data-b="0.985">
   <div class="kicker" data-copy="network.kicker">07 · The network</div>
-  <h2 data-copy="network.title">Thousands of GPUs, one computer</h2>
-  <p data-copy="network.text">Every rack connects to a leaf switch, and every leaf to the spine above it. After each training step, every GPU shares what it has learned with all the others. The network is as critical as the chips.</p>
-  <dl class="stats" style="margin-top:16px"><dt data-copy="network.stat1.label">Inside a rack</dt><dd data-copy="network.stat1">≈ 1.8 TB/s per GPU</dd><dt data-copy="network.stat2.label">Between racks</dt><dd data-copy="network.stat2">≈ 400 – 800 Gb/s per GPU</dd></dl>
+  <h2 data-copy="network.title">Every step ends in an exchange</h2>
+  <p data-copy="network.text">Every rack connects to a leaf switch, and every leaf to the spine above it. After each training step, every GPU shares what it has learned with all the others. The network is as critical as the chips: when it is slow, they sit idle. Links inside a rack are far faster than links between racks.</p>
+  <dl class="stats" style="margin-top:16px"><dt data-copy="network.stat1.label">Inside a rack</dt><dd data-copy="network.stat1">≈ 1,800 GB/s per GPU</dd><dt data-copy="network.stat2.label">Between racks</dt><dd data-copy="network.stat2">≈ 50 – 100 GB/s per GPU</dd></dl>
 </section>
 <section class="card ui" data-a="1.0" data-b="1.13">
   <div class="kicker" data-copy="training.kicker">08 · Training</div>
   <h2 data-copy="training.title">Weeks in lockstep</h2>
-  <p data-copy="training.text">Compute, then share. Compute, then share. Millions of times, while the loss, the model's error, slowly falls. One broken GPU stalls everyone.</p>
+  <p data-copy="training.text">Compute, then share. Compute, then share. Millions of times, while the loss slowly falls: how far off the model is when it guesses the next token of its training text. One broken GPU stalls everyone, so the run regularly saves a checkpoint, a snapshot of the model. After a failure it restarts from the last one, and the work since is lost.</p>
   <div class="try" id="tryHint" data-copy="training.hint.mouse">Click any rack to make it fail.</div>
   <div class="status" id="trainStatus"><i></i><span data-copy="training.status.warmup">Warming up…</span></div>
 </section>
 <section class="card ui" data-a="1.205" data-b="1.27">
   <div class="kicker" data-copy="output.kicker">09 · Output</div>
   <h2 data-copy="output.title">Tokens out to the world</h2>
-  <p data-copy="output.text">Everything in the building exists for this: a stream of tokens leaving Luxembourg at the speed of light, answering questions a continent away.</p>
+  <p data-copy="output.text">Once trained, the model writes its answers one token after another. Everything in the building exists for this: a stream of tokens leaving Luxembourg over fibre at the speed of light, answering questions across the continent.</p>
 </section>
 <section class="card credits ui" data-a="1.275" data-b="9">
   <div class="kicker" data-copy="credits.kicker">About this demo</div>

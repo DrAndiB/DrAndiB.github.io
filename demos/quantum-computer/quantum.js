@@ -768,7 +768,8 @@ function frame(now){
      placeTag(qecTag,pv.set(0,CY,qec.d*A/2+0.0021),qecT*(qec.state==='fixed'?1-sstep(.6,1.2,time-qec.t0):1));}else qecTag.style.opacity=0;}
 
   composer.render(dt);
-  if(++frames===3){document.getElementById('veil').classList.add('gone');window.__ready=true;}
+  if(++frames===3){document.getElementById('veil').classList.add('gone');window.__ready=true;
+    if(QS.has('go')&&!QS.has('p'))setTimeout(()=>{pS=parseFloat(QS.get('go'));scrollTo({top:pS/U*maxScroll()});},60);}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
