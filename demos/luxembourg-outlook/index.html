@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.opentopomap.org; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Luxembourg Outlook: Andreas Braun</title>
 <meta name="description" content="An economic outlook simulator for Luxembourg to 2046: commuters, fund money, trade and public funds on a 3D map, with twenty scenarios. A demo; scenarios, not forecasts.">
 <link rel="canonical" href="https://andreasbraun.lu/demos/luxembourg-outlook/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231f5c4f'/%3E%3Ctext x='32' y='42' font-family='Georgia,serif' font-size='28' fill='white' text-anchor='middle'%3EAB%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:title" content="Luxembourg Outlook">
 <meta property="og:description" content="An economic outlook simulator for Luxembourg to 2046: commuters, fund money, trade and public funds on a 3D map, with twenty scenarios. A demo; scenarios, not forecasts.">
 <meta property="og:url" content="https://andreasbraun.lu/demos/luxembourg-outlook/">
@@ -179,8 +182,12 @@ tbody th{font-weight:400}td{font-variant-numeric:tabular-nums;font-family:var(--
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "Luxembourg Outlook", "description": "An economic outlook simulator for Luxembourg to 2046: commuters, fund money, trade and public funds on a 3D map, with twenty scenarios. A demo; scenarios, not forecasts.", "url": "https://andreasbraun.lu/demos/luxembourg-outlook/", "image": "https://andreasbraun.lu/demos/img/luxembourg-outlook.jpg", "inLanguage": "en", "author": {"@type": "Person", "@id": "https://andreasbraun.lu/#person", "name": "Andreas Braun", "url": "https://andreasbraun.lu/"}, "isPartOf": {"@type": "CollectionPage", "name": "Demos", "url": "https://andreasbraun.lu/demos/"}, "applicationCategory": "EducationalApplication", "operatingSystem": "Any (web browser)"}
+</script>
 </head>
 <body class="night">
+<noscript><div style="max-width:40rem;margin:2rem auto;padding:1rem;font-family:system-ui,sans-serif;line-height:1.5"><h1>Luxembourg Outlook</h1><p>An economic outlook simulator for Luxembourg to 2046: commuters, fund money, trade and public funds on a 3D map, with twenty scenarios. A demo; scenarios, not forecasts.</p><p>This interactive demo needs JavaScript. <a href="/demos/">More demos by Andreas Braun</a></p></div></noscript>
 <canvas id="map" aria-label="Map of flows between Luxembourg and its partners"></canvas>
 <header class="top">
   <div class="brand glass"><h1><span data-copy="hud.title"></span><span class="demotag" data-copy="hud.demo"></span></h1><p data-copy="hud.sub"></p></div>
