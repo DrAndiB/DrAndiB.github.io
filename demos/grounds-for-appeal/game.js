@@ -657,7 +657,8 @@ function Summary() {
       standingStrip(), careerStrip(),
       view.newBest ? h('div', { class: 'sec' }, h('span', { class: 'stamp', style: 'transform:rotate(-2deg)' }, U('newBest'))) : null,
       h('div', { class: 'sec' }, memoCard([ux('p', closing, { class: 'memotext' })])),
-      ux('p', 'summary.text', { class: 'note', style: 'font-size:15px;margin-top:18px' })
+      ux('p', 'summary.text', { class: 'note', style: 'font-size:15px;margin-top:18px' }),
+      ux('p', 'summary.pwc', { class: 'note', style: 'font-size:15px;margin-top:10px' })
     ], [
       h('div', { class: 'tbl' }, ...LIST().map(c => { const d = M().done[c.id];
         return h('div', { class: 'tr sumrow' }, h('span', { class: 'n' }, c.num),
@@ -676,7 +677,7 @@ function About() {
     bar(U('inspector')),
     h('div', { class: 'backrow' }, btn(U('about.back'), () => { view.screen = 'ledger'; go(); }, 'link')),
     h('div', { class: 'head', style: 'padding-top:6px' }, ux('div', 'about.kicker', { class: 'lab' }), ux('h1', 'about.title', { class: 'title-l' })),
-    h('div', { class: 'sec', style: 'gap:12px;font-size:15px;line-height:1.5' }, ...['p1', 'p2', 'p3', 'p4'].map(p => ux('p', 'about.' + p, { style: 'margin:0' }))),
+    h('div', { class: 'sec', style: 'gap:12px;font-size:15px;line-height:1.5' }, ...['p1', 'p2', 'p3', 'p4', 'p5'].map(p => ux('p', 'about.' + p, { style: 'margin:0' }))),
     h('div', { class: 'spacer' }),
     h('footer', { class: 'foot' }, btn(U('about.back'), () => { view.screen = 'ledger'; go(); }))
   );

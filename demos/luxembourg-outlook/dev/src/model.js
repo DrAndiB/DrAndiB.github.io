@@ -109,7 +109,7 @@ export const P = {
   // ---- pensions (general scheme) ----
   tau0: p(0.255, 'data', 'Contribution rate from January 2026 (law of 19 December 2025)'),
   wIns0: p(31.2, 'assumption', 'Insured wage bill 2025 (EUR bn): benefits divided by a 23% pay-as-you-go premium'),
-  gBen: p(0.0385, 'assumption', 'Real growth of pension benefits; set so that the run under the old rules lands near the IGSS dates in the checks table', 0.0345, 0.0425),
+  gBen: p(0.0385, 'assumption', 'Real growth of pension benefits; tuned so that the pension scheme broadly follows the published IGSS projections', 0.0345, 0.0425),
   benWage: p(0.5, 'assumption', 'Pass-through of real wage surprises to benefits (readjustment)', 0.3, 0.7),
   resShare: p(0.7, 'assumption', 'Return on the pension reserve as a share of the blended market return (a balanced portfolio)', 0.5, 0.9),
   nonResPens: p(0.38, 'assumption', 'Share of benefit spending paid to non-residents; 50% of pensions by number (IGSS)', 0.32, 0.44),

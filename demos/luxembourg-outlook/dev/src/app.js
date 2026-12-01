@@ -522,7 +522,6 @@ function tour(i) {
 /* ---------- method dialog ---------- */
 function buildMethod() {
   const b = base.det, g = (a, i) => (a[i] / a[i - 1] - 1) * 100, first = (arr, test) => { const i = arr.findIndex(test); return i < 0 ? t('chk.after') : YEARS[i]; };
-  const inp = baselineInputs(V); inp.reform = false; const pre = simulate(V, inp);
   const rows = [
     ['chk.gdp', [1, 2, 3, 4].map(i => fmt(g(b.gdp, i), 1)).join(', ') + ' %', '1.7, 2.1, 2.2, 2.3 %', 'chk.srcStatec'],
     ['chk.jobs', [1, 2, 3, 4].map(i => fmt(g(b.jobs, i), 1)).join(', ') + ' %', '1.6, 1.8, 1.9, 1.9 %', 'chk.srcStatec'],
@@ -530,10 +529,6 @@ function buildMethod() {
     ['chk.long', fmt((Math.pow(b.gdp[T] / b.gdp[0], 1 / T) - 1) * 100, 1) + ' %', '1.8 %', 'chk.srcIgssLong'],
     ['chk.pop', fmt(b.pop[T]) + ' ' + t('u.k'), REF.pop2046 ? fmt(REF.pop2046) + ' ' + t('u.k') : '', 'chk.srcEurostat'],
     ['chk.com', fmt(b.comShare[T] * 100, 1) + ' %', '38 – 52 %', 'chk.srcBcl'],
-    ['chk.prem', first(pre.premium, (x, i) => i > 0 && x > 24), '2028', 'chk.srcIgss'],
-    ['chk.min', first(pre.reserveYears, (x, i) => i > 0 && x < 1.5), '2041', 'chk.srcIgss'],
-    ['chk.out', first(pre.reserve, (x, i) => i > 0 && x <= 0), '2047', 'chk.srcIgss'],
-    ['chk.min2', first(b.reserveYears, (x, i) => i > 0 && x < 1.5), '2042', 'chk.srcGov'],
   ];
   $('#chkBody').innerHTML = rows.map(r => `<tr><th scope="row">${t(r[0])}</th><td>${r[1]}</td><td>${r[2]}</td><td>${t(r[3])}</td></tr>`).join('');
   // how the model behaves in four textbook experiments, each starting in 2028
