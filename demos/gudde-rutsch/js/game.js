@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.bundle.js';
 import { Track } from './track.js';
 import { PhysicsWorld, Car, VEHICLES, DRIFT } from './physics.js';
-import { buildCar, syncCar, disposeCar } from './cars.js';
+import { buildCar, syncCar, disposeCar, showCar } from './cars.js';
 import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
 import { SkidMarks, Particles } from './fx.js';
@@ -155,7 +155,7 @@ export class Game {
     if (mode === 'tt') drivers = drivers.slice(0, 1);
     const vtype = this.def.vehicle || 'sports';
     this.cars = drivers.map((d, i) => {
-      const spec = { ...VEHICLES[vtype] };
+      const spec = { ...VEHICLES[vtype], ...(this.def.spec || {}) }; // a world may retune its vehicle (def.spec)
       const car = new Car(spec, i);
       const colorDef = PLAYER_COLORS[d.color];
       const model = buildCar(vtype, colorDef, d.color + 1);
@@ -166,7 +166,7 @@ export class Game {
         name: d.type === 'cpu' ? `CPU ${colorDef.name}` : `${colorDef.name}`,
         points: 0, out: false, finished: false, finishTime: 0, place: 0,
         trackI: 0, trackS: 0, lap: 0, maxLap: 0, progress: 0, lastGoodS: 0, offT: 0, respawnT: 0, lateral: 0,
-        ai: d.type === 'cpu' ? new AIDriver(car, this.track, this.physics, skill, i + 1) : null,
+        ai: d.type === 'cpu' ? Object.assign(new AIDriver(car, this.track, this.physics, skill, i + 1), { driftMul: this.def.aiDrift ?? 1 }) : null,
         lapStart: 0, bestLap: Infinity, midSeen: false,
         cu: 1, cuTarget: 1, gasT0: null, turboGrace: 0, launch: null, whooshT: 0, rumbleT: 0,
         stuckT: 0, stuckP: 0, holdT: 0, gapLaps: null, cutGain: 0, cutX: 0, cutZ: 0,
@@ -1144,7 +1144,7 @@ export class Game {
       if (c.bog > 0 && c.state === 'drive') c.wheelSpin += dt * 70; // wheels spinning on the spot
       syncCar(m, c, this.time);
       // ghost blink after respawn
-      if (c.ghost > 0 && c.state === 'drive') m.root.visible = Math.floor(this.time * 14) % 2 === 0;
+      if (c.ghost > 0 && c.state === 'drive') showCar(m, Math.floor(this.time * 14) % 2 === 0);
       if (c.state !== 'drive' || c.airborne) { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); continue; }
       const sp = c.speed;
       const cs = Math.cos(c.angle), sn = Math.sin(c.angle);
@@ -1273,5 +1273,5 @@ function addHeadlights(model, cfg) {
   L.target.position.set(16, -1.5, 0);
   L.castShadow = false;
   model.tilt.add(L); model.tilt.add(L.target);
-  model.headlight = L;
+  model.headlight = L; model.headlightOn = L.intensity; // cars.js showCar() switches it off rather than hiding it
 }
