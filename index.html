@@ -17,6 +17,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/fraunces-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://andreasbraun.lu/", "mainEntity": {"@id": "https://andreasbraun.lu/#person", "@type": "Person", "name": "Andreas Braun", "honorificPrefix": "Dr.-Ing.", "url": "https://andreasbraun.lu/", "jobTitle": "Managing Director of AI", "worksFor": {"@type": "Organization", "name": "PwC Luxembourg"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "TU Darmstadt"}, {"@type": "Organization", "name": "Fraunhofer IGD"}], "email": "mailto:hello@andreasbraun.lu", "knowsLanguage": ["de", "en", "fr"], "sameAs": ["https://www.linkedin.com/in/andreas-braun-phd/", "https://scholar.google.com/citations?user=CraICooAAAAJ"]}}
@@ -39,18 +41,22 @@
 </header>
 
 <main id="main">
-  <div class="wrap">
-    <section class="hero">
-      <p class="kicker">AI · Governance · Public sector</p>
-      <h1>Dr. Andreas Braun</h1>
-      <p class="lede">At PwC Luxembourg, I help public institutions and companies put AI to work in ways that are useful, lawful and trustworthy.</p>
-      <p>I'm Managing Director of AI there and built the Data Science &amp; AI practice from scratch, starting in 2018. I'm also the firm's Public Sector AI Lead and PwC Luxembourg's representative in PwC's Global Responsible AI Network.</p>
-      <p>I started my career in applied research at Fraunhofer IGD in Darmstadt. There I built sensing systems for smart environments and later led a competence centre of around 20 researchers. That engineering background still shapes how I look at AI: start from what the system actually does.</p>
-      <p class="links"><a class="button" href="#contact">Get in touch</a> <a class="button ghost" href="#speaking">Speaking &amp; media</a></p>
+  <div class="wrap wide">
+    <section class="home-hero">
+      <div>
+        <p class="kicker">AI · Governance · Public sector</p>
+        <h1>Dr. Andreas<br>Braun</h1>
+      </div>
+      <div class="intro">
+        <p class="lede">At PwC Luxembourg, I help public institutions and companies put AI to work in ways that are useful, lawful and trustworthy.</p>
+        <p>I'm Managing Director of AI there and built the Data Science &amp; AI practice from scratch, starting in 2018. I'm also the firm's Public Sector AI Lead and PwC Luxembourg's representative in PwC's Global Responsible AI Network.</p>
+        <p>I started my career in applied research at Fraunhofer IGD in Darmstadt. There I built sensing systems for smart environments and later led a competence centre of around 20 researchers. That engineering background still shapes how I look at AI: start from what the system actually does.</p>
+        <p class="links"><a class="button primary" href="#contact">Get in touch</a> <a class="button" href="#speaking">Speaking &amp; media</a></p>
+      </div>
     </section>
 
     <section id="focus" aria-labelledby="focus-h">
-      <h2 id="focus-h">What I work on</h2>
+      <h2 id="focus-h"><span class="num" aria-hidden="true">01</span>What I work on</h2>
       <div class="cards">
         <div class="card">
           <h3>Responsible AI &amp; the EU AI Act</h3>
@@ -68,8 +74,21 @@
       <p class="after-cards">My client work runs through PwC Luxembourg. This site collects my talks, research and personal projects.</p>
     </section>
 
+    <section id="demos" aria-labelledby="demos-h">
+      <h2 id="demos-h"><span class="num" aria-hidden="true">02</span>Demos</h2>
+      <p>Small interactive pieces: Luxembourg Outlook, an economic outlook simulator with twenty scenarios, and scroll-through 3D explainers of an AI gigafactory and a quantum computer.</p>
+      <p>Next to them, side projects built for fun: 3D exploded views of three engines, a map of how long news took to travel across the Roman Empire, Tabletop Turbo, a toy-car racing game, five nursery rhymes scored far beyond what they asked for, and AndroBird for recording bird sightings.</p>
+      <div class="picks">
+        <a class="pick" href="/demos/ai-gigafactory/"><img src="/demos/img/ai-gigafactory.jpg" alt="" loading="lazy" width="960" height="540"><span class="t">The AI Gigafactory</span><span class="s">One scroll through the building where AI is trained</span></a>
+        <a class="pick" href="/demos/chip-factory/"><img src="/demos/img/chip-factory.jpg" alt="" loading="lazy" width="960" height="540"><span class="t">The Chip Factory</span><span class="s">From the cleanroom down to a single transistor</span></a>
+        <a class="pick" href="/demos/grounds-for-appeal/"><img src="/demos/img/grounds-for-appeal.jpg" alt="" loading="lazy" width="960" height="540"><span class="t">Grounds for Appeal</span><span class="s">Enforce the EU AI Act as its first inspector</span></a>
+        <a class="pick" href="/demos/luxembourg-outlook/"><img src="/demos/img/luxembourg-outlook.jpg" alt="" loading="lazy" width="960" height="540"><span class="t">Luxembourg Outlook</span><span class="s">Twenty scenarios for the next twenty years</span></a>
+      </div>
+      <p><a class="more" href="/demos/">See all demos →</a></p>
+    </section>
+
     <section id="speaking" aria-labelledby="speaking-h">
-      <h2 id="speaking-h">Speaking &amp; media</h2>
+      <h2 id="speaking-h"><span class="num" aria-hidden="true">03</span>Speaking &amp; media</h2>
       <p>I speak and moderate on AI governance, the EU AI Act, AI in the public sector and European AI sovereignty, and occasionally return to my research roots in sensing and activity recognition.</p>
       <div class="facts">
         <div>
@@ -86,47 +105,42 @@
           <p class="bio">Dr. Andreas Braun is Managing Director of AI at PwC Luxembourg, where he built the Data Science &amp; AI practice from 2018 and is Public Sector AI Lead. He represents PwC Luxembourg in PwC's Global Responsible AI Network and holds the IAPP AIGP certification. He previously led a research competence centre at Fraunhofer IGD and holds a doctorate in engineering from TU Darmstadt.</p>
         </div>
       </div>
-      <p class="after-cards"><a class="button" href="/speaking/">All talks and topics →</a></p>
+      <p class="after-cards"><a class="more" href="/speaking/">All talks and topics →</a></p>
     </section>
 
-    <section id="path" aria-labelledby="path-h">
-      <h2 id="path-h">Path</h2>
-      <ol class="timeline">
-        <li><span class="when">2018 – today</span><strong>PwC Luxembourg</strong>
-          <p>Built the Data Science &amp; AI practice from 2018. Managing Director of AI and Public Sector AI Lead.</p></li>
-        <li><span class="when">2009 – 2018</span><strong>Fraunhofer IGD, Darmstadt</strong>
-          <p>Researcher, later head of a competence centre of around 20 researchers working on human activity recognition and ubiquitous computing. Vice-spokesperson of an alliance of 11 institutes for ambient assisted living.</p></li>
-        <li><span class="when">2014</span><strong>Doctorate (Dr.-Ing.), TU Darmstadt</strong>
-          <p>Dissertation on capacitive proximity sensing systems in smart environments.</p></li>
-        <li><span class="when">2009</span><strong>MSc, TU Darmstadt</strong>
-          <p>Thesis on natural interaction from capacitive sensor data. It won Fraunhofer IGD's best thesis award.</p></li>
-      </ol>
-    </section>
-
-    <section aria-labelledby="creds-h">
-      <h2 id="creds-h">Credentials &amp; community</h2>
-      <div class="facts">
-        <div>
-          <p class="kicker">Qualifications</p>
-          <ul class="plain">
-            <li>Dr.-Ing., TU Darmstadt</li>
-            <li>AIGP – Artificial Intelligence Governance Professional<span class="sub">IAPP</span></li>
-            <li>PMP – Project Management Professional<span class="sub">PMI</span></li>
-          </ul>
-        </div>
-        <div>
-          <p class="kicker">Networks</p>
-          <ul class="plain">
-            <li>PwC Global Responsible AI Network<span class="sub">PwC Luxembourg representative</span></li>
-            <li>FEDIL and ABBL working groups on AI</li>
-            <li>Languages<span class="sub">German (native), English, French</span></li>
-          </ul>
-        </div>
+    <section class="duo">
+      <div id="path">
+        <h2 id="path-h"><span class="num" aria-hidden="true">04</span>Path</h2>
+        <ol class="timeline">
+          <li><span class="when">2018 – today</span><strong>PwC Luxembourg</strong>
+            <p>Built the Data Science &amp; AI practice from 2018. Managing Director of AI and Public Sector AI Lead.</p></li>
+          <li><span class="when">2009 – 2018</span><strong>Fraunhofer IGD, Darmstadt</strong>
+            <p>Researcher, later head of a competence centre of around 20 researchers working on human activity recognition and ubiquitous computing. Vice-spokesperson of an alliance of 11 institutes for ambient assisted living.</p></li>
+          <li><span class="when">2014</span><strong>Doctorate (Dr.-Ing.), TU Darmstadt</strong>
+            <p>Dissertation on capacitive proximity sensing systems in smart environments.</p></li>
+          <li><span class="when">2009</span><strong>MSc, TU Darmstadt</strong>
+            <p>Thesis on natural interaction from capacitive sensor data. It won Fraunhofer IGD's best thesis award.</p></li>
+        </ol>
+      </div>
+      <div>
+        <h2 id="creds-h"><span class="num" aria-hidden="true">05</span>Credentials &amp; community</h2>
+        <p class="kicker">Qualifications</p>
+        <ul class="plain">
+          <li>Dr.-Ing., TU Darmstadt</li>
+          <li>AIGP – Artificial Intelligence Governance Professional<span class="sub">IAPP</span></li>
+          <li>PMP – Project Management Professional<span class="sub">PMI</span></li>
+        </ul>
+        <p class="kicker" style="margin-top:2rem">Networks</p>
+        <ul class="plain">
+          <li>PwC Global Responsible AI Network<span class="sub">PwC Luxembourg representative</span></li>
+          <li>FEDIL and ABBL working groups on AI</li>
+          <li>Languages<span class="sub">German (native), English, French</span></li>
+        </ul>
       </div>
     </section>
 
     <section id="research" aria-labelledby="research-h">
-      <h2 id="research-h">Research roots</h2>
+      <h2 id="research-h"><span class="num" aria-hidden="true">06</span>Research roots</h2>
       <p>Between 2009 and 2014 I published more than 30 papers on capacitive sensing, indoor localisation and ambient assisted living. The work ranged from beds that recognise sleep posture and floors that track people to gesture-controlled furniture and an open-source sensing toolkit.</p>
       <div class="strip" aria-hidden="true">
         <img src="/research/img/2013_opencapsense.png" alt="" loading="lazy" width="64" height="64">
@@ -140,30 +154,25 @@
         <img src="/research/img/2014_door.png" alt="" loading="lazy" width="64" height="64">
         <img src="/research/img/2011_passcontrol.png" alt="" loading="lazy" width="64" height="64">
       </div>
-      <p><a class="button" href="/research/">Browse the research archive →</a></p>
+      <p><a class="more" href="/research/">Browse the research archive →</a></p>
     </section>
+  </div>
 
-    <section id="demos" aria-labelledby="demos-h">
-      <h2 id="demos-h">Demos</h2>
-      <p>Small interactive pieces: Luxembourg Outlook, an economic outlook simulator with twenty scenarios, and scroll-through 3D explainers of an AI gigafactory and a quantum computer.</p>
-      <p>Next to them, side projects built for fun: 3D exploded views of three engines, a map of how long news took to travel across the Roman Empire, Tabletop Turbo, a toy-car racing game, five nursery rhymes scored far beyond what they asked for, and AndroBird for recording bird sightings.</p>
-      <p><a class="button" href="/demos/">See the demos →</a></p>
-    </section>
-
-    <section id="contact" aria-labelledby="contact-h">
-      <h2 id="contact-h">Contact</h2>
+  <section id="contact" class="band" aria-labelledby="contact-h">
+    <div class="wrap wide">
+      <h2 id="contact-h"><span class="num" aria-hidden="true">07</span>Contact</h2>
       <p>Email or LinkedIn both reach me. I'm happy to talk about AI governance and public-sector AI. For speaking requests, please write to <a href="mailto:andreas.braun@pwc.lu?subject=Speaking%20request">andreas.braun@pwc.lu</a>; engagements are arranged through PwC Luxembourg.</p>
       <p class="links">
-        <a class="button" href="mailto:hello@andreasbraun.lu">hello@andreasbraun.lu</a>
+        <a class="button primary" href="mailto:hello@andreasbraun.lu">hello@andreasbraun.lu</a>
         <a class="button" href="https://www.linkedin.com/in/andreas-braun-phd/" rel="me">LinkedIn</a>
         <a class="button" href="https://scholar.google.com/citations?user=CraICooAAAAJ" rel="me">Google Scholar</a>
       </p>
-    </section>
-  </div>
+    </div>
+  </section>
 </main>
 
-<footer class="site-foot">
-  <div class="wrap">
+<footer class="site-foot dark">
+  <div class="wrap wide">
     <p>© Andreas Braun. Views expressed here are my own and not those of my employer.</p>
     <p>This site sets no cookies and uses no tracking. It is hosted on GitHub Pages.</p>
   </div>
