@@ -1,0 +1,5 @@
+/* Syncopate lives here; IBM Plex Mono is shared with the AI gigafactory demo. */
+@font-face{font-family:"Syncopate";font-style:normal;font-weight:400;font-display:swap;src:url(syncopate-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Syncopate";font-style:normal;font-weight:700;font-display:swap;src:url(syncopate-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(../../ai-gigafactory/fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(../../ai-gigafactory/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
