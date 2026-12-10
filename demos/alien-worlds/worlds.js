@@ -301,14 +301,14 @@ vec4 scatter(vec3 ro,vec3 rd){
   return vec4(c,hit?0.:dot(Tv,vec3(.3333)));}
 vec4 skyBake(vec3 d){return scatter(vec3(0.,aRp+aCamH,0.),d);}`;
 const G_COMMON = /* glsl */`
-uniform sampler2D tDetA,tDetN,tHFN,tHFB,tHFH,tSky; uniform vec4 uHF; uniform vec2 uHB,uHFo; uniform vec3 uSunDir; uniform float uTime,uCurv,uShR,uLevel,uLife,uAge,uNight;
+uniform sampler2D tDetA,tDetN,tHFN,tHFN2,tHFB,tHFH,tSky; uniform vec4 uHF; uniform vec2 uHB,uHFo; uniform vec3 uSunDir; uniform float uTime,uCurv,uShR,uLevel,uLife,uAge,uNight,uAlt;
 uniform vec3 uFogB,uFog2,uFog2P,uFogTint; uniform float uFogH;
 varying vec3 vWPos; varying vec3 vNw;
 vec3 sAlb=vec3(.5),sNrm=vec3(0.,1.,0.),sEmi=vec3(0.); float sRgh=1.,sMet=0.,sSha=1.,sAO=1.;
 ${G_SKYTEX}
 vec2 hfG(vec2 xz){return (xz+uHFo)*uHF.x+.5;}
 vec4 hfN4(vec2 xz){return texture2D(tHFN,hfG(xz)*uHF.y+uHF.z);}
-vec3 hfNormal(vec2 xz){vec2 n=hfN4(xz).xy*2.-1.;return vec3(n.x,sqrt(max(1.-dot(n,n),0.)),n.y);}
+vec3 hfNormal(vec2 xz){vec2 uv=hfG(xz)*uHF.y+uHF.z;vec2 n=mix(texture2D(tHFN,uv).xy,texture2D(tHFN2,uv).xy,clamp(uAlt,0.,1.))*2.-1.;return vec3(n.x,sqrt(max(1.-dot(n,n),0.)),n.y);}
 vec4 hfBake(vec2 xz){return texture2D(tHFB,hfG(xz)*uHB.x+uHB.y);}
 float hfH(vec2 xz){return texture2D(tHFH,hfG(xz)*uHF.y+uHF.z).r;}
 vec3 bumpN(vec3 N,vec3 P,float h,float k){vec3 dpx=dFdx(P),dpy=dFdy(P);float hx=dFdx(h),hy=dFdy(h);vec3 r1=cross(dpy,N),r2=cross(N,dpx);float det=dot(dpx,r1);vec3 g=sign(det)*(hx*r1+hy*r2);return normalize(abs(det)*N-k*g);}
@@ -346,9 +346,9 @@ const G_DOME_DEFAULT = `vec3 skyExtra(vec3 d,vec3 col,float tr){return col;}`;
 /* ───────────── world scaffolding ───────────── */
 class World {
   constructor(ctx, { planetR = 1e12, sunDir, level = 0 }) {
-    this.ctx = ctx; this.scene = ctx.scene; this.T = ctx.T; this.R = planetR; this.sun = sunDir; this.ups = []; this.lifeObjs = []; this.lifeFns = []; this.age = ctx.age || 0; this.sunFns = []; this.ageFns = []; this.ageObjs = []; this.lights = []; this.sunT = V3(1, 1, 1); this.sunC = V3(10, 10, 10); this.sunE = rgb(10, 10, 10); this.sunVis = 1; this.sunDisc = 0; this.camH = 30; this.expoAge = 1; this.lumS = 1; this.level0 = level; this.sunRot = new THREE.Quaternion(); ctx.track({ dispose: () => { this.dead = true; } });
+    this.ctx = ctx; this.scene = ctx.scene; this.T = ctx.T; this.R = planetR; this.sun = sunDir; this.ups = []; this.lifeObjs = []; this.lifeFns = []; this.age = ctx.age || 0; this.sunFns = []; this.ageFns = []; this.ageObjs = []; this.lights = []; this.sunT = V3(1, 1, 1); this.sunC = V3(10, 10, 10); this.sunE = rgb(10, 10, 10); this.sunVis = 1; this.sunDisc = 0; this.camH = 30; this.expoAge = 1; this.lumS = 1; this.level0 = level; this.sunRot = new THREE.Quaternion(); this.skyVecs = []; ctx.track({ dispose: () => { this.dead = true; } });
     this.U = {
-      uTime: ctx.T, uLife: LIFE, tDetA: DET.A, tDetN: DET.N, tSky: { value: TEX_BLACK }, tHFN: { value: TEX_FLAT }, tHFB: { value: TEX_WHITE }, tHFH: { value: TEX_BLACK },
+      uTime: ctx.T, uLife: LIFE, tDetA: DET.A, tDetN: DET.N, tSky: { value: TEX_BLACK }, tHFN: { value: TEX_FLAT }, tHFN2: { value: TEX_FLAT }, tHFB: { value: TEX_WHITE }, tHFH: { value: TEX_BLACK },
       uHF: { value: new THREE.Vector4(1e-4, 1, 0, 400) }, uHB: { value: new THREE.Vector2(1, 0) }, uHFo: { value: new THREE.Vector2() }, uSunDir: { value: sunDir },
       uCurv: { value: 1 / (2 * planetR) }, uShR: { value: 250 }, uLevel: { value: level }, uAge: { value: this.age }, uAlt: { value: 0 }, uNight: { value: 0 },
       tMid: { value: TEX_WHITE }, uMidM: { value: new THREE.Matrix4() }, uMidP: { value: V3(1, 1, 0) },
@@ -379,12 +379,12 @@ class World {
       track({ dispose: () => { fsq.material.dispose(); fsq.dispose(); if (B.envRT) B.envRT.dispose(); if (B.cp) { B.cp.material.dispose(); B.cp.dispose(); } } });
       this.U.tSky.value = rt.texture;
     }
-    const du = this.domeU = { tSky: this.U.tSky, tDetA: DET.A, uTime: this.T, uLife: LIFE, uAge: this.U.uAge, uNight: this.U.uNight, uSunDir: { value: this.sun }, uSunAng: { value: sunAng }, uGlare: { value: glare }, uSunCol: { value: V3() }, ...domeUniforms };
+    const du = this.domeU = { tSky: this.U.tSky, tDetA: DET.A, uTime: this.T, uLife: LIFE, uAge: this.U.uAge, uNight: this.U.uNight, uStarRot: { value: new THREE.Matrix3() }, uSunDir: { value: this.sun }, uSunAng: { value: sunAng }, uGlare: { value: glare }, uSunCol: { value: V3() }, ...domeUniforms };
     this.light();
     const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.ShaderMaterial({
       uniforms: du, side: THREE.BackSide, depthWrite: false, fog: false,
       vertexShader: `varying vec3 vDir;void main(){vDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`,
-      fragmentShader: `varying vec3 vDir;uniform sampler2D tSky,tDetA;uniform vec3 uSunDir,uSunCol;uniform float uSunAng,uTime,uGlare,uLife,uAge,uNight;\n#define PI 3.14159265\n${G_SKYTEX}\n${domeGLSL}
+      fragmentShader: `varying vec3 vDir;uniform sampler2D tSky,tDetA;uniform vec3 uSunDir,uSunCol;uniform float uSunAng,uTime,uGlare,uLife,uAge,uNight;uniform mat3 uStarRot;\n#define PI 3.14159265\n${G_SKYTEX}\n${domeGLSL}
         void main(){vec3 d=normalize(vDir);vec4 s=skyTexA(normalize(vec3(d.x,max(d.y,0.),d.z)));vec3 col=s.rgb;
           float sa=length(cross(d,uSunDir));if(dot(d,uSunDir)>0.){if(sa<uSunAng*1.03){float r=sa/uSunAng;float mu=sqrt(max(1.-r*r,0.));col+=uSunCol*(.38+.62*mu)*smoothstep(1.03,.97,r);}
             float q=sa/(uSunAng*2.);col+=uSunCol*uGlare/(1.+q*q*q)*smoothstep(-.02,.02,d.y+.0);}
@@ -437,6 +437,7 @@ class World {
   nightLight(d, color, intensity, amb = 0) { const l = new THREE.DirectionalLight(color, 0); l.position.copy(d).multiplyScalar(1000); this.scene.add(l); this.nl = { l, base: intensity }; if (amb) { this.nl.a = new THREE.AmbientLight(color, 0); this.nl.amb = amb; this.scene.add(this.nl.a); } return this; }
   onLight(f) { this.sunFns.push(f); f(this); return this; }
   onAge(f) { this.ageFns.push(f); return this; }
+  skyVec(v) { this.skyVecs.push({ v, v0: v.clone() }); return v; }   // a direction fixed among the stars: it turns with them from age to age
   ageVis(objs, f) { this.ageObjs.push({ o: objs, f }); return this; }
   setLevel(y) { this.U.uLevel.value = y; if (this.water) { this.water.position.y = y; this.water.material.uniforms.uWOff.value = y - this.level0; } }
   /* Transmittance from the ground to the sun, evaluated in JS so the directional light matches the baked sky. */
@@ -457,11 +458,11 @@ class World {
     const p = new THREE.Points(g, new THREE.ShaderMaterial({
       uniforms: u, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false,
       vertexShader: `attribute vec3 aCol;attribute float aSize;uniform float uPx,uHz,uTime,uTw;varying vec3 vCol;
-        void main(){vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;gl_PointSize=aSize*uPx;
-        vCol=aCol*mix(1.,smoothstep(0.,.35,position.y),uHz)*(1.-uTw+uTw*sin(uTime*(2.+aSize)+position.x*90.));}`,
+        void main(){vec3 sd=mat3(modelMatrix)*position;vec4 p=projectionMatrix*viewMatrix*vec4(sd+cameraPosition,1.);gl_Position=p.xyww;gl_PointSize=aSize*uPx;
+        vCol=aCol*mix(1.,smoothstep(0.,.35,sd.y),uHz)*(1.-uTw+uTw*sin(uTime*(2.+aSize)+position.x*90.));}`,
       fragmentShader: `varying vec3 vCol;uniform float uB;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.05,d);gl_FragColor=vec4(vCol*a*a*uB,1.);}`,
     }));
-    p.frustumCulled = false; p.renderOrder = -9; this.scene.add(p); return p;
+    p.frustumCulled = false; p.renderOrder = -9; this.scene.add(p); this.starPts = p; return p;
   }
   /* Put a body in the sky at a fixed direction and angular radius. */
   body(mesh, d, angR) { mesh.position.copy(d).multiplyScalar(DFAR); mesh.scale.setScalar(DFAR * Math.tan(angR)); mesh.updateMatrixWorld(); this.far.add(mesh); return mesh; }
@@ -482,10 +483,13 @@ class World {
     m.onBeforeCompile = sh => {
       // every material carries its own banding uniforms, so one rock set's values can never leak into another's
       Object.assign(sh.uniforms, U, { uLam: { value: new THREE.Vector4(0, 1, 0, 0) }, uLamCol: { value: new THREE.Vector3() } }, uniforms);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uAlt;attribute float aAlt;attribute vec3 aAltN;varying vec3 vWPos;varying vec3 vNw;varying float vAlt;' + vdecl)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uAlt;attribute float aAlt,aAltI;attribute vec3 aAltN;varying vec3 vWPos;varying vec3 vNw;varying float vAlt;' + vdecl)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           transformed.y+=aAlt*uAlt;vAlt=aAlt*uAlt;vec3 nrmA=mix(normal,aAltN,clamp(uAlt,0.,1.)*step(1e-4,dot(aAltN,aAltN)));
           ${vert}
+          #ifdef USE_INSTANCING
+            transformed+=inverse(mat3(instanceMatrix))*vec3(0.,aAltI*uAlt,0.);
+          #endif
           #ifdef USE_INSTANCING
             mat4 mmI=modelMatrix*instanceMatrix;
           #else
@@ -503,13 +507,15 @@ class World {
     m.customProgramCacheKey = () => 'w' + this.ctx.id + key; return m;
   }
   /* Build the terrain: a polar mesh displaced by the height field plus fine detail, with the planet's curvature applied. */
-  terrain({ hf, detail = null, NR = 420, NS = 512, s0 = .7, Rmax, surf, uniforms = {}, nearBlend = 500, shadow = null, ao = null, flow = null, mask = null, level = null, key = 't', receive = true, alt = null }) {
+  terrain({ hf, detail = null, NR = 420, NS = 512, s0 = .7, Rmax, surf, uniforms = {}, nearBlend = 500, shadow = null, ao = null, flow = null, mask = null, level = null, key = 't', receive = true, alt = null, altHF = null }) {
     const g = polarGrid(NR, NS, s0, Rmax), pos = g.pos, inv2R = 1 / (2 * this.R);
-    const H = this.H = (x, z) => hf.cubic(x, z) + (detail ? detail(x, z, Math.hypot(x, z)) : 0);
+    const H = this.H = (x, z) => hf.cubic(x, z) + (detail ? detail(x, z, Math.hypot(x, z)) : 0), altF0 = alt;
+    if (altHF || alt) alt = (x, z, r) => (altHF ? altHF.cubic(x, z) - hf.cubic(x, z) : 0) + (altF0 ? altF0(x, z, r) : 0);
+    this.altFn = alt; this.shAlt = altHF ? halfHF(altHF) : null;
     this.ground = (x, z) => H(x, z) + (alt && this.U.uAlt.value ? alt(x, z, Math.hypot(x, z)) * this.U.uAlt.value : 0) - (x * x + z * z) * inv2R;
     for (let i = 0; i < pos.length; i += 3) { const x = pos[i], z = pos[i + 2]; pos[i + 1] = H(x, z) - (x * x + z * z) * inv2R; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(g.idx, 1)); geo.computeVertexNormals();
-    this.hfTextures(hf, { shadow, ao, flow, mask, level }); this.U.uHF.value.w = nearBlend;
+    this.hfTextures(hf, { shadow, ao, flow, mask, level, altHF }); this.U.uHF.value.w = nearBlend;
     const mesh = new THREE.Mesh(geo, this.material(surf, { uniforms, key }));
     if (alt) {
       // a second shape for the same ground (a glacier, a filled trough, dunes blown away), blended in by uAlt
@@ -523,14 +529,17 @@ class World {
     }
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = receive; this.scene.add(mesh); this.hf = hf; this.terrainMesh = mesh; return mesh;
   }
-  hfTextures(hf, { shadow, ao, flow, mask, level }) {
-    const n = hf.n, d = hf.d, [mn, mx] = hf.minmax(), nb = new Uint8Array(n * n * 4), k = 1 / (2 * hf.cell), tr = this.ctx.track;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const c = j * n + i, dx = (d[j * n + Math.min(i + 1, n - 1)] - d[j * n + Math.max(i - 1, 0)]) * k, dz = (d[Math.min(j + 1, n - 1) * n + i] - d[Math.max(j - 1, 0) * n + i]) * k, l = 1 / Math.sqrt(dx * dx + dz * dz + 1);
-      nb[c * 4] = 127.5 - 127.5 * dx * l; nb[c * 4 + 1] = 127.5 - 127.5 * dz * l; nb[c * 4 + 2] = (d[c] - mn) / (mx - mn + 1e-6) * 255; nb[c * 4 + 3] = 255;
-    }
+  hfTextures(hf, { shadow, ao, flow, mask, level, altHF }) {
+    const n = hf.n, d = hf.d, k = 1 / (2 * hf.cell), tr = this.ctx.track;
+    const normals = d => { const nb = new Uint8Array(n * n * 4), [mn, mx] = (() => { let a = 1e9, b = -1e9; for (let i = 0; i < d.length; i++) { if (d[i] < a) a = d[i]; if (d[i] > b) b = d[i]; } return [a, b]; })();
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const c = j * n + i, dx = (d[j * n + Math.min(i + 1, n - 1)] - d[j * n + Math.max(i - 1, 0)]) * k, dz = (d[Math.min(j + 1, n - 1) * n + i] - d[Math.max(j - 1, 0) * n + i]) * k, l = 1 / Math.sqrt(dx * dx + dz * dz + 1);
+        nb[c * 4] = 127.5 - 127.5 * dx * l; nb[c * 4 + 1] = 127.5 - 127.5 * dz * l; nb[c * 4 + 2] = (d[c] - mn) / (mx - mn + 1e-6) * 255; nb[c * 4 + 3] = 255;
+      }
+      return nb; };
+    const nb = normals(d);
     const mk = (data, w, fmt = THREE.RGBAFormat, type = THREE.UnsignedByteType) => { const t = tr(new THREE.DataTexture(data, w, w, fmt, type)); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
-    this.U.tHFN.value = mk(nb, n); this.U.uHF.value.set(1 / hf.size, (n - 1) / n, .5 / n, 400); this.U.uHFo.value.set(hf.ox, hf.oz);
+    this.U.tHFN.value = mk(nb, n); this.U.tHFN2.value = altHF ? mk(normals(altHF.d), n) : this.U.tHFN.value; this.U.uHF.value.set(1 / hf.size, (n - 1) / n, .5 / n, 400); this.U.uHFo.value.set(hf.ox, hf.oz);
     const a = shadow || ao || flow || mask;
     if (a) {
       const m = Math.round(Math.sqrt(a.length)), bb = new Uint8Array(m * m * 4);
@@ -542,14 +551,27 @@ class World {
   }
   /* Scatter instanced rocks around the origin; density falls with distance so detail sits where the camera is. */
   rocks({ geos, count, smin, smax, power = 2.2, radius = 240, inner = 0, center = [0, 0], surf, uniforms = {}, key = 'r', sink = .3, place = null, squash = [.55, .95], tint = .12, seed = 5, fall = 1.7, cast = true, tilt = 1.2, yaw = null, yawJ = 0, lift = .08, opts = {}, vert = '', vdecl = '', life = false }) {
-    const R = rng(seed), mat = this.material(surf, { uniforms, key, opts, vert, vdecl }), per = Math.ceil(count / geos.length), meshes = [];
+    const R = rng(seed), mat = this.material(surf, { uniforms, key, opts, vert, vdecl }), per = Math.ceil(count / geos.length), meshes = [], altF = this.altFn;
+    // where the ground has a second shape, or the rocks reshape themselves, shadows need the same vertex changes
+    let dm = null;
+    if (altF || vert) {
+      dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: opts.side ?? THREE.FrontSide });
+      dm.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uAlt: this.U.uAlt, uTime: this.T }, uniforms); sh.vertexShader = 'attribute float aAltI;uniform float uAlt,uTime;' + vdecl + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        ${vert}
+        #ifdef USE_INSTANCING
+          transformed+=inverse(mat3(instanceMatrix))*vec3(0.,aAltI*uAlt,0.);
+        #endif`); };
+      dm.customProgramCacheKey = () => 'd' + this.ctx.id + key;
+    }
     geos.forEach((geo, gi) => {
-      const im = new THREE.InstancedMesh(geo, mat, per); let k = 0;
+      let g = geo, aI = null;
+      if (altF) { aI = new Float32Array(per); g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const nm in geo.attributes) g.setAttribute(nm, geo.attributes[nm]); g.setAttribute('aAltI', new THREE.InstancedBufferAttribute(aI, 1)); }
+      const im = new THREE.InstancedMesh(g, mat, per); if (dm) im.customDepthMaterial = dm; let k = 0;
       for (let t = 0; t < per * 6 && k < per; t++) {
         const a = R() * TAU, d = inner + (radius - inner) * Math.pow(R(), fall), x = center[0] + Math.cos(a) * d, z = center[1] + Math.sin(a) * d, s = smin * Math.pow(1 - R() * (1 - Math.pow(smin / smax, power)), -1 / power), y = this.ground(x, z);
         if (place && !place(x, z, y, s, R)) continue;
         _e.set((R() - .5) * tilt, yaw === null ? R() * TAU : yaw + (R() - .5) * 2 * yawJ, (R() - .5) * tilt, 'YXZ'); _q.setFromEuler(_e); const sy = s * lerp(squash[0], squash[1], R());
-        _m.compose(_p.set(x, y - sy * sink + s * lift, z), _q, _s.set(s * (.8 + R() * .4), sy, s * (.8 + R() * .4))); im.setMatrixAt(k, _m);
+        _m.compose(_p.set(x, y - sy * sink + s * lift, z), _q, _s.set(s * (.8 + R() * .4), sy, s * (.8 + R() * .4))); im.setMatrixAt(k, _m); if (aI) aI[k] = altF(x, z, Math.hypot(x, z));
         const v = 1 + (R() - .5) * 2 * tint; im.setColorAt(k, _c.setRGB(v, v * (1 + (R() - .5) * tint * .4), v * (1 + (R() - .5) * tint * .6))); k++;
       }
       im.count = k; im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; this.scene.add(im); meshes.push(im); if (life) this.lifeObjs.push(im);
@@ -607,9 +629,9 @@ class World {
     const { renderer } = this.ctx, { cam, rt } = this.mid, hidden = [];
     const mat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: { uAlt: this.U.uAlt },
-      vertexShader: `attribute float aAlt;uniform float uAlt;varying float vD;void main(){vec3 p=position;p.y+=aAlt*uAlt;
+      vertexShader: `attribute float aAlt,aAltI;uniform float uAlt;varying float vD;void main(){vec3 p=position;p.y+=aAlt*uAlt;
         #ifdef USE_INSTANCING
-          vec4 wp=modelMatrix*instanceMatrix*vec4(p,1.);
+          vec4 wp=modelMatrix*instanceMatrix*vec4(p,1.);wp.y+=aAltI*uAlt;
         #else
           vec4 wp=modelMatrix*vec4(p,1.);
         #endif
@@ -623,11 +645,12 @@ class World {
   }
   /* Far terrain shadows are traced on the CPU; after the sun has moved they are redone in slices so the page stays responsive. */
   bakeFar() {
-    const S = this.shSrc, B = this.bkB, s = this.sun; if (!S || !B || this.farSun.distanceTo(s) < 1e-4) return; this.farSun.copy(s);
+    const S = this.shSrc, B = this.bkB, s = this.sun, al = this.shAlt ? clamp(this.U.uAlt.value, 0, 1) : 0; if (!S || !B || (this.farSun.distanceTo(s) < 1e-4 && Math.abs(al - (this.farAlt || 0)) < .02)) return; this.farSun.copy(s); this.farAlt = al;
+    let hfb = S.hf; if (al > 0) { const a = S.hf.d, b = this.shAlt.d, d = new Float32Array(a.length); for (let i = 0; i < d.length; i++) d[i] = a[i] + (b[i] - a[i]) * al; hfb = Object.assign(Object.create(HF.prototype), S.hf, { d, _mx: undefined }); }
     const id = this.farJob = (this.farJob || 0) + 1, n = S.hf.n, out = new Float32Array(n * n), sx = s.x, sy = s.y, sz = s.z; let j = 0;
     const step = () => {
       if (this.dead || id !== this.farJob) return; const t0 = performance.now();
-      while (j < n && performance.now() - t0 < 7) { const j1 = Math.min(n, j + 8); bakeShadowRows(S.hf, sx, sy, sz, S.R, S.softK, out, j, j1); j = j1; }
+      while (j < n && performance.now() - t0 < 7) { const j1 = Math.min(n, j + 8); bakeShadowRows(hfb, sx, sy, sz, S.R, S.softK, out, j, j1); j = j1; }
       if (j < n) return setTimeout(step, 0);
       for (let c = 0; c < n * n; c++) B.bb[c * 4] = clamp(out[c], 0, 1) * 255; B.tex.needsUpdate = true;
     };
@@ -648,7 +671,9 @@ class World {
       path = { a, b, p0, pm, span, u0: clamp((p0 - pm) / span, 0, 1), u: 0 }; path.u = path.u0;
     }
     const setSun = u => { if (!path) return; path.u = u = clamp(u, 0, 1); const p = path.pm + path.span * u; this.sun.copy(path.a).multiplyScalar(Math.cos(p)).addScaledVector(path.b, Math.sin(p)).normalize(); this.sunRot.setFromUnitVectors(S0, this.sun); this.light(); };
-    const setAge = a => { this.age = a; this.U.uAge.value = a; for (const f of this.ageFns) f(a); vis(); this.light(); };
+    /* Stars drift: ages that lie millions of years apart must not share a sky. Each age turns the star field, and anything fixed among the stars, to its own orientation. */
+    const age0 = this.age, spin = a => { const k = (a - age0) * (this.starSpin ?? 1); _e.set(k * 1.9, k * 2.7, k * 1.1, 'XYZ'); if (this.starPts) this.starPts.rotation.copy(_e); for (const v of this.skyVecs) v.v.copy(v.v0).applyEuler(_e); if (this.domeU) this.domeU.uStarRot.value.setFromMatrix4(_m.makeRotationFromEuler(_e)); };
+    const setAge = a => { this.age = a; this.U.uAge.value = a; for (const f of this.ageFns) f(a); spin(a); vis(); this.light(); };
     const refresh = (final = true) => { this.bakeSky(final); if (this.mid) { this.placeMid(); this.renderMid(); } if (final) this.bakeFar(); };
     /* Show or remove this world's life; the wide shadow map is static, so it is redrawn here. */
     const setLife = on => { vis(); for (const f of this.lifeFns) f(on); if (this.mid) this.renderMid(); };
@@ -661,7 +686,12 @@ class World {
 /* Position of the instanced rock nearest to (x, z) but at least minD away from it: [x, z, height above ground for a marker]. */
 function nearInst(meshes, x, z, minD = 0) { let b = null, bd = 1e9; for (const im of meshes) for (let k = 0; k < im.count; k++) { im.getMatrixAt(k, _m); _m.decompose(_p, _q, _s); const d = Math.hypot(_p.x - x, _p.z - z); if (d >= minD && d < bd) { bd = d; b = [_p.x, _p.z, _s.y * 1.1 + .4]; } } return b; }
 /* A direction from the ground toward the middle of a planet's ring arc: the highest sight line that meets the ring plane inside the rings. */
-function ringDir(axis, Rp, r0, r1) { let b = null; for (let el = 80; el >= 6 && !b; el -= 2) for (let az = 0; az < 360; az += 4) { const d = dir(Math.cos(az * Math.PI / 180) * Math.cos(el * Math.PI / 180), Math.sin(el * Math.PI / 180), Math.sin(az * Math.PI / 180) * Math.cos(el * Math.PI / 180)), da = d.dot(axis); if (da > -1e-3) continue; const t = -Rp * axis.y / da, X = V3(0, Rp, 0).addScaledVector(d, t), x = (X.length() / Rp - r0) / (r1 - r0); if (x > .3 && x < .7) { b = d; break; } } return b || dir(0, .5, -1); }
+function ringDir(axis, Rp, r0, r1, toward) { let b = null, bs = -9; for (let el = 8; el <= 80; el += 2) for (let az = 0; az < 360; az += 3) { const d = dir(Math.cos(az * Math.PI / 180) * Math.cos(el * Math.PI / 180), Math.sin(el * Math.PI / 180), Math.sin(az * Math.PI / 180) * Math.cos(el * Math.PI / 180)), da = d.dot(axis); if (da > -1e-3) continue; const t = -Rp * axis.y / da, X = V3(0, Rp, 0).addScaledVector(d, t), x = (X.length() / Rp - r0) / (r1 - r0); if (x < .25 || x > .75) continue; const sc = toward ? d.dot(toward) : el; if (sc > bs) { bs = sc; b = d; } } return b || dir(0, .5, -1); }
+const cloneHF = (hf, d) => Object.assign(Object.create(HF.prototype), hf, { d: d || hf.d.slice(), _mx: undefined });
+function blurHF(d, n, r) { const t = new Float32Array(d.length), o = new Float32Array(d.length), w = 1 / (2 * r + 1);
+  for (let j = 0; j < n; j++) { let s = 0; for (let i = -r; i <= r; i++) s += d[j * n + clamp(i, 0, n - 1)]; for (let i = 0; i < n; i++) { t[j * n + i] = s * w; s += d[j * n + Math.min(i + r + 1, n - 1)] - d[j * n + Math.max(i - r, 0)]; } }
+  for (let i = 0; i < n; i++) { let s = 0; for (let j = -r; j <= r; j++) s += t[clamp(j, 0, n - 1) * n + i]; for (let j = 0; j < n; j++) { o[j * n + i] = s * w; s += t[Math.min(j + r + 1, n - 1) * n + i] - t[Math.max(j - r, 0) * n + i]; } }
+  return o; }
 function halfHF(hf) { const m = (hf.n >> 1), o = new HF(m, hf.size * (m - 1) * 2 / (hf.n - 1)); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) o.d[j * m + i] = hf.d[j * 2 * hf.n + i * 2]; o.ox = hf.ox; o.oz = hf.oz; return o; }
 
 /* Rock: noise-displaced icosphere with a few planar cuts. */
@@ -781,7 +811,9 @@ function buildRingrise(ctx) {
   for (let i = 0; i < 7500; i++) { const D = 46 * Math.pow(1 - R() * (1 - Math.pow(46 / 3400, 2.2)), -1 / 2.2), x = (R() - .5) * 25000, z = (R() - .5) * 25000; if (Math.hypot(x, z) < D * .5 + 70) continue; cr.push([x, z, D, Math.pow(R(), .55)]); }
   cr.push([-5200, -6900, 7800, .72], [6900, 3900, 5200, .6], [-1700, 2150, 1500, .45], [-380, 260, 430, .5], [2300, -900, 900, .2], [104, -82, 132, 0], [-900, -420, 260, .04]);
   cr.sort((a, b) => b[3] - a[3]);
-  for (const c of cr) stampCrater(hf, c[0], c[1], c[2], { age: c[3], mask, fresh: c[3] < .1 ? 1 - c[3] / .1 : 0, noise: N, floor: c[2] > 900 ? 3.4 : 2.3, rim: .05 });
+  // 2.4 billion years earlier the ground was being resurfaced from below: only the oldest, most worn craters are older than that
+  const hfO = cloneHF(hf);
+  for (const c of cr) { const o = { age: c[3], mask, fresh: c[3] < .1 ? 1 - c[3] / .1 : 0, noise: N, floor: c[2] > 900 ? 3.4 : 2.3, rim: .05 }; stampCrater(hf, c[0], c[1], c[2], o); if (c[3] > .88 || c[2] > 5000 || (c[0] === -1700 && c[2] === 1500) || (c[0] === -380 && c[2] === 430)) stampCrater(hfO, c[0], c[1], c[2], { ...o, mask: null, fresh: 0, age: c[3] * .8 }); }
   const cls = [[150, 5, 6000], [62, 1, 4000], [24, 2, 1500], [9.5, 3, 500], [3.6, 4, 150]];
   const detail = (x, z, r) => N.fbm(x / 60, z / 60, 4) * 1.0 + (r < 600 ? N.fbm(x / 7, z / 7, 3) * .16 : 0) + microCraters(x, z, r, cls);
   const h2 = halfHF(hf), shadow = bakeShadow(h2, SUN.x, SUN.y, SUN.z, W.R, .012);
@@ -797,11 +829,12 @@ function buildRingrise(ctx) {
   const gm = planet.material = giantMaterial(W, { sun: sunObj, c1: rgb(.80, .64, .43), c2: rgb(.60, .43, .28), c3: rgb(.93, .85, .70), pole: rgb(.40, .44, .50), bands: 8.5, turb: 1.5, ring: [1.28, 2.32], gain: 1.5 });
   const rm = ringMaterial(W, { sun: sunObj, ring: [1.28, 2.32], gain: 1.45 }); planet.add(new THREE.Mesh(new THREE.RingGeometry(1.28, 2.32, 256, 1).rotateX(-Math.PI / 2), rm));
   W.body(planet, PDIR, .15); planet.scale.y *= .93;
-  W.body(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), moonMaterial(W, { sun: SUN, color: rgb(.62, .6, .57), gain: 3 })), dir(.12, .62, -.72), .0085);
-  W.body(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), moonMaterial(W, { sun: SUN, color: rgb(.5, .55, .62), gain: 3 })), dir(-.84, .22, -.18), .0032);
+  const MD = [dir(.12, .62, -.72), dir(-.84, .22, -.18)], MD0 = MD.map(v => v.clone());
+  const moons = [W.body(new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), moonMaterial(W, { sun: SUN, color: rgb(.62, .6, .57), gain: 3 })), MD[0], .0085), W.body(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), moonMaterial(W, { sun: SUN, color: rgb(.5, .55, .62), gain: 3 })), MD[1], .0032)];
+  W.skyVec(W.domeU.uMW.value);
 
   W.terrain({
-    hf, detail, Rmax: 11600, s0: .6, NR: 430, NS: 512, shadow, mask: decimate(mask, n), nearBlend: 1500, key: 'ring',
+    hf, detail, Rmax: 11600, s0: .6, NR: 430, NS: 512, shadow, mask: decimate(mask, n), nearBlend: 1500, key: 'ring', altHF: hfO,
     uniforms: { uC1: { value: rgb(.115, .108, .10) }, uC2: { value: rgb(.20, .19, .175) }, uFac: { value: V3(104, -82, 66) }, uRa: raU },
     surf: /* glsl */`uniform vec3 uC1,uC2,uFac,uRa;
       void surface(vec3 P,vec3 N){
@@ -810,7 +843,7 @@ function buildRingrise(ctx) {
         vec4 a1=texture2D(tDetA,P.xz/2600.),a2=texture2D(tDetA,P.xz/330.),a3=texture2D(tDetA,P.xz/41.),a4=texture2D(tDetA,P.xz/4.7),a5=texture2D(tDetA,P.xz/.61);
         float v=a1.r*.5+a2.r*.32+a3.r*.18;
         vec3 alb=mix(uC1,uC2,smoothstep(.32,.68,v));alb*=.84+.32*a3.a;alb*=.9+.2*a4.a;alb*=.93+.14*a5.a;
-        alb=mix(alb,alb*1.7+.02,clamp(bk.a*1.5,0.,1.));
+        alb=mix(alb,alb*1.7+.02,clamp(bk.a*1.5,0.,1.)*(1.-clamp(uAlt,0.,1.)));
         // bright salts from the frozen sea, exposed on the floor of the fresh crater
         float fd=length(P.xz-uFac.xy)/uFac.z;float fac=smoothstep(.85,.2,fd)*smoothstep(.36,.58,a3.r*.55+a4.r*.45+(.6-fd)*.32);alb=mix(alb,vec3(.6,.66,.72)*(.85+.3*a5.a),fac*.9*uLife*uRa.y);
         // ages: fresh frost laid down by vents while the sea below was liquid; later, darkening by radiation and dust
@@ -840,18 +873,19 @@ function buildRingrise(ctx) {
   W.scene.add(new THREE.AmbientLight(0xa8a49c, .09));
   W.nightL = .45;
   // deep time: the moon spirals outward from the giant, the sea below freezes, rings form and later rain out
-  const AG = [{ gs: 2.3, ring: 0, frost: 1, salt: 0, dark: 0, shine: 1.1 }, { gs: 1, ring: 1, frost: 0, salt: 1, dark: 0, shine: .16 }, { gs: .68, ring: .04, frost: 0, salt: .4, dark: 1, shine: .07 }];
+  const AG = [{ gs: 2.3, ring: 0, frost: 1, salt: 0, dark: 0, shine: 1.1, old: 1 }, { gs: 1, ring: 1, frost: 0, salt: 1, dark: 0, shine: .16, old: 0 }, { gs: .68, ring: .04, frost: 0, salt: .4, dark: 1, shine: .07, old: 0 }];
   W.onAge(a => {
     const p = ageMix(AG, a), sc = DFAR * Math.tan(.15 * p.gs); planet.scale.set(sc, sc * .93, sc); planet.updateMatrixWorld();
-    rm.uniforms.uRing.value.z = .92 * p.ring; gm.uniforms.uRing.value.z = .85 * p.ring; raU.value.set(p.frost, p.salt, p.dark); shine.intensity = p.shine;
+    rm.uniforms.uRing.value.z = .92 * p.ring; gm.uniforms.uRing.value.z = .85 * p.ring; raU.value.set(p.frost, p.salt, p.dark); shine.intensity = p.shine; W.U.uAlt.value = p.old;
+    moons.forEach((m, i) => { MD[i].copy(MD0[i]).applyAxisAngle(PDIR, (a - 1) * (i ? -2.6 : 1.7)); m.position.copy(MD[i]).multiplyScalar(DFAR); m.updateMatrixWorld(); });   // the giant's other moons, caught at other points of their orbits
   });
   const blk = nearInst(ej.slice(-2), 0, 0, 6);
   const pois = [
     { k: 'freshCrater', p: [104, -82, 3], dist: 105, el: .38, ta: 1 },
-    blk && { k: 'bandedBlock', p: blk, dist: 13, el: .22 },
-    { k: 'wornCrater', p: [-380, 260, 4], dist: 300, el: .32 },
+    blk && { k: 'bandedBlock', p: blk, dist: 13, el: .22, ta: 1 },
+    { k: 'wornCrater', p: [-380, 260, 4], dist: 300, el: .32, ta: 1 },
     { k: 'theGiant', d: PDIR, fov: 30, ta: 1 },
-    { k: 'innerMoon', d: dir(.12, .62, -.72), fov: 16 },
+    { k: 'innerMoon', d: MD[0], fov: 16 },
   ];
   return W.finish({ pois, day: { noon: 58, min: -12, maxExpo: 2.6 }, cam: [15, y0 + 2.2, 24], target: [0, y0 + 4.2, 0], fov: 52, orbit: { minDistance: 5, maxDistance: 240, maxPolarAngle: 1.63, autoRotateSpeed: .16 } });
 }
@@ -867,13 +901,13 @@ float cloudCov(vec2 w){float c=texture2D(tDetA,w/61000.).r*.62+texture2D(tDetA,w
 function buildThalassa(ctx) {
   const R = rng(5), SUN = dir(-.85, .40, .25), W = new World(ctx, { planetR: 6.4e6, sunDir: SUN });
   const LAT = .66, NH = dir(.2, 0, .98), AXIS = NH.clone().multiplyScalar(Math.cos(LAT)).addScaledVector(UP, Math.sin(LAT)).normalize(), MOON = dir(.55, .5, -.67);
-    const CU = { tC3: { value: cloudNoise3() }, uCov: { value: .5 }, uDens: { value: .02 } }, ihU = { value: new THREE.Vector2() };
+    const CU = { tC3: { value: cloudNoise3() }, uCov: { value: .5 }, uDens: { value: .02 } }, ihU = { value: new THREE.Vector2() }, rgU = { value: new THREE.Vector4(1.28, 1.07, 1, 0) }, mrU = { value: .021 };
   W.sky({
     sunE: rgb(10, 9.8, 9.5), sunAng: .0052, sunDisc: 170, ground: rgb(.02, .05, .09),
     atmo: { bM: [5e-6, 5e-6, 5e-6], bMa: [5e-7, 5e-7, 5e-7], hM: 1300, g: [.78, .78, .78], bO: [.65e-6, 1.88e-6, .085e-6], ms: .32 },
-    domeUniforms: { ...CU, uSunLit: { value: V3(1, 1, 1) }, uAxis: { value: AXIS }, uMoon: { value: MOON }, uRp: { value: W.R }, uRingLit: { value: 1 } },
+    domeUniforms: { ...CU, uSunLit: { value: V3(1, 1, 1) }, uAxis: { value: AXIS }, uMoon: { value: MOON }, uRp: { value: W.R }, uRingLit: { value: 1 }, uRg: rgU, uMr: mrU },
     domeGLSL: /* glsl */`precision highp sampler3D;
-      uniform sampler3D tC3;uniform vec3 uSunLit,uAxis,uMoon;uniform float uRp,uCov,uDens,uRingLit;
+      uniform sampler3D tC3;uniform vec3 uSunLit,uAxis,uMoon;uniform float uRp,uCov,uDens,uRingLit,uMr;uniform vec4 uRg;
       ${G_RING}${G_CLOUDCOV}${G_STARFIELD}
       const float C0=1150.,C1=3700.;
       float hg(float mu,float g){float g2=g*g;return (1.-g2)/(12.566371*pow(1.+g2-2.*g*mu,1.5));}
@@ -887,14 +921,14 @@ function buildThalassa(ctx) {
       vec3 skyExtra(vec3 d,vec3 col,float tr){
         // ring arc: intersect the view ray with the planet's equatorial plane
         float da=dot(d,uAxis);
-        if(da<-1e-3&&d.y>-.01){float t=-uRp*uAxis.y/da;vec3 X=vec3(0.,uRp,0.)+d*t;float x=(length(X)/uRp-1.28)/1.07;
+        if(da<-1e-3&&d.y>-.01){float t=-uRp*uAxis.y/da;vec3 X=vec3(0.,uRp,0.)+d*t;float x=(length(X)/uRp-uRg.x)/uRg.y;
           if(x>0.&&x<1.){float b=dot(X,uSunDir);vec3 q=X-uSunDir*b;float sh=b<0.?smoothstep(.985,1.03,length(q)/uRp):1.;
-            col+=mix(vec3(1.,.95,.86),vec3(.86,.9,1.),texture2D(tDetA,vec2(x*2.3,.13)).g)*ringD(x)*sh*uRingLit*tr;}}
+            col+=mix(vec3(1.,.95,.86),vec3(.86,.9,1.),texture2D(tDetA,vec2(x*2.3,.13)).g)*ringD(x)*(1.-uRg.w*smoothstep(.2,.28,x)*smoothstep(.68,.6,x))*sh*uRingLit*uRg.z*tr;}}
         // a large moon, lit by the same sun
-        float ma=length(cross(d,uMoon));if(dot(d,uMoon)>0.&&ma<.021){vec3 mx=normalize(cross(uMoon,vec3(0.,1.,0.))),my=cross(mx,uMoon);vec2 q=vec2(dot(d,mx),dot(d,my))/.021;
+        float ma=length(cross(d,uMoon));if(dot(d,uMoon)>0.&&ma<uMr){vec3 mx=normalize(cross(uMoon,vec3(0.,1.,0.))),my=cross(mx,uMoon);vec2 q=vec2(dot(d,mx),dot(d,my))/uMr;
           float z=sqrt(max(1.-dot(q,q),0.));vec3 n=mx*q.x+my*q.y-uMoon*z;float l=max(dot(n,uSunDir),0.);
           float tx=texture2D(tDetA,q*.35+.3).r;col+=vec3(.95,.93,.9)*(.45+.6*tx)*l*1.15*tr*smoothstep(1.,.95,length(q));}
-        if(uNight>0.&&d.y>0.)col+=starfield(d,.0012)*.3*uNight*smoothstep(0.,.1,d.y);
+        if(uNight>0.&&d.y>0.)col+=starfield(uStarRot*d,.0012)*.3*uNight*smoothstep(0.,.1,d.y);
         if(d.y<.006)return col;
         vec3 ro=vec3(0.,uRp+max(cameraPosition.y,2.),0.);float b=dot(ro,d),rr=dot(ro,ro);
         float t0=-b+sqrt(max(b*b-rr+(uRp+C0)*(uRp+C0),0.)),t1=-b+sqrt(max(b*b-rr+(uRp+C1)*(uRp+C1),0.));t1=min(t1,t0+52000.);
@@ -968,16 +1002,16 @@ function buildThalassa(ctx) {
   ocean.frustumCulled = false; W.scene.add(ocean);
   W.nightL = .05;
   // deep time: a global freeze behind, a steaming greenhouse ahead
-  const AG = [{ ice: 1, hot: 0, cov: .74, dens: .016, bM: 1.1e-6, hM: 1300, sk: .93, w: [.006, .034, .062] }, { ice: 0, hot: 0, cov: .5, dens: .02, bM: 5e-6, hM: 1300, sk: 1, w: [.006, .034, .062] }, { ice: 0, hot: 1, cov: .42, dens: .022, bM: 2.2e-5, hM: 2600, sk: 1.1, w: [.016, .04, .04] }];
+  const AG = [{ ice: 1, hot: 0, cov: .74, dens: .016, bM: 1.1e-6, hM: 1300, sk: .93, w: [.006, .034, .062], rg: [1.2, 1.5, 1.5, 0], mr: .031 }, { ice: 0, hot: 0, cov: .5, dens: .02, bM: 5e-6, hM: 1300, sk: 1, w: [.006, .034, .062], rg: [1.28, 1.07, 1, 0], mr: .021 }, { ice: 0, hot: 1, cov: .42, dens: .022, bM: 2.2e-5, hM: 2600, sk: 1.1, w: [.016, .04, .04], rg: [1.5, .62, .5, .85], mr: .0155 }];
   W.onAge(a => {
     const p = ageMix(AG, a); W.setAtmo({ bM: [p.bM, p.bM, p.bM], bMa: [p.bM * .1, p.bM * .1, p.bM * .1], hM: p.hM }); W.sunE.setRGB(10 * p.sk, 9.8 * p.sk, 9.5 * p.sk);
-    CU.uCov.value = p.cov; CU.uDens.value = p.dens; ihU.value.set(p.ice, p.hot); ocean.material.uniforms.uWater.value.setRGB(...p.w);
+    CU.uCov.value = p.cov; CU.uDens.value = p.dens; ihU.value.set(p.ice, p.hot); rgU.value.set(...p.rg); mrU.value = p.mr;   // young, broad rings and a closer moon behind; thinned rings and a receding moon ahead ocean.material.uniforms.uWater.value.setRGB(...p.w);
   });
   const pois = [
-    { k: 'ringArc', d: ringDir(AXIS, W.R, 1.28, 2.35), fov: 55 },
-    { k: 'moon', d: MOON, fov: 14 },
-    { k: 'openWater', p: [70, 95, 1], dist: 60, el: .45, ta: 1 },
-    { k: 'tradeCumulus', d: dir(.3, .13, -.94), fov: 40, ta: 1 },
+    { k: 'ringArc', d: ringDir(AXIS, W.R, 1.28, 2.35, dir(-.9, .42, -.45)), fov: 55, ta: 1 },
+    { k: 'moon', d: MOON, fov: 14, ta: 1 },
+    { k: 'openWater', p: [-62, -30, 1], dist: 60, el: .45, ta: 1 },
+    { k: 'tradeCumulus', d: dir(-.95, .12, -.2), fov: 40, ta: 1 },
     { k: 'theSun', d: SUN, fov: 40 },
   ];
   return W.finish({ pois, day: { noon: 64, min: -16 }, ground: () => 0, clearance: 4.5, cam: [20, 9, 9], target: [0, 12.5, 0], fov: 55, orbit: { minDistance: 10, maxDistance: 120, maxPolarAngle: 1.7, minPolarAngle: .9, autoRotateSpeed: .14 } });
@@ -1042,7 +1076,7 @@ function buildOchre(ctx) {
         alb*=.88+.24*a4.a;alb*=.92+.16*a5.a;
         // pale, mud-cracked carbonate of the old lake floor
         float pd=min(length(P.xz-uPatch.xy)/uPatch.z,length(P.xz-uPatch2.xy)/uPatch2.z);float lake=smoothstep(1.15,.55,pd+(a3.r-.5)*.3);vec4 pg=texture2D(tDetA,P.xz/7.+(a4.rg-.5)*.05);
-        alb=mix(alb,vec3(.47,.37,.27)*(.85+.3*a4.a)*(1.-.4*smoothstep(.5,.72,pg.b)),lake*.8);sandy*=1.-lake;
+        alb=mix(alb,vec3(.47,.37,.27)*(.85+.3*a4.a)*(1.-.4*(1.-uOc.x)*smoothstep(.5,.72,pg.b)),lake*.8);sandy*=1.-lake;
         float peb=(1.-sandy)*smoothstep(.34,.22,a4.b)*nearF;alb=mix(alb,vec3(.16,.105,.08),peb*.7);
         // earlier ages: grey unoxidised sediment, damp ground by the water, and the white rind a shrinking lake leaves behind
         float hgt=P.y-uLevel,shn=(a3.r-.5)*.5+(a4.r-.5)*.25;alb=mix(alb,vec3(.2,.175,.15)*(.8+.4*a3.r),uOc.x*.62);
@@ -1059,8 +1093,9 @@ function buildOchre(ctx) {
   const ru = k => ({ uRockA: { value: rgb(.085, .062, .05) }, uRockB: { value: rgb(.20, .135, .095) }, uDust: { value: rgb(.39, .21, .112) }, uRk: { value: new THREE.Vector4(k, .6, .9, .92) } });
   const small = [rockGeo(11, 4, { cuts: 7 }), rockGeo(12, 4, { cuts: 5, rough: .36 }), rockGeo(13, 4, { cuts: 8, flat: .25 })], big = [rockGeo(14, 9, { cuts: 8 }), rockGeo(15, 9, { cuts: 7, rough: .34 })];
   const noSand = (x, z) => duneMask(x, z, Math.hypot(x, z)) < .25 && Math.hypot(x + 20, z + 26) > 38 && Math.hypot(x + 80, z + 98) > 54;
-  W.rocks({ geos: small, count: 5200, smin: .05, smax: .8, power: 2.5, radius: 150, surf: SURF_ROCK, uniforms: ru(1.5), key: 'rk', seed: 3, place: noSand, sink: .35 });
-  W.rocks({ geos: big, count: 320, smin: .8, smax: 4.5, power: 2.2, radius: 1000, inner: 5, surf: SURF_ROCK, uniforms: ru(.4), key: 'rk', seed: 4, fall: 1.6, place: noSand });
+  const ruA = ru(1.5), ruB = ru(.4), dustC = ruA.uDust.value.clone();
+  W.rocks({ geos: small, count: 5200, smin: .05, smax: .8, power: 2.5, radius: 150, surf: SURF_ROCK, uniforms: ruA, key: 'rk', seed: 3, place: noSand, sink: .35 });
+  W.rocks({ geos: big, count: 320, smin: .8, smax: 4.5, power: 2.2, radius: 1000, inner: 5, surf: SURF_ROCK, uniforms: ruB, key: 'rk', seed: 4, fall: 1.6, place: noSand });
 
   const su = { uRockA: { value: rgb(.25, .19, .135) }, uRockB: { value: rgb(.42, .33, .24) }, uDust: { value: rgb(.4, .23, .13) }, uRk: { value: new THREE.Vector4(1.6, .7, .5, .95) }, uLam: { value: new THREE.Vector4(.6, 9, .06, 0) }, uLamCol: { value: rgb(.16, .12, .09) } };
   const strom = [stromGeo(1), stromGeo(2), stromGeo(3), stromGeo(4)], so = { geos: strom, smin: .2, smax: .95, power: 1.3, fall: .85, tilt: .12, squash: [.7, 1.25], sink: .12, lift: 0, surf: SURF_ROCK, uniforms: su, key: 'rk', tint: .1, life: true };
@@ -1080,7 +1115,8 @@ function buildOchre(ctx) {
     const p = ageMix(AG, a); W.setAtmo({ bR: p.bR, bM: om.map(o => beta * o * p.dust), bMa: om.map(o => beta * (1 - o) * p.dust) });
     W.U.uAlt.value = p.dune; W.setLevel(LVL + p.lv); W.water.visible = a < 1.96; dustK = p.dust; W.starK = p.dust;
     [su.uRockA, su.uRockB, su.uDust, su.uLamCol].forEach((u, i) => u.value.copy(cF[i]).lerp(cA[i], p.live)); su.uRk.value.z = lerp(.5, .1, p.live); su.uRk.value.w = lerp(.95, .4, p.live);
-    ocU.value.set(p.wet, p.salt, p.dune);
+    ocU.value.set(p.wet, p.salt, p.dune); const sk = lerp(1, .78, p.dune); W.sunE.setRGB(10 * sk, 9.7 * sk, 9.3 * sk);
+    [ruA, ruB].forEach(u => { u.uDust.value.copy(dustC).lerp(_c.setRGB(.19, .165, .14), p.dune); u.uRk.value.z = lerp(.9, .3, p.dune); });
   });
   let dn = [240, 0], dm = -1, ms = [6000, 0], mh = -1e9;
   for (let i = 0; i < 72; i++) { const an = i / 72 * TAU; for (const r of [200, 260, 320]) { const x = Math.cos(an) * r, z = Math.sin(an) * r, m = duneMask(x, z, r) * (dune(x, z, r) + 2); if (m > dm) { dm = m; dn = [x, z]; } } for (const r of [5000, 6500, 8000]) { const x = Math.cos(an) * r, z = Math.sin(an) * r, h = hf.at(x, z); if (h > mh) { mh = h; ms = [x, z]; } } }
@@ -1198,11 +1234,11 @@ function buildTerminus(ctx) {
   });
   W.sunAuto({ R: 160, hRange: 40, size: 4096, radius: 2.2, dist: 22000, normalBias: .1, gain: 1 }); W.midShadow({ R: 1900, hRange: 330 });
   // deep time: a flaring young star and a frozen plain behind; tens of billions of years of slow brightening ahead
-  const AG = [{ au: 3.2, fl: 1, snow: 1, melt: 0, thin: 0, fr: .2, sk: 1 }, { au: 1, fl: 0, snow: 0, melt: 1, thin: 0, fr: 1, sk: 1 }, { au: .5, fl: 0, snow: 0, melt: 1.45, thin: 1, fr: 1.75, sk: 1.45 }];
+  const AG = [{ au: 3.2, fl: 1, snow: 1, melt: 0, thin: 0, fr: .2, sk: 1 }, { au: 1, fl: 0, snow: 0, melt: 1, thin: 0, fr: 1, sk: 1 }, { au: .5, fl: 0, snow: 0, melt: 1.45, thin: 1, fr: 1.75, sk: 1.04 }];
   W.ageVis(fronds, a => a > .55);
   W.onAge(a => {
     const p = ageMix(AG, a); tmU.value.set(p.au, p.fl); ttU.value.set(p.snow, p.melt, p.thin); frU.value = p.fr; W.U.uAlt.value = p.thin;
-    W.sunE.setRGB(12 * p.sk, 4.4 * p.sk * (1 + .3 * (p.sk - 1)), 1.7 * p.sk * (1 + .7 * (p.sk - 1)));
+    W.sunE.setRGB(12 * p.sk, 4.4 * p.sk, 1.7 * p.sk); const air = 1 + .6 * p.thin; W.setAtmo({ bR: [5.8e-6 * air, 13.5e-6 * air, 33.1e-6 * air] });
   });
   let mw = [20, 0], mf = -1; for (let i = 0; i < 60; i++) for (const r of [14, 24, 36, 50]) { const an = i / 60 * TAU, x = Math.cos(an) * r, z = Math.sin(an) * r; if (onRock(x, z) && fi(x, z) - r * .004 > mf) { mf = fi(x, z) - r * .004; mw = [x, z]; } }
   const pois = [
@@ -1239,11 +1275,12 @@ function buildCinder(ctx) {
   const chan = (x, z) => { let bd = 1e9; for (let i = 0; i < NP - 1; i++) { const a = ch[i], b = ch[i + 1], abx = b.x - a.x, abz = b.y - a.y, t = clamp(((x - a.x) * abx + (z - a.y) * abz) / (abx * abx + abz * abz), 0, 1), d = Math.hypot(x - a.x - abx * t, z - a.y - abz * t); if (d < bd) bd = d; } return bd; };
   const detail = (x, z, r) => {
     let h = N.fbm(x / 34, z / 34, 4) * .5 + (r < 500 ? N.fbm(x / 5, z / 5, 3) * .1 + .25 * N.ridge(x / 11, z / 11, 2) : 0);
-    const rc = Math.hypot(x - CX, z - CZ); if (rc < 160) h += 34 * Math.exp(-Math.pow(rc / 52, 2)) - 30 * smooth(17, 5, rc);
-    if (r < 2200) { const d = chan(x, z); if (d < 30) h += .45 * Math.exp(-Math.pow((d - 8) / 3, 2)) - .75 * smooth(6.5, 4.5, d); }
-    return h;
+    return h + lavaForms(x, z, r);
   };
-  const saU = { value: .245 }, htU = { value: 1 }, seaU = { value: SEA }, rfU = { value: V3() };
+  // what the lava built: the spatter cone and the channel with its levees. Earlier ages take them away again
+  function lavaForms(x, z, r) { let h = 0; const rc = Math.hypot(x - CX, z - CZ); if (rc < 160) h += 34 * Math.exp(-Math.pow(rc / 52, 2)) - 30 * smooth(17, 5, rc);
+    if (r < 2200) { const d = chan(x, z); if (d < 30) h += .45 * Math.exp(-Math.pow((d - 8) / 3, 2)) - .75 * smooth(6.5, 4.5, d); } return h; }
+  let nearK = 1; const saU = { value: .245 }, htU = { value: 1 }, seaU = { value: SEA }, rfU = { value: V3() };
   W.sky({
     sunDisc: 0, ground: rgb(.2, .05, .015), bakeUniforms: { uStar: { value: STAR } },
     bakeGLSL: /* glsl */`uniform vec3 uStar;
@@ -1271,7 +1308,7 @@ function buildCinder(ctx) {
     vec2 chanD(vec2 p){float bd=1e9,bs=0.;for(int i=0;i<${NP - 1};i++){vec2 a=uCh[i].xy,ab=uCh[i+1].xy-a;float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);float d=length(p-a-ab*t);if(d<bd){bd=d;bs=mix(uCh[i].z,uCh[i+1].z,t);}}return vec2(bd,bs);}
     float crust(vec2 uv,float t,out float crack){vec4 a=texture2D(tDetA,uv),b=texture2D(tDetA,uv*3.7+a.rg*.05);float cells=a.b;crack=smoothstep(.2,.02,cells)+smoothstep(.82,.95,b.g)*.6;return clamp(.35+.9*a.r-crack,0.,1.);}`;
   W.terrain({
-    hf, detail, Rmax: 11600, s0: .55, NR: 440, NS: 512, shadow, ao, flow, nearBlend: 1500, key: 'cin', uniforms: CHU, level: SEA,
+    hf, detail, Rmax: 11600, s0: .55, NR: 440, NS: 512, shadow, ao, flow, nearBlend: 1500, key: 'cin', uniforms: CHU, level: SEA, alt: (x, z, r) => -lavaForms(x, z, r),
     surf: G_LAVA + /* glsl */`
       void surface(vec3 P,vec3 N){
         float aR=clamp(1.-uAge,0.,1.),aB=clamp(1.-abs(uAge-1.),0.,1.),aT=clamp(uAge-1.,0.,1.);
@@ -1279,7 +1316,7 @@ function buildCinder(ctx) {
         float r=length(P.xz);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float cd=length(P-cameraPosition),nearF=smoothstep(80.,5.,cd),midF=smoothstep(1100.,60.,cd);
         vec4 a2=texture2D(tDetA,P.xz/330.),a3=texture2D(tDetA,P.xz/37.),a4=texture2D(tDetA,P.xz/4.3),a5=texture2D(tDetA,P.xz/.6);
-        float ropy=smoothstep(.4,.65,a2.r);                       // smooth ropy flows against rubbly clinker
+        float ropy=smoothstep(.4,.65,a2.r)*mix(.15,1.,aT);                       // smooth ropy flows against rubbly clinker
         vec3 alb=mix(vec3(.022,.02,.02),vec3(.055,.048,.045),a3.r)*(.8+.4*a4.a);alb=mix(alb,vec3(.075,.05,.04),smoothstep(.7,.9,a2.g)*.5);
         float rgh=mix(.92,.42,ropy*(.5+.5*a4.r));
         // earlier ages: weathered grey-brown basalt with pale carbonate sand in the shallows, living reef on the bed, then salt left by the retreating sea
@@ -1293,18 +1330,18 @@ function buildCinder(ctx) {
         vec3 e=vec3(0.);
         // shoreline of the lava sea and glowing cracks near it
         float shore=exp(-max(P.y-uSea,0.)*.55);float ck=smoothstep(.82,.95,a3.g)*smoothstep(.3,.6,a2.a);
-        e+=heatCol(.55+.3*a4.r)*shore*.5+heatCol(.7)*ck*exp(-max(P.y-uSea,0.)*.12)*.35;
+        e+=(heatCol(.55+.3*a4.r)*shore*.5+heatCol(.7)*ck*exp(-max(P.y-uSea,0.)*.12)*.35)*aT;
         // the channel
-        if(r<2300.){vec2 c=chanD(P.xz);float inside=smoothstep(5.6,4.9,c.x);
+        if(r<2300.&&aT>0.){vec2 c=chanD(P.xz);float inside=smoothstep(5.6,4.9,c.x)*aT;
           if(c.x<26.){float ckk;float cr=crust(vec2(c.y*.045-uTime*(.11+.05*smoothstep(4.,0.,c.x)),c.x*.07),uTime,ckk);
             float heat=clamp(.5+.5*smoothstep(5.,0.,c.x)-cr*.55+ckk*.5,0.,1.);e+=heatCol(heat)*inside*1.15;alb=mix(alb,vec3(.015),inside);rgh=mix(rgh,.35,inside);
-            e+=heatCol(.62)*exp(-max(c.x-5.5,0.)*.33)*(1.-inside)*(.18+.5*ck);s*=1.-inside;}}
+            e+=heatCol(.62)*exp(-max(c.x-5.5,0.)*.33)*(1.-inside)*(.18+.5*ck)*aT;s*=1.-inside;}}
         // spatter cone crater
-        float rc=length(P.xz-vec2(${CX.toFixed(1)},${CZ.toFixed(1)}));e+=heatCol(.75+.2*a4.r)*smoothstep(11.,6.,rc)*1.2;
+        float rc=length(P.xz-vec2(${CX.toFixed(1)},${CZ.toFixed(1)}));e+=heatCol(.75+.2*a4.r)*smoothstep(11.,6.,rc)*1.2*aT;
         // rivers of lava on the distant shield volcano, following its drainage lines
         float rv=length(P.xz-uVolc);float vf=smoothstep(4200.,900.,rv)*smoothstep(430.,560.,rv);
         e+=heatCol(.62+.25*a2.r)*smoothstep(.5,.68,bk.b+(a2.a-.5)*.1)*vf*(.7+.3*sin(uTime*.7+rv*.01))*1.1+heatCol(.8)*smoothstep(330.,200.,rv)*1.4;
-        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=rgh;sEmi=e*uHt;sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.9);}`,
+        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=rgh;sEmi=e*max(uHt,aT);sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.9);}`,
   });
   const y0 = W.ground(0, 0);
   // lava sea: drifting crust plates that thin toward the day side
@@ -1354,14 +1391,14 @@ function buildCinder(ctx) {
     n: 260, seed: 9, colors: [rgb(.05, .04, .04)], size: 26, bright: 1, blending: THREE.NormalBlending, soft: 0, maxPx: 400, place: () => [CX, cy + 6, CZ],
     motion: `float life=fract(uTime*.03+aRnd.y);p+=vec3(life*(60.+aRnd.x*80.)+sin(life*9.+aRnd.z*6.)*8.,life*(150.+aRnd.w*120.),life*(30.+aRnd.z*60.));sz=.5+life*5.;fade=.22*smoothstep(0.,.06,life)*(1.-life);c=mix(vec3(.5,.12,.03),vec3(.035,.03,.03),smoothstep(0.,.25,life));`,
   });
-  W.update(t => { const f = 1 + .12 * Math.sin(t * 3.3) * Math.sin(t * 1.7); lights.forEach((l, i) => { l.intensity = 2600 * htU.value * (f + .08 * Math.sin(t * 2.1 + i * 2)); }); cone.intensity = 9000 * htU.value * (1 + .3 * Math.sin(t * 5.1) * Math.sin(t * 2.3)); });
+  W.update(t => { const f = 1 + .12 * Math.sin(t * 3.3) * Math.sin(t * 1.7); lights.forEach((l, i) => { l.intensity = 2600 * nearK * (f + .08 * Math.sin(t * 2.1 + i * 2)); }); cone.intensity = 9000 * nearK * (1 + .3 * Math.sin(t * 5.1) * Math.sin(t * 2.3)); });
   // deep time: a temperate world with a reef sea; then the orbit decays, the star swells in the sky and the sea boils off
   const gs = []; for (let i = 0; i < 40; i++) { const an = i * 2.4, rr = 8 + i * .9, x = RC[0] + Math.cos(an) * rr, z = RC[1] + Math.sin(an) * rr; if (chan(x, z) > 12) gs.push(W.ground(x, z)); } gs.sort((a, b) => a - b);
   const SEAR = gs[Math.floor(gs.length * .5)] + .3, AG = [{ hot: 0, sa: .03, sea: SEAR, st: 0, li: 9, ex: 1.5, fog: 0 }, { hot: .3, sa: .115, sea: SEAR - 3.2, st: .5, li: 7, ex: 1.1, fog: 1 }, { hot: 1, sa: .245, sea: SEA, st: 1, li: 5, ex: 1, fog: 0 }];
   rfU.value.set(RC[0], RC[1], SEAR); W.ageVis([fount], a => a > 1.6); W.ageVis([smoke], a => a > 1.2);
   const pA = [rgb(.34, .31, .25), rgb(.6, .56, .47)], pL = [rgb(.5, .22, .17), rgb(.78, .55, .36)];
   W.onAge(a => {
-    const p = ageMix(AG, a), aR = clamp(1 - a, 0, 1), aB = clamp(1 - Math.abs(a - 1), 0, 1); htU.value = p.hot; saU.value = p.sa; seaU.value = p.sea; sea.position.y = p.sea;
+    const p = ageMix(AG, a), aR = clamp(1 - a, 0, 1), aB = clamp(1 - Math.abs(a - 1), 0, 1); htU.value = p.hot; saU.value = p.sa; seaU.value = p.sea; sea.position.y = p.sea; nearK = clamp(a - 1, 0, 1); W.U.uAlt.value = 1 - nearK;
     STAR.copy(STAR0).lerp(STAR1, p.st).normalize(); LDIR.copy(STAR0).lerp(LDIR1, p.st).normalize();
     SL.userData.L.base = p.li; SL.color.setRGB(1, lerp(.95, .66, p.st), lerp(.85, .4, p.st)); W.expoAge = p.ex;
     W.U.uFog2.value.setScalar(2.2e-3 * p.fog); W.U.uFog2P.value.set(1, p.sea, 45); W.U.uFogB.value.set(5.8e-6, 13.5e-6, 33.1e-6).multiplyScalar(aR * .7);
@@ -1394,6 +1431,8 @@ function buildTholin(ctx) {
   let t = 0; const hh = q => h0.at(SEAD[0] * q, SEAD[1] * q); const sgn = hh(0) > 2.2 ? 1 : -1; while (Math.abs(t) < 8000 && (sgn > 0 ? hh(t) > 2.2 : hh(t) < 2.2)) t += sgn * 8;
   const hf = h0.upsample(1024); hf.ox = SEAD[0] * t; hf.oz = SEAD[1] * t;
   { const d = hf.d; let k = 0; for (let j = 0; j < 1024; j++) for (let i = 0; i < 1024; i++, k++) { const x = hf.wx(i), z = hf.wz(j); if (d[k] > .3) d[k] += 2.2 * N.fbm(x / 210, z / 210, 4) * smooth(.3, 6, d[k]); } }
+  // far future: the same hills after the ice they are made of has begun to melt: lower, rounder, their gullies smoothed out
+  const hfS = cloneHF(hf); { const b = blurHF(hf.d, 1024, 16), d = hfS.d; for (let k = 0; k < d.length; k++) if (d[k] > .6) d[k] = .6 + (lerp(d[k], b[k], .85) - .6) * .72; }
   const h2 = halfHF(hf), ao = bakeAO(h2, 1200, 9), flow = new Float32Array(512 * 512); for (let k = 0; k < flow.length; k++) flow[k] = clamp(Math.log(area[k]) / 8.5, 0, 1);
   const detail = (x, z, r) => N.fbm(x / 30, z / 30, 4) * .32 + (r < 400 ? N.fbm(x / 4, z / 4, 3) * .05 : 0);
 
@@ -1409,7 +1448,7 @@ function buildTholin(ctx) {
   W.U.uFogB.value.set(.95e-4, 1.2e-4, 1.55e-4); W.U.uFogH.value = 30000; W.U.uFog2.value.set(5e-4, 5.4e-4, 6e-4); W.U.uFog2P.value.set(1, 0, 55);
 
   W.terrain({
-    hf, detail, Rmax: 10000 - Math.max(Math.abs(hf.ox), Math.abs(hf.oz)) - 150, s0: .5, NR: 430, NS: 512, ao, flow, level: 0, nearBlend: 1300, key: 'tho',
+    hf, detail, Rmax: 10000 - Math.max(Math.abs(hf.ox), Math.abs(hf.oz)) - 150, s0: .5, NR: 430, NS: 512, ao, flow, level: 0, nearBlend: 1300, key: 'tho', altHF: hfS,
     surf: /* glsl */`
       void surface(vec3 P,vec3 N){
         float r=length(P.xz),cd=length(P-cameraPosition);if(P.y<uLevel-.6&&cd>260.)discard;
@@ -1447,8 +1486,9 @@ function buildTholin(ctx) {
   const ru = k => ({ uRockA: { value: rgb(.15, .115, .08) }, uRockB: { value: rgb(.33, .265, .19) }, uDust: { value: rgb(.11, .066, .036) }, uRk: { value: new THREE.Vector4(k, .25, .35, .7) } });
   const small = [rockGeo(41, 4, { cuts: 0, rough: .16, flat: .3 }), rockGeo(42, 4, { cuts: 1, rough: .2, flat: .22 }), rockGeo(43, 4, { cuts: 0, rough: .12, flat: .4 })], big = [rockGeo(44, 8, { cuts: 1, rough: .2, flat: .25 }), rockGeo(45, 8, { cuts: 2, rough: .22, flat: .2 })];
   const dry = (x, z, y) => y > -.25;
-  W.rocks({ geos: small, count: 9000, smin: .04, smax: .55, power: 2.2, radius: 75, surf: SURF_ROCK, uniforms: ru(2.2), key: 'rk', seed: 3, place: dry, sink: .38, squash: [.5, .8] });
-  W.rocks({ geos: big, count: 140, smin: .5, smax: 2.4, power: 2.3, radius: 500, inner: 4, surf: SURF_ROCK, uniforms: ru(.6), key: 'rk', seed: 4, fall: 1.5, place: dry, squash: [.5, .8] });
+  const cobbles = W.rocks({ geos: small, count: 9000, smin: .04, smax: .55, power: 2.2, radius: 75, surf: SURF_ROCK, uniforms: ru(2.2), key: 'rk', seed: 3, place: dry, sink: .38, squash: [.5, .8] });
+  cobbles.push(...W.rocks({ geos: big, count: 140, smin: .5, smax: 2.4, power: 2.3, radius: 500, inner: 4, surf: SURF_ROCK, uniforms: ru(.6), key: 'rk', seed: 4, fall: 1.5, place: dry, squash: [.5, .8] }));
+  W.ageVis(cobbles, a => a < 1.5);   // they are water ice
   const SL = W.sunLight(rgb(1, .6, .28), 2.3, { R: 120, hRange: 40, size: 2048, radius: 7, dist: 6000, normalBias: .2, bias: .3 }).userData.L;
   W.onLight(() => { SL.k = (.25 + .75 * smooth(0, .62, LD.y)); });
   // slow methane drizzle: large drops, low gravity
@@ -1461,7 +1501,7 @@ function buildTholin(ctx) {
   const AG = [{ lv: -7.5, hz: 1.12, rg: 0, li: 2.3, deep: [.018, .011, .006], rip: .3 }, { lv: 0, hz: 1, rg: 0, li: 2.3, deep: [.018, .011, .006], rip: .3 }, { lv: 3.2, hz: .22, rg: 1, li: 4.2, deep: [.012, .03, .045], rip: .6 }];
   W.ageVis([rain], a => a < 1.5); const wu = W.water.material.uniforms;
   W.onAge(a => {
-    const p = ageMix(AG, a); W.setLevel(p.lv); W.U.uFogB.value.set(.95e-4, 1.2e-4, 1.55e-4).multiplyScalar(p.hz); W.U.uFog2.value.set(5e-4, 5.4e-4, 6e-4).multiplyScalar(p.hz);
+    const p = ageMix(AG, a); W.setLevel(p.lv); W.U.uAlt.value = p.rg; W.U.uFogB.value.set(.95e-4, 1.2e-4, 1.55e-4).multiplyScalar(p.hz); W.U.uFog2.value.set(5e-4, 5.4e-4, 6e-4).multiplyScalar(p.hz);
     W.sunDisc = 8 * p.rg; W.sunE.setRGB(10, lerp(10, 3.4, p.rg), lerp(10, 1.1, p.rg)); W.domeU.uSunAng.value = lerp(.0047, .075, p.rg); W.domeU.uGlare.value = lerp(.02, .25, p.rg);
     SL.base = p.li; SL.l.color.setRGB(1, lerp(.6, .42, p.rg), lerp(.28, .2, p.rg)); SL.l.shadow.radius = lerp(7, 2.5, p.rg);
     wu.uDeep.value.setRGB(...p.deep); wu.uWP.value.y = p.rip;
@@ -1469,7 +1509,7 @@ function buildTholin(ctx) {
   let sx = 0, sz = 0; for (let q = 0; q < 400 && W.ground(sx, sz) > .35; q++) { sx -= gx / gl * .5; sz -= gz / gl * .5; }
   const pois = [
     { k: 'strandLine', p: [sx, sz, .5], dist: 8, el: .32, ta: 1 },
-    { k: 'iceCobbles', p: [3, 5, .4], dist: 5.5, el: .35 },
+    { k: 'iceCobbles', p: [3, 5, .4], dist: 5.5, el: .35, ta: 1 },
     { k: 'drownedValleys', p: [SEAD[0] * 2400, SEAD[1] * 2400, 60], look: true, fov: 30, ta: 1 },
     { k: 'theSun', d: LD, fov: 50, ta: 1 },
   ];
@@ -1486,8 +1526,13 @@ function buildRimefall(ctx) {
   const R = rng(72), N = new Noise2(72), SUN = dir(-.34, .17, -.92), PDIR = dir(.52, .3, -.8), W = new World(ctx, { planetR: 2.6e5, sunDir: SUN });
   const SIZE = 12000, fz = (x, k) => -430 - k * 1150 + 190 * N.fbm(x / 1900 + k * 7.1, .5, 3) + 28 * N.fbm(x / 240, k * 3.3, 2);
   const fd = (x, z) => { let m = 1e9; for (let k = -1; k <= 3; k++) m = Math.min(m, Math.abs(z - fz(x, k))); return m; };
-  const hf = new HF(1024, SIZE).fill((x, z) => { const d = fd(x, z); return 55 * N.fbm(x / 2600, z / 2600, 4) + 9 * N.fbm(x / 420 + 2, z / 420, 4) + 1.4 * N.fbm(x / 90, z / 90, 3) + 36 * Math.exp(-Math.pow((d - 118) / 72, 2)) - 100 * (1 - smooth(7, 64, d)) + 3 * Math.pow(N.ridge(x / 300, z / 110, 3), 2) * smooth(600, 150, d); });
-  for (let i = 0; i < 46; i++) { const x = (R() - .5) * 11000, z = (R() - .5) * 11000, D = 50 + R() * R() * 420; if (Math.hypot(x, z) > D + 60 && fd(x, z) > D) stampCrater(hf, x, z, D, { age: .45 + R() * .45, noise: N, depth: .16 }); }
+  // two shapes for the same ground: today's, with the fissure troughs, and the unbroken shell of 200 million years ago
+  const QD = new Float32Array(1024 * 1024); let qk = 0;
+  const hf = new HF(1024, SIZE).fill((x, z) => { const d = fd(x, z), b = 55 * N.fbm(x / 2600, z / 2600, 4) + 9 * N.fbm(x / 420 + 2, z / 420, 4) + 1.4 * N.fbm(x / 90, z / 90, 3); QD[qk++] = b; return b + 36 * Math.exp(-Math.pow((d - 118) / 72, 2)) - 100 * (1 - smooth(7, 64, d)) + 3 * Math.pow(N.ridge(x / 300, z / 110, 3), 2) * smooth(600, 150, d); });
+  const hfQ = cloneHF(hf, QD);
+  for (let i = 0; i < 46; i++) { const x = (R() - .5) * 11000, z = (R() - .5) * 11000, D = 50 + R() * R() * 420; if (Math.hypot(x, z) > D + 60 && fd(x, z) > D) { const o = { age: .45 + R() * .45, noise: N, depth: .16 }; stampCrater(hf, x, z, D, o); stampCrater(hfQ, x, z, D, { ...o, age: o.age * .8 }); } }
+  // the old shell had not been resurfaced by fallout, so it carries more craters, also where the troughs will open
+  { const RQ = rng(73); for (let i = 0; i < 110; i++) { const x = (RQ() - .5) * 11000, z = (RQ() - .5) * 11000, D = 40 + RQ() * RQ() * 560; if (Math.hypot(x, z) > D * .5 + 90) stampCrater(hfQ, x, z, D, { age: .25 + RQ() * .6, noise: N, depth: .17 }); } }
   const h2 = halfHF(hf), shadow = bakeShadow(h2, SUN.x, SUN.y, SUN.z, W.R, .012), ao = bakeAO(h2, 900, 8), mask = new Float32Array(512 * 512);
   for (let j = 0, k = 0; j < 512; j++) for (let i = 0; i < 512; i++, k++) mask[k] = smooth(170, 40, fd(h2.wx(i), h2.wz(j)));
   const detail = (x, z, r) => N.fbm(x / 26, z / 26, 4) * .35 + (r < 500 ? N.fbm(x / 3.6, z / 3.6, 3) * .06 : 0) - (r < 1500 ? .9 * smooth(.035, 0, Math.abs(N.fbm(x / 80 + 5, z / 80, 2))) : 0);
@@ -1495,6 +1540,7 @@ function buildRimefall(ctx) {
   const erU = { value: new THREE.Vector4(0, 1, 0, 0) }, rmU = { value: V3(1, 0, 0) }, jtU = { value: new THREE.Vector2(1, 1) };
   W.sky({ sunE: rgb(10, 10, 10), sunAng: .0055, sunDisc: 170, glare: .03, domeGLSL: `uniform vec3 uMW;uniform vec4 uEr;${G_MILKY}\nvec3 skyExtra(vec3 d,vec3 col,float tr){float eb=dot(d,uEr.xyz);return col+milky(d,uMW,.005)+vec3(.5,.66,.9)*(exp(-eb*eb*700.)+.35*exp(-eb*eb*60.))*uEr.w;}`, domeUniforms: { uMW: { value: dir(-.5, .6, .62) }, uEr: erU } });
   W.stars(6500, 21, { size: 1.35, bright: .45 });
+  W.skyVec(W.domeU.uMW.value);
   // ice giant, seen almost in its ring plane
   const axis = dir(-.45, .85, .28).addScaledVector(PDIR, .06).normalize(); erU.value.set(axis.x, axis.y, axis.z, 0); const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), null); planet.quaternion.setFromUnitVectors(UP, axis); planet.updateMatrixWorld();
   const sunObj = SUN.clone().applyQuaternion(planet.quaternion.clone().invert());
@@ -1506,8 +1552,7 @@ function buildRimefall(ctx) {
 
   const lit = V3(10, 10, 10);
   W.terrain({
-    hf, detail, Rmax: 5800, s0: .55, NR: 420, NS: 512, shadow, ao, mask, nearBlend: 1100, key: 'rime', uniforms: { uRm: rmU },
-    alt: (x, z) => { const d = fd(x, z); return 100 * (1 - smooth(7, 64, d)) - 36 * Math.exp(-Math.pow((d - 118) / 72, 2)); },   // the same plain before it cracked
+    hf, detail, Rmax: 5800, s0: .55, NR: 420, NS: 512, shadow, ao, mask, nearBlend: 1100, key: 'rime', uniforms: { uRm: rmU }, altHF: hfQ,
     surf: /* glsl */`uniform vec3 uRm;
       void surface(vec3 P,vec3 N){
         float r=length(P.xz),cd=length(P-cameraPosition);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
@@ -1590,13 +1635,14 @@ function buildAeolus(ctx) {
   const R = rng(81), SUN = dir(-.55, .27, -.79), W = new World(ctx, { planetR: 5.8e7, sunDir: SUN });
   const LAT = .42, NH = dir(-.9, 0, .43), AXIS = NH.clone().multiplyScalar(Math.cos(LAT)).addScaledVector(UP, Math.sin(LAT)).normalize();
   const fl = Array.from({ length: 10 }, () => new THREE.Vector4(0, 1e7, 0, 1)), fw = [];
+  const M1 = dir(.62, .42, -.66), M2 = dir(-.2, .55, -.81), M10 = M1.clone(), M20 = M2.clone(), msU = { value: new THREE.Vector2(.011, .0045) };
   const flash = new THREE.Vector4(0, -1000, 0, 0), aeU = { value: new THREE.Vector4(0, 0, 1, 1) }, asU = { value: 0 }, AE = { tw: 0, amp: 1, ring: 1, life: 1, bolt: 1 };
   W.sky({
     sunE: rgb(10, 10, 9.8), sunAng: .0036, sunDisc: 260, glare: .03, ground: rgb(.3, .24, .16), camH: 6000,
     atmo: { top: 300000, bR: [2.6e-6, 6.1e-6, 1.5e-5], hR: 27000, bM: [1.2e-6, 1.2e-6, 1.2e-6], bMa: [1e-7, 1e-7, 1e-7], hM: 25000, g: [.72, .72, .72], ms: .4 },
-    domeUniforms: { tC3: { value: cloudNoise3() }, uSunLit: { value: V3(1, 1, 1) }, uAxis: { value: AXIS }, uRp: { value: W.R }, uRingLit: { value: 1 }, uAe: aeU, uAs: asU, uFlash: { value: flash }, uFl: { value: fl }, uM1: { value: dir(.62, .42, -.66) }, uM2: { value: dir(-.2, .55, -.81) } },
+    domeUniforms: { tC3: { value: cloudNoise3() }, uSunLit: { value: V3(1, 1, 1) }, uAxis: { value: AXIS }, uRp: { value: W.R }, uRingLit: { value: 1 }, uAe: aeU, uAs: asU, uFlash: { value: flash }, uFl: { value: fl }, uM1: { value: M1 }, uM2: { value: M2 }, uMs: msU },
     domeGLSL: /* glsl */`precision highp sampler3D;
-      uniform sampler3D tC3;uniform vec3 uSunLit,uAxis,uM1,uM2;uniform float uRp,uRingLit,uAs;uniform vec4 uFlash,uAe;uniform vec4 uFl[10];
+      uniform sampler3D tC3;uniform vec3 uSunLit,uAxis,uM1,uM2;uniform float uRp,uRingLit,uAs;uniform vec2 uMs;uniform vec4 uFlash,uAe;uniform vec4 uFl[10];
       ${G_RING}${G_STARFIELD}
       const float UD=.0034,CV=${(1 / (2 * 5.8e7)).toExponential(4)};
       float hg(float mu,float g){float g2=g*g;return (1.-g2)/(12.566371*pow(1.+g2-2.*g*mu,1.5));}
@@ -1606,15 +1652,15 @@ function buildAeolus(ctx) {
       float htop(vec2 p){float w=wth(p);return -2600.+(5600.*pow(w,1.6)+7500.*tower(p))*uAe.z;}
       float dens(vec3 p,float ht,bool fine){float g=ht-p.y;if(g<-3400.)return 0.;float d=g+(texture(tC3,p/15000.).r-.5)*3600.;if(fine)d+=(texture(tC3,p/3700.+.3).g-.5)*1000.;return clamp(d/1100.,0.,1.);}
       float cirrus(vec2 p){vec2 q=p*vec2(.2,1.);float c=texture2D(tDetA,q/120000.+uTime*.0002).r*texture2D(tDetA,q/410000.).g;return smoothstep(.16,.48,c);}
-      vec3 moon(vec3 d,vec3 m,float ang,vec3 alb,float tr){float ma=length(cross(d,m));if(dot(d,m)<0.||ma>ang)return vec3(0.);vec3 mx=normalize(cross(m,vec3(0.,1.,0.))),my=cross(mx,m);vec2 q=vec2(dot(d,mx),dot(d,my))/ang;
+      vec3 moon(vec3 d,vec3 m,float ang,vec3 alb,float tr){float ma=length(cross(d,m));if(ang<=0.||dot(d,m)<0.||ma>ang)return vec3(0.);vec3 mx=normalize(cross(m,vec3(0.,1.,0.))),my=cross(mx,m);vec2 q=vec2(dot(d,mx),dot(d,my))/ang;
         float z=sqrt(max(1.-dot(q,q),0.));vec3 n=mx*q.x+my*q.y-m*z;return alb*(.5+.6*texture2D(tDetA,q*.3+.2).r)*max(dot(n,uSunDir),0.)*1.4*tr*smoothstep(1.,.92,length(q));}
       vec3 skyExtra(vec3 d,vec3 col,float tr){
         float da=dot(d,uAxis);
         if(da<-1e-3&&d.y>-.01){float t=-uRp*uAxis.y/da;vec3 X=vec3(0.,uRp,0.)+d*t;float x=(length(X)/uRp-1.24)/1.06;
           if(x>0.&&x<1.){float b=dot(X,uSunDir);vec3 q=X-uSunDir*b;float sh=b<0.?smoothstep(.985,1.03,length(q)/uRp):1.;
             col+=mix(vec3(1.,.93,.82),vec3(.82,.86,.95),texture2D(tDetA,vec2(x*2.3,.13)).g)*ringD(x)*sh*uRingLit*tr;}}
-        col+=moon(d,uM1,.011,vec3(.9,.86,.8),tr)+moon(d,uM2,.0045,vec3(.8,.85,.95),tr);
-        if(uAs>0.&&d.y>0.)col+=starfield(d,.0012)*uAs*tr*smoothstep(0.,.12,d.y);
+        col+=moon(d,uM1,uMs.x,vec3(.9,.86,.8),tr)+moon(d,uM2,uMs.y,vec3(.8,.85,.95),tr);
+        if(uAs>0.&&d.y>0.)col+=starfield(uStarRot*d,.0012)*uAs*tr*smoothstep(0.,.12,d.y);
         vec3 ro=cameraPosition;float mu=dot(d,uSunDir);
         // thin ice-crystal sheet far above the deck
         if(d.y>.004&&ro.y<17000.){float tc=(17000.-ro.y)/(d.y+.012);vec2 pc=ro.xz+d.xz*tc;float c=cirrus(pc)*smoothstep(.004,.05,d.y);
@@ -1653,11 +1699,13 @@ function buildAeolus(ctx) {
   // the same weather map on the CPU, so the camera can climb over storm towers before it reaches them
   const img = DET.A.value.image.data, tx = (u, v, ch) => { u = (u - Math.floor(u)) * 512; v = (v - Math.floor(v)) * 512; const i = u | 0, j = v | 0, fx = u - i, fy = v - j, i1 = (i + 1) & 511, j1 = (j + 1) & 511; return ((img[(j * 512 + i) * 4 + ch] * (1 - fx) + img[(j * 512 + i1) * 4 + ch] * fx) * (1 - fy) + (img[(j1 * 512 + i) * 4 + ch] * (1 - fx) + img[(j1 * 512 + i1) * 4 + ch] * fx) * fy) / 255; };
   const htop = (x, z) => { const w = tx(x * .4 / 310000, z / 310000, 0) * .6 + tx(x * .4 / 83000 + .4, z / 83000 + .4, 0) * .4, tw = smooth(.7 - AE.tw, .95 - AE.tw, tx(x / 150000 + .21, z / 150000 + .21, 0) * .75 + tx(x / 470000, z / 470000, 1) * .4); return -2600 + (5600 * Math.pow(w, 1.6) + 7500 * tw) * AE.amp; };
-  const cam = ctx.camera, F = dir(.3, 0, -.954), pos = V3(0, Math.max(5200, htop(0, 0) + 3200), 0); let yaw = 0, pitch = 0, next = 3, ft = -9;
+  const cam = ctx.camera, F = dir(.3, 0, -.954), pos = V3(0, Math.max(5200, htop(0, 0) + 3200), 0), F0 = dir(F.x * 1000, -95, F.z * 1000); let yaw = 0, pitch = 0, next = 3, ft = -9, lookQ = null;
   const spawn = (i, dist) => { const a = (R() - .5) * .9, x = pos.x + (F.x * Math.cos(a) - F.z * Math.sin(a)) * dist, z = pos.z + (F.z * Math.cos(a) + F.x * Math.sin(a)) * dist; fw[i] = { x, z, y: Math.max(htop(x, z) + 1500 + R() * 3200, 2800), r: 260 + R() * R() * 540, ph: R() * 9 }; };
   for (let i = 0; i < 10; i++) spawn(i, 4500 + i * 7000 + R() * 4000);
   W.update((t, dt) => {
-    const inp = ctx.input; yaw -= inp.dx * .0035; pitch = clamp(pitch - inp.dy * .0035, -1.2, 1.2); inp.dx = inp.dy = 0;
+    const inp = ctx.input; if (inp.dx || inp.dy) lookQ = null; yaw -= inp.dx * .0035; pitch = clamp(pitch - inp.dy * .0035, -1.2, 1.2); inp.dx = inp.dy = 0;
+    // a chosen point of interest: turn toward it, and keep following if it moves
+    if (lookQ) { const d = lookQ.d ? _p.copy(lookQ.d) : _p.copy(lookQ.pos()).sub(pos); d.normalize(); let dy = Math.atan2(d.x, d.z) - Math.atan2(F0.x, F0.z) - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const k = Math.min(1, dt * 2.2); yaw += dy * k; pitch += (clamp(Math.asin(clamp(d.y, -1, 1)) - Math.asin(F0.y), -1.2, 1.2) - pitch) * k; }
     pos.addScaledVector(F, 95 * dt); let need = 5200; for (const a of [0, 2500, 6000, 11000]) need = Math.max(need, htop(pos.x + F.x * a, pos.z + F.z * a) + 3000 - a * .12);
     pos.y += (need - pos.y) * Math.min(1, dt * (need > pos.y + 1200 ? 2.5 : .25));
     cam.position.copy(pos); cam.lookAt(pos.x + F.x * 1000, pos.y - 95, pos.z + F.z * 1000); cam.rotateY(yaw + .12 * Math.sin(t * .05)); cam.rotateX(pitch); cam.rotateZ(.03 * Math.sin(t * .07));
@@ -1667,19 +1715,20 @@ function buildAeolus(ctx) {
     const e = t - ft; flash.w = e >= 0 && e < .5 ? 22 * Math.exp(-e * 7) * (.55 + .45 * Math.sin(e * 70)) : 0;
   });
   // deep time: a young planet still glowing from its formation; in the far future, the same deck under a burnt-out star
-  const AG = [{ glow: 1, tw: .2, amp: 1.2, ring: 0, life: 0, bolt: 5, sE: [10, 10, 9.8], sa: .0036, st: 0, ex: 1 }, { glow: 0, tw: 0, amp: 1, ring: 1, life: 1, bolt: 1, sE: [10, 10, 9.8], sa: .0036, st: 0, ex: 1 }, { glow: 0, tw: -.3, amp: .5, ring: 1.6, life: 0, bolt: 0, sE: [.5, .58, .8], sa: .0011, st: .5, ex: .55 }];
+  const AG = [{ glow: 1, tw: .2, amp: 1.2, ring: 0, life: 0, bolt: 5, sE: [10, 10, 9.8], sa: .0036, st: 0, ex: 1, ms: [.017, .006] }, { glow: 0, tw: 0, amp: 1, ring: 1, life: 1, bolt: 1, sE: [10, 10, 9.8], sa: .0036, st: 0, ex: 1, ms: [.011, .0045] }, { glow: 0, tw: -.3, amp: .5, ring: .1, life: 0, bolt: 0, sE: [.5, .58, .8], sa: .0011, st: .5, ex: .55, ms: [.008, .0045] }];
   W.onAge(a => {
     const p = ageMix(AG, a); Object.assign(AE, { tw: p.tw, amp: p.amp, ring: p.ring, life: p.life, bolt: p.bolt }); aeU.value.set(p.glow, p.tw, p.amp, p.life); asU.value = p.st;
-    W.sunE.setRGB(...p.sE); W.domeU.uSunAng.value = p.sa; W.expoAge = p.ex;
+    W.sunE.setRGB(...p.sE); W.domeU.uSunAng.value = p.sa; W.expoAge = p.ex; msU.value.set(...p.ms);
+    M1.copy(M10).applyAxisAngle(AXIS, (a - 1) * .5); M2.copy(M20).applyAxisAngle(AXIS, (a - 1) * -.8);   // the moons, further along their orbits
   });
   const fpos = V3(), nearFl = () => { let b = -1, bd = 1e12; fl.forEach((f, i) => { const dx = f.x - pos.x, dz = f.z - pos.z, d = dx * dx + dz * dz; if (f.w > 0 && dx * F.x + dz * F.z > 800 && d < bd) { bd = d; b = i; } }); return b < 0 ? fpos.copy(pos).addScaledVector(F, -1000) : fpos.set(fl[b].x, fl[b].y, fl[b].z); };
   const pois = [
-    { k: 'ringArc', d: ringDir(AXIS, W.R, 1.24, 2.3), ta: 1 },
+    { k: 'ringArc', d: ringDir(AXIS, W.R, 1.24, 2.3, dir(.34, .3, -.95)), ta: 1 },
     { k: 'floater', f: nearFl },
-    { k: 'moon', d: dir(.62, .42, -.66) },
+    { k: 'moon', d: M1 },
     { k: 'theSun', d: SUN, ta: 1 },
   ];
-  return W.finish({ pois, day: { noon: 60, min: 2 }, ground: null, free: true, quality: .8, cam: [0, 6500, 0], target: [0, 6400, -1000], fov: 58 });
+  return W.finish({ pois, look: q => { lookQ = q; }, day: { noon: 60, min: 2 }, ground: null, free: true, quality: .8, cam: [0, 6500, 0], target: [0, 6400, -1000], fov: 58 });
 }
 WORLDS.push({ id: 'aeolus', accent: '#f1d6a8', bloom: [.2, .7, 5], exposure: .6, build: buildAeolus,
   ages: { now: 1, stops: [
@@ -1708,11 +1757,11 @@ function buildErebus(ctx) {
   // the black hole is traced into its own texture each frame and shown as an impostor in the sky
   const HALF = .47, BX = V3().crossVectors(BH, UP).normalize(), BY = V3().crossVectors(BX, BH).normalize(), sz = Math.max(256, Math.round(896 * (window.__q || 1)));
   const bhRT = ctx.track(new THREE.WebGLRenderTarget(sz, sz, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }));
-  const G_SF = `uniform vec3 uMW;${G_MILKY}${G_STARFIELD}\nvec3 space(vec3 d,float px){return starfield(d,px)*.5+milky(d,uMW,.02);}`;
-  const dkU = { value: 1 }, bhU = { uDk: dkU, tDetA: DET.A, uTime: ctx.T, uBH: { value: BH }, uBX: { value: BX }, uBY: { value: BY }, uHalf: { value: Math.tan(HALF) }, uMW: { value: dir(.2, .55, -.8) }, uPxA: { value: 2 * HALF / sz } };
+  const G_SF = `uniform vec3 uMW,uSk;${G_MILKY}${G_STARFIELD}\nvec3 space(vec3 d,float px){d=uStarRot*d;return (starfield(d,px)*.5*uSk.x+milky(d,uMW,.02)*uSk.y)*mix(vec3(1.),vec3(1.,.7,.48),uSk.z);}`;
+  const dkU = { value: 1 }, srU = { value: new THREE.Matrix3() }, skU = { value: V3(1, 1, 0) }, tfU = { value: 1 }, bhU = { uDk: dkU, uStarRot: srU, uSk: skU, tDetA: DET.A, uTime: ctx.T, uBH: { value: BH }, uBX: { value: BX }, uBY: { value: BY }, uHalf: { value: Math.tan(HALF) }, uMW: { value: dir(.2, .55, -.8) }, uPxA: { value: 2 * HALF / sz } };
   const bhQuad = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: bhU, vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: /* glsl */`varying vec2 vUv;uniform sampler2D tDetA;uniform float uTime,uHalf,uPxA,uDk;uniform vec3 uBH,uBX,uBY;\n${G_SF}
+    fragmentShader: /* glsl */`varying vec2 vUv;uniform sampler2D tDetA;uniform float uTime,uHalf,uPxA,uDk;uniform vec3 uBH,uBX,uBY;uniform mat3 uStarRot;\n${G_SF}
       vec3 bb(float T){float t=T/100.;vec3 c;c.r=t<=66.?1.:clamp(1.292936*pow(t-60.,-.1332047),0.,1.);
         c.g=t<=66.?clamp(.39008157*log(t)-.63184144,0.,1.):clamp(1.12989*pow(t-60.,-.0755148),0.,1.);
         c.b=t>=66.?1.:(t<=19.?0.:clamp(.54320678*log(t-10.)-1.19625408,0.,1.));return c*c;}
@@ -1733,7 +1782,7 @@ function buildErebus(ctx) {
         if(!fell)col+=(1.-al)*space(normalize(v),uPxA);
         gl_FragColor=vec4(col,1.);}`,
   }));
-  const domeU = { tBH: { value: bhRT.texture }, uBH: bhU.uBH, uBX: bhU.uBX, uBY: bhU.uBY, uHalf: bhU.uHalf, uMW: bhU.uMW, uPxA: { value: .0012 } };
+  const domeU = { uStarRot: srU, uSk: skU, tBH: { value: bhRT.texture }, uBH: bhU.uBH, uBX: bhU.uBX, uBY: bhU.uBY, uHalf: bhU.uHalf, uMW: bhU.uMW, uPxA: { value: .0012 } };
   W.sky({
     sunDisc: 0, sunAng: .0048, size: 512, bakeUniforms: { uBH: bhU.uBH, uDk: dkU },
     bakeGLSL: `uniform vec3 uBH;uniform float uDk;vec4 skyCustom(vec3 d){float a=acos(clamp(dot(d,uBH),-1.,1.)),h=max(d.y,0.),aS=clamp(1.-uAge,0.,1.);vec3 c=vec3(.012,.013,.02)+vec3(1.,.62,.3)*(exp(-a*a*9.)*3.+exp(-a*2.)*.12)*uDk;
@@ -1776,18 +1825,18 @@ function buildErebus(ctx) {
   const ru = k => ({ uRockA: { value: rgb(.05, .045, .04) }, uRockB: { value: rgb(.17, .14, .115) }, uDust: { value: rgb(.6, .58, .55) }, uRk: { value: new THREE.Vector4(k, .6, .5, .9) } });
   // tufa towers: carbonate built up by microbial mats around lake-bed springs, back when this planet had a sun
   const tufa = [rockGeo(91, 10, { cuts: 0, rough: .5 }), rockGeo(92, 10, { cuts: 0, rough: .62 }), rockGeo(93, 9, { cuts: 1, rough: .46 })];
-  const tu = { uRockA: { value: rgb(.3, .275, .24) }, uRockB: { value: rgb(.58, .54, .48) }, uDust: { value: rgb(.5, .47, .42) }, uRk: { value: new THREE.Vector4(.55, 1.7, .25, .95) }, uLam: { value: new THREE.Vector4(.4, 1.3, .02, 0) }, uLamCol: { value: rgb(.22, .19, .16) } };
-  [[-13, -30, 15, 26], [27, -64, 22, 32], [-62, -112, 32, 36], [74, -150, 40, 30], [-140, -62, 38, 28], [130, 40, 36, 22]].forEach((c, i) => W.rocks({ geos: tufa, count: c[3], smin: .7, smax: 3.1, power: 1.3, radius: c[2], center: [c[0], c[1]], fall: .8, tilt: .22, squash: [1.9, 4.3], sink: .05, lift: 0, surf: SURF_ROCK, uniforms: tu, key: 'rk', seed: 50 + i, tint: .08, life: true }));
+  const tu = { uRockA: { value: rgb(.3, .275, .24) }, uRockB: { value: rgb(.58, .54, .48) }, uDust: { value: rgb(.5, .47, .42) }, uRk: { value: new THREE.Vector4(.55, 1.7, .25, .95) }, uLam: { value: new THREE.Vector4(.4, 1.3, .02, 0) }, uLamCol: { value: rgb(.22, .19, .16) }, uTf: tfU };
+  [[-13, -30, 15, 26], [27, -64, 22, 32], [-62, -112, 32, 36], [74, -150, 40, 30], [-140, -62, 38, 28], [130, 40, 36, 22]].forEach((c, i) => W.rocks({ geos: tufa, count: c[3], smin: .7, smax: 3.1, power: 1.3, radius: c[2], center: [c[0], c[1]], fall: .8, tilt: .22, squash: [1.9, 4.3], sink: .05, lift: 0, surf: SURF_ROCK, uniforms: tu, key: 'tufa', vdecl: 'uniform float uTf;', vert: 'transformed*=uTf;', seed: 50 + i, tint: .08, life: true }));
   const small = [rockGeo(61, 4, { cuts: 6 }), rockGeo(62, 4, { cuts: 5, rough: .34 })], big = [rockGeo(64, 9, { cuts: 7 }), rockGeo(65, 9, { cuts: 6, rough: .34 })];
   W.rocks({ geos: small, count: 900, smin: .08, smax: .7, power: 2.2, radius: 140, surf: SURF_ROCK, uniforms: ru(1.4), key: 'rk', seed: 3, sink: .25, fall: 1.2 });
   W.rocks({ geos: big, count: 70, smin: .7, smax: 3.5, power: 2, radius: 700, inner: 12, surf: SURF_ROCK, uniforms: ru(.4), key: 'rk', seed: 4, fall: 1.3 });
   const SL = W.sunLight(rgb(1, .72, .46), 6.5, { R: 150, hRange: 40, size: 2048, radius: 5, dist: 20000, normalBias: .2 }); W.midShadow({ R: 1500, hRange: 200, size: 2048, bias: 2 });
   W.scene.add(new THREE.AmbientLight(0x8090b0, .05));
   // deep time: an ordinary sunlit lake before the planet was captured; in the far future, the disc has drained away and only starlight is left
-  const AG = [{ dk: 1, lv: 1.25, sd: 150, li: 10, lc: [1, .95, .85], deep: [.02, .075, .07], ab: .7, rip: .22, ex: .55, fog: 1.4, rad: 2 }, { dk: 1, lv: 0, sd: 0, li: 6.5, lc: [1, .72, .46], deep: [.03, .034, .036], ab: 9, rip: .012, ex: 1, fog: 0, rad: 5 }, { dk: .012, lv: 0, sd: 0, li: .1, lc: [1, .72, .46], deep: [.03, .034, .036], ab: 9, rip: .004, ex: 5.5, fog: 0, rad: 5 }];
+  const AG = [{ tf: .38, sk: [1, 1, 0], dk: 1, lv: 2.1, sd: 150, li: 10, lc: [1, .95, .85], deep: [.02, .075, .07], ab: .7, rip: .22, ex: .55, fog: 1.4, rad: 2 }, { tf: 1, sk: [1, 1, 0], dk: 1, lv: 0, sd: 0, li: 6.5, lc: [1, .72, .46], deep: [.03, .034, .036], ab: 9, rip: .012, ex: 1, fog: 0, rad: 5 }, { tf: 1, sk: [.4, .15, 1], dk: .012, lv: 0, sd: 0, li: .1, lc: [1, .72, .46], deep: [.03, .034, .036], ab: 9, rip: .004, ex: 5.5, fog: 0, rad: 5 }];
   const wu = W.water.material.uniforms, tA = [tu.uRockA.value.clone(), tu.uRockB.value.clone(), tu.uDust.value.clone()], tL = [rgb(.13, .15, .08), rgb(.34, .34, .2), rgb(.2, .24, .1)];
   W.onAge(a => {
-    const p = ageMix(AG, a), aS = clamp(1 - a, 0, 1); dkU.value = p.dk; W.setLevel(p.lv); W.sunDisc = p.sd; W.domeU.uSunAng.value = lerp(.0047, .0048, aS); SL.userData.L.base = p.li; SL.color.setRGB(...p.lc); SL.shadow.radius = p.rad;
+    const p = ageMix(AG, a), aS = clamp(1 - a, 0, 1); dkU.value = p.dk; tfU.value = p.tf; skU.value.set(...p.sk);   // towers still growing; a galaxy long past its last star formation W.setLevel(p.lv); W.sunDisc = p.sd; W.domeU.uSunAng.value = lerp(.0047, .0048, aS); SL.userData.L.base = p.li; SL.color.setRGB(...p.lc); SL.shadow.radius = p.rad;
     wu.uDeep.value.setRGB(...p.deep); wu.uWP.value.x = p.ab; wu.uWP.value.y = p.rip; W.expoAge = p.ex; W.U.uFogB.value.set(5.8e-6, 13.5e-6, 33.1e-6).multiplyScalar(p.fog);
     [tu.uRockA, tu.uRockB, tu.uDust].forEach((u, i) => u.value.copy(tA[i]).lerp(tL[i], aS * .7));
   });
@@ -1853,7 +1902,7 @@ function buildGemina(ctx) {
     domeGLSL: /* glsl */`uniform vec3 uS2,uS2C,uLit;uniform float uCl;${G_STARFIELD}
       float hgc(float mu,float g){float g2=g*g;return (1.-g2)/pow(1.+g2-2.*g*mu,1.5);}
       vec3 skyExtra(vec3 d,vec3 col,float tr){
-        if(uNight>0.&&d.y>0.)col+=starfield(d,.0012)*.3*uNight*smoothstep(0.,.1,d.y);
+        if(uNight>0.&&d.y>0.)col+=starfield(uStarRot*d,.0012)*.3*uNight*smoothstep(0.,.1,d.y);
         float sa=length(cross(d,uS2));if(dot(d,uS2)>0.){if(sa<.0036){float r=sa/.0035;col+=uS2C*(.4+.6*sqrt(max(1.-r*r,0.)));}float q=sa/.007;col+=uS2C*.03/(1.+q*q*q);}
         if(d.y>.01){float mu=dot(d,uSunDir);
           // high cirrus, then a deck of altocumulus cells, both lit by the low suns
@@ -1927,7 +1976,7 @@ function buildGemina(ctx) {
   W.sunAuto({ R: 150, hRange: 90, size: 4096, radius: 1.6, dist: 26000, normalBias: .09 }); W.midShadow({ R: 2200, hRange: 900, dist: 30000 });
   l2 = W.sunLight(0xffffff, 1, { d: SUN2, R: 150, hRange: 90, size: 2048, radius: 1.6, dist: 26000, normalBias: .14 }); W.light();
   const cx = -Math.cos(toLake - .1) * 20, cz = -Math.sin(toLake - .1) * 20;
-  W.nightL = .04; W.nightLight(dir(.2, 1, .3), 0x93a8ff, .2, .09);
+  W.nightL = .04; W.nightLight(dir(.2, 1, .3), 0x93a8ff, .2, .09); W.starSpin = .1;
   // deep time: a glacier in the valley at the cold end of the orbital cycle; a warmer, hazier valley as the stars brighten
   const AG = [{ ice: 1, snow: -430, lv: 0, veg: 0, hz: .5, cl: -.12, mist: .4 }, { ice: 0, snow: 0, lv: 0, veg: 1, hz: 1, cl: 0, mist: 1 }, { ice: 0, snow: 1700, lv: 2.4, veg: 1.5, hz: 2.6, cl: .16, mist: 1.8 }];
   W.ageVis([...veg1, ...veg2], a => a > .5);
@@ -2158,9 +2207,9 @@ function pick(k) {
   const list = (cur && cur.w.pois) || []; if (busy || !list.length) return; stopTour();
   sel = (k + list.length) % list.length; document.body.classList.remove('nopts'); ptsBtn.setAttribute('aria-pressed', 'true');
   if (matchMedia('(max-width:640px),(max-height:600px)').matches) { dock.classList.remove('open'); $('pill').setAttribute('aria-expanded', 'false'); }
-  showCard(); syncURL(); flyTo(list[sel]); if (paused) { while (fly) renderFrame(1); renderFrame(0); }
+  showCard(); syncURL(); if (cur.w.look) cur.w.look(list[sel]); flyTo(list[sel]); if (paused) { while (fly) renderFrame(1); renderFrame(0); }
 }
-function closeCard() { if (sel < 0) return; sel = -1; showCard(); syncURL(); const w = cur.w; fly = { from: { p: camera.position.clone(), t: controls.target.clone(), f: camera.fov }, to: { p: camera.position.clone(), t: controls.target.clone(), f: w.fov || 50 }, k: 0, dur: .7 }; if (!reduced && !w.free) controls.autoRotate = true; }
+function closeCard() { if (sel < 0) return; sel = -1; showCard(); syncURL(); const w = cur.w; if (w.look) w.look(null); fly = { from: { p: camera.position.clone(), t: controls.target.clone(), f: camera.fov }, to: { p: camera.position.clone(), t: controls.target.clone(), f: w.fov || 50 }, k: 0, dur: .7 }; if (!reduced && !w.free) controls.autoRotate = true; }
 /* Near points: move in and orbit them. Distant ones and things in the sky: stay put, turn to face them, zoom if asked. */
 function flyTo(q) {
   const w = cur.w; if (w.free) return; const from = { p: camera.position.clone(), t: controls.target.clone(), f: camera.fov }, cl = w.clearance || 2; let to;
