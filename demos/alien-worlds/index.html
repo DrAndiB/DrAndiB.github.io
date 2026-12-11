@@ -80,7 +80,7 @@ body.bare #log,body.bare #bar,body.bare #tools{opacity:0;pointer-events:none}
 </style>
 <div id="tools">
   <button id="ptsBtn" class="ib" type="button" aria-pressed="true" aria-label="Points of interest" title="Show or hide points of interest (P)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></button>
-  <button id="tour" class="ib" type="button" aria-pressed="false" aria-label="Auto tour" title="Auto tour: visits every world and steps through its ages (T)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button>
+  <button id="tour" class="ib" type="button" aria-pressed="false" aria-label="Cinematic tour" title="Cinematic tour: sit back while each world is shown through its day, its life and its ages (T)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button>
   <button id="snd" class="ib" type="button" aria-pressed="false" aria-label="Sound" title="Sound (M). Worlds without air stay almost silent."><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l4 3.5v-11L7 10z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/></svg></button>
   <button id="info" class="ib" type="button" aria-pressed="false" aria-label="How it is made" title="How it is made, and keyboard shortcuts (I)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.4"/></svg></button>
   <button id="bare" class="ib" type="button" aria-label="Hide interface" title="Hide the interface (H). Press H or tap to bring it back."><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/></svg></button>
@@ -107,15 +107,15 @@ body.bare #about,body.embed #about{display:none}
   <div class="hd"><b data-copy="info.title">How it is made</b><button id="aboutX" type="button" aria-label="Close" title="Close (Esc)">&times;</button></div>
   <p data-copy="info.intro">Nothing here is a photograph, a video or a stored 3D model. Each world is generated in your browser as you arrive: the ground from noise, impacts and simulated erosion, the sky from a model of how light scatters in that particular atmosphere. Moving the sun or changing the age runs those models again.</p>
   <p><em id="aboutW"></em> <span id="tech"></span></p>
-  <p class="keys"><span data-copy="info.keys1">Drag to look around · scroll or pinch to zoom</span><span data-copy="info.keys2">← → or 1–0 travel between worlds</span><span data-copy="info.keys3">L life · P points of interest · [ ] step through them</span><span data-copy="info.keys4">M sound · T tour · H hide interface · F fullscreen · I this panel</span></p>
+  <p class="keys"><span data-copy="info.keys1">Drag to look around · scroll or pinch to zoom</span><span data-copy="info.keys2">← → or 1–0 travel between worlds</span><span data-copy="info.keys3">L life · P points of interest · [ ] step through them</span><span data-copy="info.keys4">M sound · T cinematic tour · H hide interface · F fullscreen · I this panel</span><span data-copy="info.keys5">In the tour: Space pause · ← → previous or next world · Esc leave</span></p>
   <p class="keys" data-copy="info.credit">Drawn live with three.js and custom shaders.</p>
 </aside>
 
 <style>
 /* points of interest: rings pinned to places in the scene */
 #pois{position:fixed;inset:0;pointer-events:none;overflow:hidden;transition:opacity .4s ease}
-body.bare #pois,body.nopts #pois,body.swap #pois,body.touring #pois{opacity:0}
-body.bare .mk,body.nopts .mk,body.swap .mk,body.touring .mk{pointer-events:none}
+body.bare #pois,body.nopts #pois,body.swap #pois{opacity:0}
+body.bare .mk,body.nopts .mk,body.swap .mk{pointer-events:none}
 .mk{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;padding:0;border-radius:50%;border:1.5px solid var(--ink);background:rgba(6,8,14,.3);pointer-events:auto;cursor:pointer;transition:opacity .25s,border-color .2s}
 .mk::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--ink)}
 .mk::after{content:"";position:absolute;inset:-12px}
@@ -233,6 +233,57 @@ body.embed #log,body.embed #tools,body.embed #stack,body.embed #dock,body.embed 
   <div id="hint" data-copy="ui.hint">Drag to look around · scroll or pinch to zoom · ← → to travel</div>
   <div id="nav"></div>
 </nav>
+
+<style>
+/* cinematic mode (the play button, and ?embed=1): the interface steps aside and the texts come up large, a sentence or two at a time */
+#cine{position:fixed;inset:0;pointer-events:none;display:none;--cx:clamp(18px,4vw,64px)}
+body.cine #cine{display:block}
+body.cine #log,body.cine #tools,body.cine #stack,body.cine #dock,body.cine #card,body.cine #bar,body.cine #pois,body.cine #about,body.cine #cap{display:none!important}
+body.cine #shade,body.embed.cine #shade{display:block!important;opacity:1;inset:auto 0 0 0;height:64%;background:linear-gradient(to top,rgba(2,3,8,.8),rgba(2,3,8,.46) 45%,rgba(2,3,8,0))}
+body.cine:not(.cbar) canvas#gl{cursor:none}
+#veil.cut span{display:none}
+#cine .f{opacity:0;transform:translateY(10px);transition:opacity .42s ease,transform .42s ease}
+#cine .f.in{opacity:1;transform:none}
+#cTag{position:absolute;left:var(--cx);top:clamp(16px,3.4vw,44px);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:rgba(242,244,248,.82);text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.8)}
+#cTag b{color:var(--accent);font-weight:500}
+#cTitle,#cCap{position:absolute;left:var(--cx);right:var(--cx);bottom:clamp(38px,8vh,84px);text-shadow:0 2px 18px rgba(0,0,0,.78),0 0 2px rgba(0,0,0,.7)}
+#cIdx{display:flex;align-items:center;gap:12px;font-size:clamp(11px,1.25vw,17px);letter-spacing:.24em;color:var(--ink)}
+#cIdx::after{content:"";width:44px;height:1px;background:var(--accent)}
+#cName{font-family:var(--display);font-weight:700;font-size:clamp(34px,10vw,150px);line-height:.98;letter-spacing:.02em;text-transform:uppercase;margin:.16em 0 .16em -.04em;overflow-wrap:anywhere}
+#cKind{margin:0;font-size:clamp(14px,1.9vw,26px);line-height:1.4;max-width:34em}
+#cK{font-size:clamp(11px,1.25vw,17px);letter-spacing:.2em;text-transform:uppercase;color:var(--ink);display:flex;gap:12px;align-items:center;min-height:1.5em;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 16px rgba(0,0,0,.9),0 0 30px rgba(0,0,0,.6)}
+#cK::before{content:"";width:34px;height:1px;background:var(--accent);flex:none}
+#cH{font-family:var(--display);font-weight:700;font-size:clamp(20px,3.6vw,50px);line-height:1.05;letter-spacing:.02em;text-transform:uppercase;margin:.34em 0 0}
+#cH:empty{display:none}
+#cB{margin:.6em 0 0;font-size:clamp(15px,2.05vw,28px);line-height:1.42;max-width:34em;min-height:calc(1.42em*var(--cl,4));text-wrap:pretty}
+#cB em{font-style:italic}
+#cD{margin-top:.5em;font-size:clamp(11px,1.05vw,15px);letter-spacing:.08em;color:rgba(242,244,248,.8);min-height:1.5em;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 14px rgba(0,0,0,.8)}
+#cProg{position:absolute;left:var(--cx);right:var(--cx);bottom:clamp(14px,3vh,30px);display:flex;gap:4px}
+#cProg i{flex:1;height:2px;background:rgba(242,244,248,.2);position:relative;overflow:hidden}
+#cProg i.done{background:rgba(242,244,248,.6)}
+#cProg i b{position:absolute;inset:0;background:var(--accent);transform-origin:left center;transform:scaleX(0)}
+#cBar{position:absolute;right:clamp(16px,3vw,40px);top:clamp(16px,3vw,36px);display:flex;gap:8px;opacity:0;transition:opacity .3s ease}
+body.cine.cbar #cBar{opacity:1;pointer-events:auto}
+#cPause .pl,#cPause[aria-pressed="true"] .pa{display:none}
+#cPause[aria-pressed="true"] .pl{display:block}
+body.embed #cExit{display:none}
+@media (max-width:640px){#cB{--cl:6}#cK{letter-spacing:.12em;gap:8px}#cK::before{width:20px}#cTag{top:14px}#cBar{right:12px;top:12px}body.cine.cbar #cTag{opacity:0}}
+@media (max-height:480px){#cTitle,#cCap{bottom:30px}#cProg{bottom:12px}}
+</style>
+<div id="cine">
+  <div id="cTag" class="f"></div>
+  <div id="cTitle" class="f"><div id="cIdx"></div><h2 id="cName"></h2><p id="cKind"></p></div>
+  <div id="cCap" aria-live="polite"><div id="cK" class="f"></div><h3 id="cH" class="f"></h3><p id="cB" class="f"></p><div id="cD" class="f"></div></div>
+  <div id="cProg" aria-hidden="true"></div>
+  <div id="cBar">
+    <button id="cPrev" class="ib" type="button" aria-label="Previous world" title="Previous world (←)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button>
+    <button id="cPause" class="ib" type="button" aria-pressed="false" aria-label="Pause" title="Pause or continue (Space)"><svg class="pa" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg><svg class="pl" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button>
+    <button id="cNext" class="ib" type="button" aria-label="Next world" title="Next world (→)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6v12l9-6zM18 6v12"/></svg></button>
+    <button id="cSnd" class="ib" type="button" aria-pressed="false" aria-label="Sound" title="Sound (M)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l4 3.5v-11L7 10z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/></svg></button>
+    <button id="cFull" class="ib" type="button" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="cExit" class="ib" type="button" aria-label="Leave the tour" title="Leave the tour (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</div>
 <div id="veil"><span id="loading" data-copy="ui.loadingFirst">Generating world</span></div>
 
 <script type="importmap">

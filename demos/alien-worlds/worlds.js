@@ -2031,11 +2031,11 @@ composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new Outp
 
 const T = { value: 0 }, input = { dx: 0, dy: 0, down: false }, fovK = { value: 500 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let cur = null, index = -1, busy = false, quality = 1, dyn = 1, time = 0, last = performance.now(), slow = 0, paused = false, tourTimer = 0, shadowFrames = 0, started = false;
-/* Optional page parameters, for use on a site of your own: ?age=0..2 &sun=0..1000 &poi=1.. &life=0 &embed=1 &tour=seconds, plus #world.
+let cur = null, index = -1, busy = false, quality = 1, dyn = 1, time = 0, last = performance.now(), slow = 0, paused = false, shadowFrames = 0, started = false;
+/* Optional page parameters, for use on a site of your own: ?age=0..2 &sun=0..1000 &poi=1.. &life=0, &tour=1 to open in the cinematic tour, &embed=1 for the tour alone with no interface, plus #world.
    Inside a frame only the #world part is ever written back. */
 const QS = new URLSearchParams(location.search), TOP = (() => { try { return window.top === window.self; } catch (e) { return false; } })();
-let boot = { age: QS.get('age'), sun: QS.get('sun'), poi: QS.get('poi') }; const TOUR = clamp(+(QS.get('tour') || 36), 12, 600);
+let boot = { age: QS.get('age'), sun: QS.get('sun'), poi: QS.get('poi') };
 if (QS.get('life') === '0') LIFE.value = 0; if (QS.get('embed')) document.body.classList.add('embed');
 let lastG = null, ageCur = 0, ageTo = 0, heavy = 0, heavyAt = 0, holdUntil = 0, sel = -1, fly = null, marks = [], frameN = 0, mode = 'day';
 
@@ -2114,7 +2114,7 @@ function renderFrame(dt) {
 function loop(now) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000; last = now; if (paused || !cur) return;
-  const dt = Math.min(raw, .1); time += dt; renderFrame(dt);
+  const dt = Math.min(raw, .1); time += dt; cineTick(Math.min(raw, .5)); renderFrame(dt);   // the tour keeps real time even where frames are slow
   if (!busy && raw < .5 && now > holdUntil && !heavy && ageCur === ageTo) { slow = raw > 1 / 26 ? slow + raw : Math.max(0, slow - raw * .5); if (slow > 1.6 && dyn > .45) { dyn *= .8; slow = 0; resize(); } }
 }
 
@@ -2122,9 +2122,9 @@ function loop(now) {
 WORLDS.forEach((d, i) => {
   const b = document.createElement('button'), nm = COPY.t(d.id + '.name'); b.type = 'button'; b.title = nm;
   b.innerHTML = `<span class="n">${String(i + 1).padStart(2, '0')}</span><span class="t" data-copy="${d.id}.name">${mdToHtml(nm)}</span>`;
-  b.setAttribute('aria-label', `World ${i + 1}: ${nm}`); b.addEventListener('click', () => { stopTour(); go(i); }); $('nav').appendChild(b);
+  b.setAttribute('aria-label', `World ${i + 1}: ${nm}`); b.addEventListener('click', () => { stopCine(); go(i); }); $('nav').appendChild(b);
 });
-canvas.addEventListener('pointerdown', e => { input.down = true; input.px = e.clientX; input.py = e.clientY; fly = null; if (document.body.classList.contains('bare')) document.body.classList.remove('bare'); });
+canvas.addEventListener('pointerdown', e => { input.down = true; input.px = e.clientX; input.py = e.clientY; if (!cine) fly = null; if (document.body.classList.contains('bare')) document.body.classList.remove('bare'); });
 addEventListener('pointerup', () => { input.down = false; });
 addEventListener('pointermove', e => { if (input.down) { input.dx += e.clientX - input.px; input.dy += e.clientY - input.py; input.px = e.clientX; input.py = e.clientY; } });
 
@@ -2159,12 +2159,12 @@ function setupDock() {
   const def = WORLDS[index], s = cur.w.sun || { lock: 1 }; cur.w.sun = s;
   $('sunRow').style.display = s.lock ? 'none' : ''; if (!s.lock) sunIn.value = Math.round(s.u0 * 1000);
   stopsEl.textContent = '';
-  (def.ages ? def.ages.stops : []).forEach((st, k) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<span data-copy="${ageKey('title', k)}">${mdToHtml(COPY.t(ageKey('title', k)))}</span>`; b.title = COPY.t(ageKey('when', k)); b.addEventListener('click', () => { stopTour(); setAgeStop(k); }); stopsEl.appendChild(b); });
+  (def.ages ? def.ages.stops : []).forEach((st, k) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<span data-copy="${ageKey('title', k)}">${mdToHtml(COPY.t(ageKey('title', k)))}</span>`; b.title = COPY.t(ageKey('when', k)); b.addEventListener('click', () => { stopCine(); setAgeStop(k); }); stopsEl.appendChild(b); });
   $('mAges').disabled = !def.ages; if (!def.ages && mode === 'ages') setMode('day');
   showSun(); showAge();
 }
 function setAgeStop(k) { if (busy || !cur || !WORLDS[index].ages) return; ageTo = clamp(k, 0, WORLDS[index].ages.stops.length - 1); showAge(); syncURL(); if (paused) { while (ageCur !== ageTo) renderFrame(3); renderFrame(0); } }
-sunIn.addEventListener('input', () => { if (!cur || !cur.w.setSun || cur.w.sun.lock) return; stopTour(); cur.w.setSun(sunIn.value / 1000); heavy = Math.max(heavy, 1); shadowFrames = 2; showSun(); if (paused) renderFrame(0); });
+sunIn.addEventListener('input', () => { if (!cur || !cur.w.setSun || cur.w.sun.lock) return; stopCine(); cur.w.setSun(sunIn.value / 1000); heavy = Math.max(heavy, 1); shadowFrames = 2; showSun(); if (paused) renderFrame(0); });
 sunIn.addEventListener('change', () => { heavy = 2; syncURL(); if (paused) renderFrame(0); });
 $('mDay').addEventListener('click', () => setMode('day')); $('mAges').addEventListener('click', () => setMode('ages'));
 $('pill').addEventListener('click', () => { const o = dock.classList.toggle('open'); $('pill').setAttribute('aria-expanded', o ? 'true' : 'false'); tight(); });
@@ -2204,7 +2204,7 @@ function showCard() {
   const pk = `${wid()}.place.${q.k}.`; put($('poiN'), pk + 'title'); $('poiK').textContent = (sel + 1) + ' / ' + list.length; put($('poiT'), pk + 'text' + (q.ta ? '.' + WORLDS[index].ages.stops[ageTo].k : ''));
 }
 function pick(k) {
-  const list = (cur && cur.w.pois) || []; if (busy || !list.length) return; stopTour();
+  const list = (cur && cur.w.pois) || []; if (busy || !list.length) return; stopCine();
   sel = (k + list.length) % list.length; document.body.classList.remove('nopts'); ptsBtn.setAttribute('aria-pressed', 'true');
   if (matchMedia('(max-width:640px),(max-height:600px)').matches) { dock.classList.remove('open'); $('pill').setAttribute('aria-expanded', 'false'); }
   showCard(); syncURL(); if (cur.w.look) cur.w.look(list[sel]); flyTo(list[sel]); if (paused) { while (fly) renderFrame(1); renderFrame(0); }
@@ -2226,7 +2226,7 @@ function flyTo(q) {
 }
 function stepFly(dt) {
   const f = fly; f.k = Math.min(1, f.k + dt / f.dur); const e = f.k * f.k * (3 - 2 * f.k);
-  camera.position.lerpVectors(f.from.p, f.to.p, e); controls.target.lerpVectors(f.from.t, f.to.t, e);
+  camera.position.lerpVectors(f.from.p, f.to.p, e); if (f.arc) camera.position.y += f.arc * 4 * e * (1 - e); controls.target.lerpVectors(f.from.t, f.to.t, e);   // f.arc: rise on the way, so a long move clears what lies between
   camera.fov = lerp(f.from.f, f.to.f, e); camera.updateProjectionMatrix(); fovK.value = (canvas.clientHeight || innerHeight) / (2 * Math.tan(camera.fov * Math.PI / 360));
   if (f.k >= 1) fly = null;
 }
@@ -2234,23 +2234,180 @@ const togglePts = () => { const off = document.body.classList.toggle('nopts'); p
 ptsBtn.addEventListener('click', togglePts);
 $('poiPrev').addEventListener('click', () => pick(sel - 1)); $('poiNext').addEventListener('click', () => pick(sel + 1)); $('poiX').addEventListener('click', closeCard);
 
-const tourBtn = $('tour');
-/* Auto tour: on each world, arrive in its default state, then walk through its ages from oldest to youngest, then move on. */
-let tourTick = 0;
-function stopTour() { clearInterval(tourTimer); tourTimer = 0; tourBtn.setAttribute('aria-pressed', 'false'); document.body.classList.remove('touring'); }
-function tourStep() {
-  if (busy || !cur) return; tourTick++; const a = WORLDS[index].ages, n = a ? a.stops.length : 0;
-  if (tourTick >= TOUR) { tourTick = 0; go(index + 1); return; }
-  const slot = Math.floor(tourTick / (TOUR / (n + 1))); if (slot >= 1 && slot <= n && ageTo !== slot - 1) setAgeStop(slot - 1);
+/* Cinematic mode (the play button, T, ?tour=1 and ?embed=1). The interface steps aside and each world is shown in one pass of two to three minutes:
+   its name, a whole day as a time-lapse, its life, one place, then its three ages in order. Every caption is a text from copy.json, a sentence or two at a time. */
+const tourBtn = $('tour'), EMBED = !!QS.get('embed'), CUT = Symbol('cut'), cEl = { tag: $('cTag'), title: $('cTitle'), k: $('cK'), h: $('cH'), b: $('cB'), d: $('cD') };
+/* per world: the place its life is shown at, and one landmark */
+const CINE = { ringrise: ['bandedBlock', 'theGiant'], thalassa: ['openWater', 'ringArc'], ochre: ['moundField', 'dunes'], terminus: ['fronds', 'iceFront'], cinder: ['reef', 'spatterCone'],
+  tholin: ['strandLine', 'drownedValleys'], rimefall: ['iceBlock', 'jets'], aeolus: ['floater', 'ringArc'], erebus: ['tufaTowers', 'blackHole'], gemina: ['tussocks', 'twinSuns'] };
+let cine = null, wake = null, barTimer = 0;
+/* A caption line changes by fading out, taking its new text and fading in; an empty text leaves it hidden. capNow replaces the text on the spot (the running sun read-out). */
+function capSet(el, html) {
+  if (el._want === html) return; el._want = html; clearTimeout(el._t);
+  const set = () => { el.innerHTML = html; el.classList.toggle('in', !!html); };
+  if (el.classList.contains('in') && !reduced) { el.classList.remove('in'); el._t = setTimeout(set, 430); } else set();
 }
-function toggleTour() { if (tourTimer) return stopTour(); tourBtn.setAttribute('aria-pressed', 'true'); closeCard(); document.body.classList.add('touring'); tourTick = 0; tourTimer = setInterval(tourStep, 1000); }
+const capNow = (el, html) => { el._want = html; clearTimeout(el._t); el.innerHTML = html; el.classList.add('in'); };
+const capWipe = () => { for (const k of ['k', 'h', 'b', 'd']) capSet(cEl[k], ''); cEl.title.classList.remove('in'); cEl.tag.classList.remove('in'); };
+/* A text is shown a sentence or two at a time; each piece stays for as long as it takes to read. How much fits in one piece is measured from the caption box,
+   so a phone, a wide screen and a small frame on another page each get pieces that fit. A sentence too long for the box breaks at a clause; a very short one joins its neighbour. */
+function chunks(s) {
+  const fs = parseFloat(getComputedStyle(cEl.b).fontSize) || 16, wpx = cEl.b.clientWidth || Math.min(innerWidth * .9, fs * 34), cpl = wpx / (fs * .6), rows = Math.max(3, Math.round((cEl.b.clientHeight || fs * 5.7) / (fs * 1.42)));
+  const lim = clamp(Math.floor(cpl * (rows - .75)), 60, 168), parts = [], out = [];
+  for (let p of s.replace(/([.!?])\s+(?=[A-Z0-9“"‘(−+])/g, '$1\n').split('\n')) {
+    while (p.length > lim * 1.06) { let cut = -1; for (const m of p.matchAll(/[;:,] /g)) if (m.index + 1 <= lim && m.index > lim * .35) cut = m.index + 1; if (cut < 0) cut = p.lastIndexOf(' ', lim); if (cut < 1) break; parts.push(p.slice(0, cut).trim()); p = p.slice(cut).trim(); }
+    parts.push(p);
+  }
+  let c = ''; for (const p of parts) { if (c && c.length + p.length + 1 > lim) { out.push(c); c = p; } else c = c ? c + ' ' + p : p; } if (c) out.push(c);
+  for (let k = 0; k < out.length && out.length > 1; k++) if (out[k].length < 48) { const n = k + 1 < out.length ? k : k - 1; if (out[n].length + out[n + 1].length + 1 <= lim * 1.22) { out.splice(n, 2, out[n] + ' ' + out[n + 1]); k = -1; } }
+  return out;
+}
+const readT = s => clamp(2.2 + s.length / 15, 4, 15), sayT = s => chunks(s).reduce((a, x) => a + readT(x), 0);
+/* Waits on the tour's own clock, which stands still while it is paused or a world is being generated. Leaving or skipping rejects them all with CUT. */
+const cw = s => new Promise((res, rej) => cine ? cine.waits.push({ t: s, res, rej }) : rej(CUT));
+const cu = f => new Promise((res, rej) => cine ? cine.waits.push({ f, res, rej }) : rej(CUT));
+const sweep = (from, to) => new Promise((res, rej) => { if (!cine) return rej(CUT); cine.sweep = { u: from, to, res, rej, n: 0 }; });
+const say = async s => { for (const c of chunks(s)) { capSet(cEl.b, mdToHtml(c)); await cw(readT(c)); } };
+const dayLine = () => { const s = cur.w.sun, e = Math.round(s.elev()); return mdToHtml(sunWord() + ' · ' + COPY.t(e < 0 ? 'ui.day.below' : 'ui.day.above', { body: dayT('body'), deg: Math.abs(e) })); };
+const fovSync = () => { camera.updateProjectionMatrix(); fovK.value = (canvas.clientHeight || innerHeight) / (2 * Math.tan(camera.fov * Math.PI / 360)); };
+function cineTick(dt) {
+  const c = cine; if (!c || c.paused || busy || !cur) return; const w = cur.w; dt *= window.__cr || 1; c.t += dt;
+  // camera: a slow sway around the composed view, a slow orbit around a near place, or held still on something far away
+  if (controls.enabled) {
+    const mv = !fly && !input.down && !reduced && c.cam !== 'still'; controls.autoRotate = mv;
+    if (mv) { if (c.cam === 'sway') { c.swT += dt; controls.autoRotateSpeed = .2 * Math.cos(c.swT * .11); } else controls.autoRotateSpeed = .09; }
+    if (!fly && c.afterFly) { c.afterFly(); c.afterFly = null; }
+  }
+  // the day as a time-lapse: slower through sunrise and sunset, and slower still through the night so that it can be seen
+  const s = c.sweep;
+  if (s) {
+    const e = w.sun.elev(), k = 1 / (1 + 1.7 * Math.exp(-e * e / 50) + (e < -3 ? 1.3 : 0)); s.u = Math.min(s.to, s.u + dt * k / 22); s.n += dt;
+    w.setSun(s.u); heavy = Math.max(heavy, 1); shadowFrames = 2;
+    if (s.n > .25 || s.u >= s.to) { s.n = 0; sunIn.value = Math.round(s.u * 1000); showSun(); capNow(cEl.k, dayLine()); }
+    if (s.u >= s.to) { c.sweep = null; heavy = 2; s.res(); }
+  }
+  if (c.waits.length) { const done = []; c.waits = c.waits.filter(x => { if (x.f ? x.f() : (x.t -= dt) <= 0) { done.push(x); return false; } return true; }); for (const x of done) x.res(); }
+  if (c.fill) c.fill.style.transform = `scaleX(${Math.min(1, c.t / c.est).toFixed(4)})`;
+}
+/* Stop whatever the tour is doing on this world. Anything it had switched for a moment (life off, the sun on its way) is put right. */
+function cineCut() {
+  const c = cine; if (!c) return; c.gen++; const ws = c.waits, s = c.sweep; c.waits = []; c.sweep = null; c.afterFly = null; veil.classList.remove('cut');
+  if (c.lifeOff) { c.lifeOff = false; if (LIFE.value < .5) toggleLife(); }
+  for (const x of ws) x.rej(CUT); if (s) { s.rej(CUT); heavy = 2; }
+}
+/* A cut through black, for the jumps a glide cannot make: from one night to the next morning, or back to a world's opening state. */
+async function cineDip(fn) {
+  const c = cine, g = c.gen, alive = () => { if (cine !== c || c.gen !== g) throw CUT; };
+  veil.classList.add('cut'); veil.classList.remove('clear'); await wait(reduced ? 30 : 520); alive();
+  fn(); shadowFrames = 3; renderFrame(0); await wait(120); alive();
+  veil.classList.add('clear'); setTimeout(() => { if (!busy) veil.classList.remove('cut'); }, 700);
+}
+/* A world's opening state: today, the composed light and view, life on. */
+function cineReset() {
+  const w = cur.w, def = WORLDS[index]; fly = null; if (sel >= 0) { sel = -1; showCard(); } if (w.look) w.look(null);
+  if (def.ages && (ageTo !== def.ages.now || ageCur !== ageTo)) { ageTo = ageCur = def.ages.now; w.setAge(ageCur); showAge(); }
+  if (LIFE.value < .5) { LIFE.value = 1; if (w.setLife) w.setLife(true); showLife(); }
+  if (w.sun && !w.sun.lock && w.setSun) { w.setSun(w.sun.u0); sunIn.value = Math.round(w.sun.u0 * 1000); showSun(); }
+  if (w.refresh) w.refresh(true); heavy = 0;
+  if (!w.free) { camera.position.set(...(w.cam || [0, 10, 40])); controls.target.set(...(w.target || [0, 0, 0])); controls.maxPolarAngle = (w.orbit && w.orbit.maxPolarAngle) ?? Math.PI; }
+  camera.fov = w.fov || 50; fovSync(); lastG = null; syncURL();
+}
+async function cineWorld() {
+  const c = cine, g = c.gen, def = WORLDS[index], id = def.id, w = cur.w, A = def.ages, t = k => mdToHtml(COPY.t(k)), tx = k => COPY.t(k);
+  const [lifeP, placeP] = (CINE[id] || []).map(k => (w.pois || []).find(q => q.k === k));
+  const placeKey = q => `${id}.place.${q.k}.text` + (q.ta && A ? '.' + A.stops[ageTo].k : '');
+  // move to a place: near ones are approached and slowly circled, far ones and things in the sky are turned to and held
+  const shot = q => { if (!q) return; if (w.free) { if (w.look) w.look(q); return; } flyTo(q); if (fly && !reduced) { fly.dur = 3.2; if (!q.d && !q.look) fly.arc = clamp(fly.from.p.distanceTo(fly.to.p) * .16, 0, 26); } c.cam = q.d || q.look ? 'still' : 'orbit'; };
+  const home = () => {
+    if (w.free) { if (w.look) w.look(null); return; }
+    fly = { from: { p: camera.position.clone(), t: controls.target.clone(), f: camera.fov }, to: { p: new THREE.Vector3(...w.cam), t: new THREE.Vector3(...w.target), f: w.fov || 50 }, k: 0, dur: reduced ? .01 : 3 };
+    fly.arc = clamp(fly.from.p.distanceTo(fly.to.p) * .12, 0, 20); c.cam = 'sway'; c.swT = 0; c.afterFly = () => { controls.maxPolarAngle = (w.orbit && w.orbit.maxPolarAngle) ?? Math.PI; };
+  };
+  const day = w.sun && !w.sun.lock && w.setSun && !reduced, canLife = !lifeBtn.disabled && !!w.setLife;
+  c.t = 0; c.cam = 'sway'; c.swT = 0; c.fill = null;
+  c.est = 9 + (day ? Math.max(40, sayT(tx(id + '.tagline'))) : sayT(tx(id + '.tagline')) + (w.sun && w.sun.lock ? sayT(dayT('locked')) : 0)) + 2 + sayT(tx(id + '.life')) + (canLife ? 7 : 0)
+    + (placeP ? 2 + sayT(tx(placeKey(placeP))) : 0) + (A ? 4 + A.stops.reduce((a, st, k) => a + 4.5 + sayT(tx(ageKey('story', k))) + (k !== A.now && has(ageKey('life', k)) ? sayT(tx(ageKey('life', k))) : 0), 0) : 0) + 2;
+  [...$('cProg').children].forEach((el, k) => { el.classList.toggle('done', k < index); el.firstChild.style.transform = 'scaleX(0)'; if (k === index) c.fill = el.firstChild; });
+  try {
+    // 1 · arrival: the name, large
+    const n = String(index + 1).padStart(2, '0') + ' / ' + String(WORLDS.length).padStart(2, '0');
+    $('cIdx').textContent = n; $('cName').innerHTML = t(id + '.name'); $('cKind').innerHTML = t(id + '.kind'); cEl.tag.innerHTML = `<b>${n}</b> · ${t(id + '.name')}`;
+    for (const k of ['k', 'h', 'b', 'd']) capSet(cEl[k], ''); cEl.tag.classList.remove('in'); cEl.title.classList.add('in');
+    await cw(7); cEl.title.classList.remove('in'); await cw(.9); cEl.tag.classList.add('in');
+    // 2 · a day: from the opening light on to night, a cut, then from the next morning back to where it began
+    if (day) {
+      const s = w.sun; capSet(cEl.k, dayLine());
+      const talk = say(tx(id + '.tagline')).then(() => capSet(cEl.b, ''), () => { });
+      await sweep(s.u, 1); await cw(1.5);
+      await cineDip(() => { w.setSun(0); w.refresh(true); heavy = 0; sunIn.value = 0; showSun(); capNow(cEl.k, dayLine()); });
+      await cw(.8); await sweep(0, s.u0); await talk; if (cine !== c || c.gen !== g) throw CUT; await cw(1.2);
+    } else {
+      capSet(cEl.k, w.sun && !w.sun.lock ? dayLine() : t(dayKey('lockedShort'))); await say(tx(id + '.tagline'));
+      if (w.sun && w.sun.lock) await say(dayT('locked'));
+    }
+    // 3 · life: what lives here, then the same view with it switched off and on again
+    capSet(cEl.b, ''); capSet(cEl.k, t('ui.label.life')); shot(lifeP); await cw(1.6);
+    await say(tx(id + '.life'));
+    if (canLife) { capSet(cEl.b, ''); await cw(.7); toggleLife(); c.lifeOff = LIFE.value < .5; capNow(cEl.k, t('ui.life.off')); await cw(3.2); toggleLife(); c.lifeOff = false; capNow(cEl.k, t('ui.life.on')); await cw(2.4); }
+    // 4 · one place
+    if (placeP) { capSet(cEl.b, ''); capSet(cEl.k, t('ui.cine.place')); capSet(cEl.h, t(`${id}.place.${placeP.k}.title`)); shot(placeP); await cw(1.8); await say(tx(placeKey(placeP))); }
+    // 5 · deep time: back to the wide view, then the three ages from the oldest to the youngest
+    capSet(cEl.b, ''); capSet(cEl.h, ''); capSet(cEl.k, '');
+    if (A && w.setAge) {
+      home(); await cu(() => !fly); await cw(.4);
+      for (let k = 0; k < A.stops.length; k++) {
+        const when = tx(ageKey('when', k)) === tx(ageKey('title', k)) ? t(id + '.name') : t(ageKey('when', k));   // today: the stop is called what its date is, so the world's name stands above it instead
+        setAgeStop(k); capSet(cEl.b, ''); capSet(cEl.k, when); capSet(cEl.h, t(ageKey('title', k))); capSet(cEl.d, t(ageKey('conditions', k)));
+        await cu(() => ageCur === ageTo && !heavy); await cw(1.2);
+        await say(tx(ageKey('story', k)));
+        if (k !== A.now && has(ageKey('life', k))) { capSet(cEl.k, when + ' · ' + t('ui.label.life')); await say(tx(ageKey('life', k))); }
+        capSet(cEl.b, ''); await cw(.6);
+      }
+    }
+    // 6 · on to the next world
+    capWipe(); await cw(1.4); cineGo(index + 1);
+  } catch (e) { if (e !== CUT) console.error(e); }
+}
+async function cineGo(i) {
+  const c = cine; if (!c || busy) return; i = (i + WORLDS.length) % WORLDS.length; if (i === index) return;
+  cineCut(); capWipe(); if (c.paused) cinePause(); await go(i); if (cine === c) cineWorld();
+}
+const cineBar = (ms = 2800) => { if (!cine) return; document.body.classList.add('cbar'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (cine && !cine.paused) document.body.classList.remove('cbar'); }, ms); };
+function cinePause() { const c = cine; if (!c) return; c.paused = !c.paused; $('cPause').setAttribute('aria-pressed', c.paused ? 'true' : 'false'); if (c.paused) controls.autoRotate = false; cineBar(); }
+const cineWake = on => {
+  try {
+    if (on) { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(l => { wake = l; l.addEventListener('release', () => { if (wake === l) wake = null; }); if (!cine) l.release(); }).catch(() => { }); }
+    else if (wake) { const l = wake; wake = null; l.release().catch(() => { }); }
+  } catch (e) { }
+};
+async function startCine(fresh) {
+  if (cine || busy || !cur) return; const c = cine = { gen: 0, waits: [], sweep: null, paused: false, t: 0, est: 150, cam: 'sway', swT: 0, fill: null };
+  toggleInfo(false); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  $('cProg').innerHTML = WORLDS.map(() => '<i><b></b></i>').join(''); $('cPause').setAttribute('aria-pressed', 'false');
+  document.body.classList.remove('bare'); document.body.classList.add('cine'); tourBtn.setAttribute('aria-pressed', 'true'); cineBar(4500); cineWake(true);
+  if (!fresh) { try { await cineDip(cineReset); } catch (e) { return; } }
+  if (cine === c) cineWorld();
+}
+function stopCine() {
+  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false);
+  document.body.classList.remove('cine', 'cbar'); tourBtn.setAttribute('aria-pressed', 'false'); if (!busy) veil.classList.add('clear');
+  if (!cur) return; const w = cur.w; if (w.look) w.look(null);
+  if (w.sun && !w.sun.lock) { sunIn.value = Math.round(w.sun.u * 1000); showSun(); } showAge(); syncURL();
+  controls.autoRotateSpeed = (w.orbit && w.orbit.autoRotateSpeed) ?? .2; controls.autoRotate = !reduced;
+  if (!w.free && !busy) fly = { from: { p: camera.position.clone(), t: controls.target.clone(), f: camera.fov }, to: { p: camera.position.clone(), t: controls.target.clone(), f: w.fov || 50 }, k: 0, dur: .7 };
+}
+const toggleCine = () => { if (cine) { if (!EMBED) stopCine(); } else startCine(); };
+tourBtn.addEventListener('click', toggleCine);
+$('cPrev').addEventListener('click', () => { cineBar(); cineGo(index - 1); }); $('cNext').addEventListener('click', () => { cineBar(); cineGo(index + 1); });
+$('cPause').addEventListener('click', cinePause); $('cExit').addEventListener('click', stopCine);
+addEventListener('pointermove', () => { if (cine) cineBar(); }); addEventListener('pointerdown', () => { if (cine) cineBar(); });
+document.addEventListener('visibilitychange', () => { if (cine && !document.hidden) cineWake(true); });
 function syncURL() {
   if (index < 0 || !cur) return; const def = WORLDS[index], w = cur.w, q = [], ed = COPY.isEditing() || location.hash === '#edit';
   if (ed) q.push('w=' + def.id);
   if (TOP) { if (def.ages && ageTo !== def.ages.now) q.push('age=' + ageTo); if (w.sun && !w.sun.lock && Math.abs(w.sun.u - w.sun.u0) > .004) q.push('sun=' + Math.round(w.sun.u * 1000)); if (sel >= 0) q.push('poi=' + (sel + 1)); if (LIFE.value < .5) q.push('life=0'); for (const k of ['embed', 'tour']) if (QS.get(k)) q.push(k + '=' + QS.get(k)); }
   try { const u = (q.length ? '?' + q.join('&') : TOP ? location.pathname : '') + '#' + (ed ? 'edit' : def.id); if (TOP || ed || location.hash.slice(1) !== def.id) history.replaceState(null, '', u); } catch (e) { }
 }
-tourBtn.addEventListener('click', toggleTour);
 /* sound: a procedural bed for each world, made from filtered noise and a few slow oscillators. Nothing is loaded.
    Layers: ['n' noise | 't' ticks, filter, Hz, Q, gain, swell rate, swell depth, sweep rate, sweep Hz]  or  ['o', Hz, gain, wave, swell rate, swell depth] */
 const SOUND = {
@@ -2292,25 +2449,31 @@ function sndWorld() {
 }
 function toggleSound() {
   try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); } catch (e) { console.warn(e); sndOn = false; }
+  $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
 }
-sndBtn.addEventListener('click', toggleSound);
+sndBtn.addEventListener('click', toggleSound); $('cSnd').addEventListener('click', toggleSound);
 document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn) AC.resume(); } });
 const about = $('about'), infoBtn = $('info'), toggleInfo = on => { const o = on === undefined ? about.hidden : on; about.hidden = !o; infoBtn.setAttribute('aria-pressed', o ? 'true' : 'false'); };
 infoBtn.addEventListener('click', () => toggleInfo()); $('aboutX').addEventListener('click', () => toggleInfo(false));
 const toggleBare = () => document.body.classList.toggle('bare');
 $('bare').addEventListener('click', toggleBare);
 const toggleFull = () => { try { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { }); } catch (e) { } };
-$('full').addEventListener('click', toggleFull);
+$('full').addEventListener('click', toggleFull); $('cFull').addEventListener('click', toggleFull);
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key.toLowerCase();
-  if (e.key === 'ArrowRight') { stopTour(); go(index + 1); } else if (e.key === 'ArrowLeft') { stopTour(); go(index - 1); }
-  else if (/^[0-9]$/.test(e.key)) { stopTour(); go(e.key === '0' ? 9 : +e.key - 1); }
-  else if (k === 'h') toggleBare(); else if (k === 'l') toggleLife(); else if (k === 't') toggleTour(); else if (k === 'f') toggleFull();
+  if (cine) {   // in the tour: Space pauses, the arrows and digits travel without leaving it, Esc or T leaves
+    if (e.key === ' ' || k === 'k') { e.preventDefault(); cinePause(); } else if (e.key === 'ArrowRight') cineGo(index + 1); else if (e.key === 'ArrowLeft') cineGo(index - 1);
+    else if (/^[0-9]$/.test(e.key)) cineGo(e.key === '0' ? 9 : +e.key - 1); else if (e.key === 'Escape' || k === 't') toggleCine(); else if (k === 'f') toggleFull(); else if (k === 'm') toggleSound();
+    return;
+  }
+  if (e.key === 'ArrowRight') { stopCine(); go(index + 1); } else if (e.key === 'ArrowLeft') { stopCine(); go(index - 1); }
+  else if (/^[0-9]$/.test(e.key)) { stopCine(); go(e.key === '0' ? 9 : +e.key - 1); }
+  else if (k === 'h') toggleBare(); else if (k === 'l') toggleLife(); else if (k === 't') toggleCine(); else if (k === 'f') toggleFull();
   else if (k === 'i') toggleInfo(); else if (k === 'm') toggleSound(); else if (k === 'p') togglePts(); else if (e.key === ']') pick(sel + 1); else if (e.key === '[') pick(sel < 0 ? -1 : sel - 1); else if (e.key === 'Escape') { if (!about.hidden) toggleInfo(false); else closeCard(); }
 });
 /* The world is named by the #hash. While texts are being edited the hash is #edit, so the world moves into ?w= for that time. */
 const fromHash = () => { const h = location.hash.slice(1); return Math.max(0, WORLDS.findIndex(d => d.id === (h && h !== 'edit' ? h : QS.get('w')))); };
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h || h === 'edit') return; const i = fromHash(); if (i !== index) go(i); });
 COPY.onChange(() => { if (index >= 0 && cur) { showPill(); if (cur.w.sun && !cur.w.sun.lock) showSun(); } });
-window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; renderFrame(dt); } }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
-resize(); go(fromHash(), true).then(() => { if (QS.get('embed') || QS.get('tour')) toggleTour(); }); requestAnimationFrame(loop);
+window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
+resize(); go(fromHash(), true).then(() => { if (EMBED || QS.get('tour')) startCine(true); }); requestAnimationFrame(loop);
