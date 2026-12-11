@@ -146,19 +146,25 @@ function alone(id, a) {
 }
 const sg = (x, d = 1) => signed(+x.toFixed(d) || 0, d);
 const chainHtml = text => `<ol class="chain">${text.split('>').map(x => `<li>${x.trim()}</li>`).join('')}</ol>`;
-function scenarioTip(id) {
-  const s = SCENARIOS.find(x => x.id === id), on = state.active.get(id), a = on || { k: 1, year: 2028, dir: 1 };
-  const r = alone(id, a), b = base.det, side = s.twoSided ? (a.dir > 0 ? '.plus' : '.minus') : '';
+/* What a scenario changes at its current size, how it works through the model and its effect on its own.
+   Shared by the explanation box and the PDF report. */
+function scenarioFacts(id, a) {
+  const s = SCENARIOS.find(x => x.id === id), r = alone(id, a), b = base.det, side = s.twoSided ? (a.dir > 0 ? '.plus' : '.minus') : '';
   const vars = Object.fromEntries(Object.entries(TIPV[id]).map(([k, v]) => [k, num(v * a.k)]));
   if (id === 'housing') { vars.homes = fmt(Math.round(r.completions[T] * 100) * 10); vars.homes0 = fmt(Math.round(b.completions[T] * 100) * 10); }
-  const rows = t(`tip.${id}.in${side}`, vars).split('|').map(x => { const i = x.lastIndexOf(':'); return `<div><span>${x.slice(0, i).trim()}</span><b>${x.slice(i + 1).trim()}</b></div>`; }).join('');
+  const rows = t(`tip.${id}.in${side}`, vars).split('|').map(x => { const i = x.lastIndexOf(':'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; });
   const i1 = Math.min(T, a.year - BASE + 5), cols = i1 < T ? [i1, T] : [T];
   const eff = [['tip.rowGdp', i => sg((r.gdp[i] / b.gdp[i] - 1) * 100)], ['tip.rowJobs', i => sg(r.jobs[i] - b.jobs[i])],
     ['tip.rowGni', i => sg((r.gniPerHead[i] / b.gniPerHead[i] - 1) * 100)], ['tip.rowDebt', i => sg(r.debtPct[i] - b.debtPct[i])]];
-  return `<strong>${t(`scen.${id}.name`)}${s.twoSided ? ': ' + t(`scen.${id}${side}`) : ''}</strong>
-<h4>${t('tip.inTitle', { k: Math.round(a.k * 100) })}</h4><div class="rows">${rows}</div>
-<h4>${t('tip.chainTitle')}</h4>${chainHtml(t(`tip.${id}.chain${side}`))}
-<h4>${t('tip.aloneTitle')}</h4><table><thead><tr><th></th>${cols.map(i => `<th>${YEARS[i]}</th>`).join('')}</tr></thead><tbody>${eff.map(([k, f]) => `<tr><td>${t(k)}</td>${cols.map(i => `<td>${f(i)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  return { s, side, name: t(`scen.${id}.name`) + (s.twoSided ? ': ' + t(`scen.${id}${side}`) : ''), rows, chain: t(`tip.${id}.chain${side}`).split('>').map(x => x.trim()),
+    cols: cols.map(i => YEARS[i]), effects: eff.map(([k, f]) => [t(k), ...cols.map(f)]) };
+}
+function scenarioTip(id) {
+  const on = state.active.get(id), a = on || { k: 1, year: 2028, dir: 1 }, f = scenarioFacts(id, a);
+  return `<strong>${f.name}</strong>
+<h4>${t('tip.inTitle', { k: Math.round(a.k * 100) })}</h4><div class="rows">${f.rows.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join('')}</div>
+<h4>${t('tip.chainTitle')}</h4><ol class="chain">${f.chain.map(x => `<li>${x}</li>`).join('')}</ol>
+<h4>${t('tip.aloneTitle')}</h4><table><thead><tr><th></th>${f.cols.map(y => `<th>${y}</th>`).join('')}</tr></thead><tbody>${f.effects.map(([l, ...v]) => `<tr><td>${l}</td>${v.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>
 <p>${on ? t('tip.size', { y: a.year }) : t('tip.off')}</p>`;
 }
 const metricTip = k => `<strong>${t('m.' + k)}</strong><p class="lead">${t(`tipm.${k}.what`)}</p><h4>${t('tip.mChain')}</h4>${chainHtml(t(`tipm.${k}.chain`))}<h4>${t('tip.mRead')}</h4><p>${t(`tipm.${k}.read`)}</p>`;
@@ -548,6 +554,33 @@ function buildMethod() {
   $('#parBody').innerHTML = keys.map(k => { const e = P[k]; return `<tr><th scope="row">${t('param.' + k)}</th><td>${show(e.v)}</td><td>${e.lo !== undefined ? show(e.lo) + ' – ' + show(e.hi) : ''}</td><td><span class="tag basis-${e.label}">${t('label.' + e.label)}</span></td></tr>`; }).join('');
 }
 
+/* ---------- PDF report ----------
+   The report code (jsPDF and fonts, about 0.5 MB) sits in report.js next to the page and loads on the first click.
+   Here the model results are collected into plain data; report.js only lays them out. */
+function reportData() {
+  const active = [...state.active.entries()].map(([id, a]) => ({ id, ...a })), fn = compose(active);
+  const det = fn ? run(V, fn) : base.det, f = fn ? fan(draws, fn, FAN_KEYS) : base.fan;
+  const flows = ['people', 'money', 'trade', 'public'].map(fam => ({ fam, scen: inside(fam, 'gr', det, T), base: inside(fam, 'gr', base.det, T) }));
+  return {
+    on: !!fn, years: YEARS, T, base: base.det, scen: det, baseFan: base.fan, scenFan: f, cards: CARDS, flows,
+    scenarios: active.map(a => { const x = scenarioFacts(a.id, a); return { id: a.id, k: a.k, year: a.year, dir: a.dir, family: x.s.family, basis: x.s.basis, twoSided: !!x.s.twoSided,
+      name: x.name, desc: t(`scen.${a.id}.desc`), rows: x.rows, chain: x.chain, cols: x.cols, effects: x.effects }; }),
+    params: { n: Object.keys(P).length, ...['data', 'literature', 'assumption', 'estimated'].reduce((o, l) => (o[l] = Object.values(P).filter(e => e.label === l).length, o), {}) },
+  };
+}
+let reportLib = null;
+function loadReport() {
+  if (!reportLib) reportLib = new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'report.js?v=' + (window.__REPORT_V__ || 1); s.onload = () => window.__luxReport ? ok(window.__luxReport) : fail(new Error('report.js')); s.onerror = () => { reportLib = null; fail(new Error('report.js')); }; document.head.appendChild(s); });
+  return reportLib;
+}
+async function downloadReport() {
+  const btn = $('#btnReport'); if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = t('report.busy');
+  try { const lib = await loadReport(); await new Promise(r => setTimeout(r, 30)); lib.save(reportData(), t, LANG); }
+  catch (e) { console.error(e); btn.textContent = t('report.failed'); setTimeout(() => { btn.textContent = t('report.button'); }, 4000); btn.disabled = false; return; }
+  btn.disabled = false; btn.textContent = t('report.button');
+}
+
 /* ---------- start ---------- */
 async function start() {
   buildScenarioList(); buildCards(); setupExplain();
@@ -575,6 +608,7 @@ async function start() {
   $('#year').addEventListener('change', e => setYear(Math.round(+e.target.value)));
   $('#btnPlay').onclick = () => play(!state.playing);
   $('#btnLook').onclick = () => setLook(!document.body.classList.contains('night'));
+  $('#btnReport').onclick = downloadReport;
   $('#btnStory').onclick = () => tour(0); $('#storyNext').onclick = () => tour(tourAt + 1 >= TOUR.length ? -1 : tourAt + 1); $('#storyBack').onclick = () => tour(tourAt - 1); $('#storyClose').onclick = () => tour(-1);
   const dlg = $('#method');
   $('#btnMethod').onclick = () => { buildMethod(); dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', ''); };
@@ -592,6 +626,6 @@ async function start() {
   setFlow('people'); setLevel('gr'); view = targetView('gr'); anim = null; setYear(2025); renderCounts(); play(false);
   document.fonts && document.fonts.ready.then(() => {});
   requestAnimationFrame(frame);
-  window.__lux = { labelMemo, state, setScenario, setFlow, setLevel, setYear, tour, setLook, base, get scen() { return scen; } };
+  window.__lux = { reportData, downloadReport, labelMemo, state, setScenario, setFlow, setLevel, setYear, tour, setLook, base, get scen() { return scen; } };
 }
 start();

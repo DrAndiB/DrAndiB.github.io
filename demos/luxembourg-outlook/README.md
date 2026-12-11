@@ -4,7 +4,8 @@ Economic outlook simulator for Luxembourg: flows of people, money, trade and pub
 
 - `data/` holds the public data series. `data/fetch.py` downloads them in GitHub Actions (started by hand from the Actions tab); `data/REPORT.md` lists the last run. `data/calibrate.py` turns them into starting figures (`dev/src/calib.js`), `data/estimate.py` into the estimated responses with bootstrap intervals (`dev/src/shortrun.js`).
 - `index.html` is the published page: one self-contained file, built from `dev/`. Do not edit it by hand.
-- `dev/` holds the source. `npm install`, then `npm run build` writes `dev/dist/index.html` for testing and `npm run publish` also writes the published `index.html`. `npm run check` prints the baseline and scenario tables; `node test/props.mjs` prints how the model answers standard experiments.
+- `report.js` makes the PDF report behind the "Report (PDF)" button. It holds jsPDF and the fonts (about 590 KB) and is loaded only when someone asks for a report. Built from `dev/src/report.js`; its wording is in `dev/src/copy.en.json` under `report.*`. `dev/fonts-pdf.py` cuts the site's Fraunces and Inter into the TrueType files the PDF needs (`dev/src/report-fonts.js`). `python test/report.py` (from `dev/`) makes four sample reports through the real button.
+- `dev/` holds the source. `npm install`, then `npm run build` writes `dev/dist/index.html` for testing and `npm run publish` also writes the published `index.html` and `report.js`. `npm run check` prints the baseline and scenario tables; `node test/props.mjs` prints how the model answers standard experiments.
 - Published as a demo at andreasbraun.lu/demos/luxembourg-outlook/ since 25 November 2026.
 
 ## Model version 0.4
