@@ -2389,7 +2389,7 @@ async function cineWorld() {
 }
 async function cineGo(i) {
   const c = cine; if (!c || busy) return; i = (i + WORLDS.length) % WORLDS.length; if (i === index) return;
-  cineCut(); capWipe(); if (c.paused) cinePause(); await go(i); if (cine === c) cineWorld();
+  musCue(WORLDS[i].id); cineCut(); capWipe(); if (c.paused) cinePause(); await go(i); if (cine === c) cineWorld();
 }
 const cineBar = (ms = 2800) => { if (!cine) return; document.body.classList.add('cbar'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (cine && !cine.paused) document.body.classList.remove('cbar'); }, ms); };
 function cinePause() { const c = cine; if (!c) return; c.paused = !c.paused; $('cPause').setAttribute('aria-pressed', c.paused ? 'true' : 'false'); if (c.paused) controls.autoRotate = false; cineBar(); musSync(.15); }
@@ -2408,7 +2408,7 @@ async function startCine(fresh) {
   if (cine === c) cineWorld();
 }
 function stopCine() {
-  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false); if (AC) { musOff(1); sndWorld(); }
+  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false); if (AC) { musOff(1); musHush(); sndWorld(); }
   document.body.classList.remove('cine', 'cbar'); tourBtn.setAttribute('aria-pressed', 'false'); if (!busy) veil.classList.add('clear');
   if (!cur) return; const w = cur.w; if (w.look) w.look(null);
   if (w.sun && !w.sun.lock) { sunIn.value = Math.round(w.sun.u * 1000); showSun(); } showAge(); syncURL();
@@ -2492,7 +2492,7 @@ function musSync(fade) {   // play or stop the score to match the tour, from the
   const c = cine, def = index >= 0 ? WORLDS[index] : null, M = def && MUSIC[def.id];
   if (!(c && c.mus && M && sndOn && AC && !c.paused && !c.noMus && !busy && !document.hidden)) return musOff(fade);
   if (mus && mus.id !== def.id) musOff(.8);
-  if (!mus) { const d = mus = musDeck(def.id), t = AC.currentTime; clearTimeout(d.end); d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(1, t, .03); }
+  if (!mus) { const d = mus = musDeck(def.id), t = AC.currentTime; clearTimeout(d.end); d.cue = false; d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(1, t, .03); }
   const d = mus, a = d.a;
   if (Math.abs(a.currentTime - c.t) > .3) try { a.currentTime = c.t; } catch (e) { }
   if (a.paused && c.t < M[0]) {
@@ -2501,19 +2501,27 @@ function musSync(fade) {   // play or stop the score to match the tour, from the
     setTimeout(() => { const o = decks.find(x => x !== d); if (mus === d && o.a.paused && o.id !== nx) { o.id = nx; o.a.src = `music/${nx}.mp3`; } }, 6000);
   }
 }
+/* Going to another world from a click: its score starts there and then, silent, while the world is generated, since some browsers (Safari, phones) start a player only from a click.
+   musSync then brings it in from the tour's clock. */
+function musCue(id) {
+  if (!AC || !sndOn || !MUSIC[id]) return; const d = musDeck(id), t = AC.currentTime;
+  clearTimeout(d.end); d.cue = true; d.g.gain.cancelScheduledValues(t); d.g.gain.setValueAtTime(0, t);
+  try { d.a.currentTime = 0; } catch (e) { } if (d.a.paused) d.a.play().catch(() => { });
+}
+function musHush() { if (decks) for (const d of decks) if (d.cue && d !== mus) { d.cue = false; d.a.pause(); } }
 function musUnlock() {
   if (!AC || !sndOn || musFree || index < 0) return; musFree = true; musDeck(WORLDS[index].id);
   for (const d of decks) { if (!d.id) { d.id = WORLDS[(index + 1) % WORLDS.length].id; d.a.src = `music/${d.id}.mp3`; } if (d.a.paused) d.a.play().then(() => { if (mus !== d) d.a.pause(); }, () => { }); }
 }
-/* While the score plays, the tour's clock follows it: gently, by up to 5% of the frame's time, so the motion stays smooth; far out (a stall, a seek), it jumps. While it loads, the tour waits. */
+/* While the score plays, the tour's clock follows it: gently, by up to a quarter of the frame's time, so the motion stays smooth; far out (a stall, a seek), it jumps. While it loads, the tour waits. */
 function musClock(c, dt) {
   const d = mus; if (!d || !c.mus || d.a.paused || index < 0 || d.id !== WORLDS[index].id) return dt;
   if (d.a.readyState < 3 || d.a.seeking) { c.stall += dt; if (c.stall > 8) { c.noMus = true; musOff(); } return 0; }
   c.stall = 0; const err = d.a.currentTime - (c.t + dt);
-  return Math.abs(err) > 1 ? Math.max(0, d.a.currentTime - c.t) : dt * (1 + clamp(err * .5, -.05, .05));
+  return Math.abs(err) > 1.5 ? Math.max(0, d.a.currentTime - c.t) : dt * (1 + clamp(err * .5, -.25, .25));
 }
 function toggleSound() {
-  try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); musUnlock(); musSync(); } catch (e) { console.warn(e); sndOn = false; }
+  try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); musUnlock(); musSync(); if (!sndOn) musHush(); } catch (e) { console.warn(e); sndOn = false; }
   $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
 }
 sndBtn.addEventListener('click', toggleSound); $('cSnd').addEventListener('click', toggleSound);
@@ -2540,5 +2548,5 @@ addEventListener('keydown', e => {
 const fromHash = () => { const h = location.hash.slice(1); return Math.max(0, WORLDS.findIndex(d => d.id === (h && h !== 'edit' ? h : QS.get('w')))); };
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h || h === 'edit') return; const i = fromHash(); if (i !== index) go(i); });
 COPY.onChange(() => { if (index >= 0 && cur) { showPill(); if (cur.w.sun && !cur.w.sun.lock) showSun(); } });
-window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, get music() { return mus && { id: mus.id, t: mus.a.currentTime, paused: mus.a.paused }; }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
+window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, get music() { return mus && { id: mus.id, t: mus.a.currentTime, paused: mus.a.paused }; }, get decks() { return decks && decks.map(d => ({ id: d.id, cur: d === mus, t: +d.a.currentTime.toFixed(2), paused: d.a.paused, ready: d.a.readyState, gain: +d.g.gain.value.toFixed(3), ctx: AC.state })); }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
 resize(); go(fromHash(), true).then(() => { if (EMBED || QS.get('tour')) startCine(true); }); requestAnimationFrame(loop);
