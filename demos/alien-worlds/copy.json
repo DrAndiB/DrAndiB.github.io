@@ -34,7 +34,7 @@
   "info.keys3": "L life · P points of interest · [ ] step through them",
   "info.keys4": "M sound · T cinematic tour · H hide interface · F fullscreen · I this panel",
   "info.keys5": "In the tour: Space pause · ← → previous or next world · Esc leave",
-  "info.credit": "Drawn live with three.js and custom shaders.",
+  "info.credit": "Drawn live with three.js and custom shaders. In the cinematic tour, each world has an orchestral score of its own.",
   "ringrise.name": "Ringrise",
   "ringrise.kind": "Cratered moon of a ringed gas giant",
   "ringrise.tagline": "A small airless moon. No air means a black sky at noon, knife-edged shadows and a horizon only a few kilometres away.",
