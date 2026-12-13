@@ -678,7 +678,8 @@ class World {
     /* Show or remove this world's life; the wide shadow map is static, so it is redrawn here. */
     const setLife = on => { vis(); for (const f of this.lifeFns) f(on); if (this.mid) this.renderMid(); };
     this.comp = day.comp ?? .5; this.maxExpo = day.maxExpo ?? 6; setAge(this.age); for (const f of this.lifeFns) f(LIFE.value > .5); refresh(true); this.lum0 = this.lumS; this.light();
-    const sun = path ? { u0: path.u0, get u() { return path.u; }, elev: () => Math.asin(clamp(this.sun.y, -1, 1)) / RAD, am: () => path.pm + path.span * path.u < Math.PI / 2 } : { lock: 1 };
+    const sun = path ? { u0: path.u0, get u() { return path.u; }, elev: () => Math.asin(clamp(this.sun.y, -1, 1)) / RAD,
+      elevAt: u => { const p = path.pm + path.span * clamp(u, 0, 1), v = path.a.clone().multiplyScalar(Math.cos(p)).addScaledVector(path.b, Math.sin(p)).normalize(); return Math.asin(clamp(v.y, -1, 1)) / RAD; }, am: () => path.pm + path.span * path.u < Math.PI / 2 } : { lock: 1 };
     const gnd = o.ground || this.ground, pois = (o.pois || []).filter(Boolean).map(q => ({ ...q, pos: q.f || (q.p ? () => _p.set(q.p[0], gnd(q.p[0], q.p[1]) + (q.p[2] ?? 1.2), q.p[1]) : null) }));
     return { ground: this.ground, clearance: 1.7, ...o, pois, setLife, setSun, setAge, refresh, sun, expo: () => this.expoRel() * this.expoAge, update: (t, dt) => { far.position.copy(cam.position); for (const f of ups) f(t, dt); } };
   }
@@ -2031,7 +2032,7 @@ composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new Outp
 
 const T = { value: 0 }, input = { dx: 0, dy: 0, down: false }, fovK = { value: 500 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let cur = null, index = -1, busy = false, quality = 1, dyn = 1, time = 0, last = performance.now(), slow = 0, paused = false, shadowFrames = 0, started = false;
+let realDt = 0, cur = null, index = -1, busy = false, quality = 1, dyn = 1, time = 0, last = performance.now(), slow = 0, paused = false, shadowFrames = 0, started = false;
 /* Optional page parameters, for use on a site of your own: ?age=0..2 &sun=0..1000 &poi=1.. &life=0, &tour=1 to open in the cinematic tour, &embed=1 for the tour alone with no interface, plus #world.
    Inside a frame only the #world part is ever written back. */
 const QS = new URLSearchParams(location.search), TOP = (() => { try { return window.top === window.self; } catch (e) { return false; } })();
@@ -2095,11 +2096,11 @@ function renderFrame(dt) {
   const w = cur.w; T.value = time; grade.uniforms.uTime.value = time; frameN++;
   // deep time: glide the age toward the chosen stop; the sky is re-baked small on the way and at full size on arrival
   if (ageCur !== ageTo && w.setAge) {
-    const st = reduced ? 9 : dt / 2.6; ageCur = Math.abs(ageTo - ageCur) <= st ? ageTo : ageCur + Math.sign(ageTo - ageCur) * st;
+    const st = reduced ? 9 : Math.max(dt, realDt) / 2.6; ageCur = Math.abs(ageTo - ageCur) <= st ? ageTo : ageCur + Math.sign(ageTo - ageCur) * st;
     w.setAge(ageCur); heavy = ageCur === ageTo ? 2 : Math.max(heavy, 1); shadowFrames = 2;
   }
   if (heavy && w.refresh) { const now = performance.now(); if (heavy === 2 || now - heavyAt > 90) { w.refresh(heavy === 2); heavy = 0; heavyAt = now; shadowFrames = 2; holdUntil = now + 1500; } }
-  if (fly) stepFly(dt);
+  if (fly) stepFly(Math.max(dt, realDt));
   if (controls.enabled) {
     // when the ground under the view rises or falls with the age (a glacier, a lake), ride up and down with it
     if (w.ground) { const tg = controls.target, g = w.ground(tg.x, tg.z); if (lastG && !fly && lastG.x === tg.x && lastG.z === tg.z && Math.abs(g - lastG.g) > 1e-4) { tg.y += g - lastG.g; camera.position.y += g - lastG.g; } lastG = { x: tg.x, z: tg.z, g }; }
@@ -2114,7 +2115,8 @@ function renderFrame(dt) {
 function loop(now) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000; last = now; if (paused || !cur) return;
-  const dt = Math.min(raw, .1); time += dt; cineTick(Math.min(raw, .5)); renderFrame(dt);   // the tour keeps real time even where frames are slow
+  const dt = Math.min(raw, .1); time += dt; cineTick(Math.min(raw, .5));
+  realDt = cine ? Math.min(raw, .5) : 0; renderFrame(dt); realDt = 0;   // the tour keeps real time even where frames are slow: its glides and age changes too, so they stay with the music
   if (!busy && raw < .5 && now > holdUntil && !heavy && ageCur === ageTo) { slow = raw > 1 / 26 ? slow + raw : Math.max(0, slow - raw * .5); if (slow > 1.6 && dyn > .45) { dyn *= .8; slow = 0; resize(); } }
 }
 
@@ -2266,12 +2268,19 @@ const readT = s => clamp(2.2 + s.length / 15, 4, 15), sayT = s => chunks(s).redu
 /* Waits on the tour's own clock, which stands still while it is paused or a world is being generated. Leaving or skipping rejects them all with CUT. */
 const cw = s => new Promise((res, rej) => cine ? cine.waits.push({ t: s, res, rej }) : rej(CUT));
 const cu = f => new Promise((res, rej) => cine ? cine.waits.push({ f, res, rej }) : rej(CUT));
-const sweep = (from, to) => new Promise((res, rej) => { if (!cine) return rej(CUT); cine.sweep = { u: from, to, res, rej, n: 0 }; });
-const say = async s => { for (const c of chunks(s)) { capSet(cEl.b, mdToHtml(c)); await cw(readT(c)); } };
+const sweep = (from, to, r = 1) => new Promise((res, rej) => { if (!cine) return rej(CUT); cine.sweep = { u: from, to, r, res, rej, n: 0 }; });
+/* A text, a piece at a time. Given a time to end by, the pieces share what is left until then in proportion to their length, so the next step lands on its cue in the score. */
+const say = async (s, until) => {
+  const cs = chunks(s); let rest = cs.reduce((a, x) => a + readT(x), 0);
+  for (const c of cs) { const r = readT(c); capSet(cEl.b, mdToHtml(c)); await cw(until == null ? r : Math.max(2.2, ((cine ? until - cine.t : 0) * r) / rest)); rest -= r; }
+};
+const at = s => s == null ? Promise.resolve() : cu(() => cine.t >= s);   // wait for a time on the tour's clock
+/* How long the day's time-lapse takes at its own pace from a to b: the same speeds as in cineTick, summed over the sun's path */
+const dayLen = (sun, a, b) => { let n = 0; const N = 300, du = (b - a) / N; for (let i = 0; i < N; i++) { const e = sun.elevAt(a + (i + .5) * du); n += du * 22 * (1 + 1.7 * Math.exp(-e * e / 50) + (e < -3 ? 1.3 : 0)); } return n; };
 const dayLine = () => { const s = cur.w.sun, e = Math.round(s.elev()); return mdToHtml(sunWord() + ' · ' + COPY.t(e < 0 ? 'ui.day.below' : 'ui.day.above', { body: dayT('body'), deg: Math.abs(e) })); };
 const fovSync = () => { camera.updateProjectionMatrix(); fovK.value = (canvas.clientHeight || innerHeight) / (2 * Math.tan(camera.fov * Math.PI / 360)); };
 function cineTick(dt) {
-  const c = cine; if (!c || c.paused || busy || !cur) return; const w = cur.w; dt *= window.__cr || 1; c.t += dt;
+  const c = cine; if (!c || c.paused || busy || !cur) return; const w = cur.w; dt *= window.__cr || 1; dt = musClock(c, dt); c.t += dt;
   // camera: a slow sway around the composed view, a slow orbit around a near place, or held still on something far away
   if (controls.enabled) {
     const mv = !fly && !input.down && !reduced && c.cam !== 'still'; controls.autoRotate = mv;
@@ -2281,7 +2290,7 @@ function cineTick(dt) {
   // the day as a time-lapse: slower through sunrise and sunset, and slower still through the night so that it can be seen
   const s = c.sweep;
   if (s) {
-    const e = w.sun.elev(), k = 1 / (1 + 1.7 * Math.exp(-e * e / 50) + (e < -3 ? 1.3 : 0)); s.u = Math.min(s.to, s.u + dt * k / 22); s.n += dt;
+    const e = w.sun.elev(), k = 1 / (1 + 1.7 * Math.exp(-e * e / 50) + (e < -3 ? 1.3 : 0)); s.u = Math.min(s.to, s.u + dt * k * s.r / 22); s.n += dt;
     w.setSun(s.u); heavy = Math.max(heavy, 1); shadowFrames = 2;
     if (s.n > .25 || s.u >= s.to) { s.n = 0; sunIn.value = Math.round(s.u * 1000); showSun(); capNow(cEl.k, dayLine()); }
     if (s.u >= s.to) { c.sweep = null; heavy = 2; s.res(); }
@@ -2292,6 +2301,7 @@ function cineTick(dt) {
 /* Stop whatever the tour is doing on this world. Anything it had switched for a moment (life off, the sun on its way) is put right. */
 function cineCut() {
   const c = cine; if (!c) return; c.gen++; const ws = c.waits, s = c.sweep; c.waits = []; c.sweep = null; c.afterFly = null; veil.classList.remove('cut');
+  const M = index >= 0 && MUSIC[WORLDS[index].id]; if (c.mus && M && c.t < M[0] - .5) musOff(1); c.mus = false;   // cut short: the score fades; at its end it rings on into the next world
   if (c.lifeOff) { c.lifeOff = false; if (LIFE.value < .5) toggleLife(); }
   for (const x of ws) x.rej(CUT); if (s) { s.rej(CUT); heavy = 2; }
 }
@@ -2324,8 +2334,10 @@ async function cineWorld() {
     fly.arc = clamp(fly.from.p.distanceTo(fly.to.p) * .12, 0, 20); c.cam = 'sway'; c.swT = 0; c.afterFly = () => { controls.maxPolarAngle = (w.orbit && w.orbit.maxPolarAngle) ?? Math.PI; };
   };
   const day = w.sun && !w.sun.lock && w.setSun && !reduced, canLife = !lifeBtn.disabled && !!w.setLife;
-  c.t = 0; c.cam = 'sway'; c.swT = 0; c.fill = null;
-  c.est = 9 + (day ? Math.max(40, sayT(tx(id + '.tagline'))) : sayT(tx(id + '.tagline')) + (w.sun && w.sun.lock ? sayT(dayT('locked')) : 0)) + 2 + sayT(tx(id + '.life')) + (canLife ? 7 : 0)
+  // the score's cues: when each step begins. Without a score each step takes as long as its texts take to read
+  const M = MUSIC[id], T = M && { end: M[0], day: M[1], life: M[2], off: M[3], on: M[4], place: M[5], ages: M.slice(6) };
+  c.t = 0; c.cam = 'sway'; c.swT = 0; c.fill = null; c.mus = !!T; c.noMus = false; c.stall = 0; musSync();
+  c.est = T ? T.end : 9 +(day ? Math.max(40, sayT(tx(id + '.tagline'))) : sayT(tx(id + '.tagline')) + (w.sun && w.sun.lock ? sayT(dayT('locked')) : 0)) + 2 + sayT(tx(id + '.life')) + (canLife ? 7 : 0)
     + (placeP ? 2 + sayT(tx(placeKey(placeP))) : 0) + (A ? 4 + A.stops.reduce((a, st, k) => a + 4.5 + sayT(tx(ageKey('story', k))) + (k !== A.now && has(ageKey('life', k)) ? sayT(tx(ageKey('life', k))) : 0), 0) : 0) + 2;
   [...$('cProg').children].forEach((el, k) => { el.classList.toggle('done', k < index); el.firstChild.style.transform = 'scaleX(0)'; if (k === index) c.fill = el.firstChild; });
   try {
@@ -2333,39 +2345,46 @@ async function cineWorld() {
     const n = String(index + 1).padStart(2, '0') + ' / ' + String(WORLDS.length).padStart(2, '0');
     $('cIdx').textContent = n; $('cName').innerHTML = t(id + '.name'); $('cKind').innerHTML = t(id + '.kind'); cEl.tag.innerHTML = `<b>${n}</b> · ${t(id + '.name')}`;
     for (const k of ['k', 'h', 'b', 'd']) capSet(cEl[k], ''); cEl.tag.classList.remove('in'); cEl.title.classList.add('in');
-    await cw(7); cEl.title.classList.remove('in'); await cw(.9); cEl.tag.classList.add('in');
-    // 2 · a day: from the opening light on to night, a cut, then from the next morning back to where it began
+    await (T ? at(T.day - .9) : cw(7)); cEl.title.classList.remove('in'); await (T ? at(T.day) : cw(.9)); cEl.tag.classList.add('in');
+    // 2 · a day: from the opening light on to night, a cut, then from the next morning back to where it began. With a score, the time-lapse runs at the pace that ends it on the cue for life
     if (day) {
       const s = w.sun; capSet(cEl.k, dayLine());
-      const talk = say(tx(id + '.tagline')).then(() => capSet(cEl.b, ''), () => { });
-      await sweep(s.u, 1); await cw(1.5);
+      const r = T ? clamp((dayLen(s, s.u, 1) + dayLen(s, 0, s.u0)) / Math.max(8, T.life - T.day - 5.2), .4, 4) : 1;
+      const talk = say(tx(id + '.tagline'), T && T.life - 1.2).then(() => capSet(cEl.b, ''), () => { });
+      await sweep(s.u, 1, r); await cw(1.5);
       await cineDip(() => { w.setSun(0); w.refresh(true); heavy = 0; sunIn.value = 0; showSun(); capNow(cEl.k, dayLine()); });
-      await cw(.8); await sweep(0, s.u0); await talk; if (cine !== c || c.gen !== g) throw CUT; await cw(1.2);
+      await cw(.8); await sweep(0, s.u0, r); await talk; if (cine !== c || c.gen !== g) throw CUT; await (T ? at(T.life) : cw(1.2));
     } else {
-      capSet(cEl.k, w.sun && !w.sun.lock ? dayLine() : t(dayKey('lockedShort'))); await say(tx(id + '.tagline'));
-      if (w.sun && w.sun.lock) await say(dayT('locked'));
+      const lock = w.sun && w.sun.lock, tag = tx(id + '.tagline'), end = T && T.life - .5;
+      capSet(cEl.k, w.sun && !lock ? dayLine() : t(dayKey('lockedShort')));
+      await say(tag, T && (lock ? T.day + (end - T.day) * sayT(tag) / (sayT(tag) + sayT(dayT('locked'))) : end));
+      if (lock) await say(dayT('locked'), end);
+      await at(T && T.life);
     }
     // 3 · life: what lives here, then the same view with it switched off and on again
     capSet(cEl.b, ''); capSet(cEl.k, t('ui.label.life')); shot(lifeP); await cw(1.6);
-    await say(tx(id + '.life'));
-    if (canLife) { capSet(cEl.b, ''); await cw(.7); toggleLife(); c.lifeOff = LIFE.value < .5; capNow(cEl.k, t('ui.life.off')); await cw(3.2); toggleLife(); c.lifeOff = false; capNow(cEl.k, t('ui.life.on')); await cw(2.4); }
+    await say(tx(id + '.life'), T && (canLife ? T.off - .7 : T.place - .5));
+    if (canLife) { capSet(cEl.b, ''); await (T ? at(T.off) : cw(.7)); toggleLife(); c.lifeOff = LIFE.value < .5; capNow(cEl.k, t('ui.life.off')); await (T ? at(T.on) : cw(3.2)); toggleLife(); c.lifeOff = false; capNow(cEl.k, t('ui.life.on')); await (T ? at(T.place) : cw(2.4)); }
+    else await at(T && T.place);
     // 4 · one place
-    if (placeP) { capSet(cEl.b, ''); capSet(cEl.k, t('ui.cine.place')); capSet(cEl.h, t(`${id}.place.${placeP.k}.title`)); shot(placeP); await cw(1.8); await say(tx(placeKey(placeP))); }
-    // 5 · deep time: back to the wide view, then the three ages from the oldest to the youngest
+    if (placeP) { capSet(cEl.b, ''); capSet(cEl.k, t('ui.cine.place')); capSet(cEl.h, t(`${id}.place.${placeP.k}.title`)); shot(placeP); await cw(1.8); await say(tx(placeKey(placeP)), T && T.ages[0] - 4.4); }
+    // 5 · deep time: back to the wide view, then the three ages from the oldest to the youngest, each beginning on its cue
     capSet(cEl.b, ''); capSet(cEl.h, ''); capSet(cEl.k, '');
     if (A && w.setAge) {
-      home(); await cu(() => !fly); await cw(.4);
+      home(); await cu(() => !fly); await cw(.4); await at(T && T.ages[0]);
       for (let k = 0; k < A.stops.length; k++) {
         const when = tx(ageKey('when', k)) === tx(ageKey('title', k)) ? t(id + '.name') : t(ageKey('when', k));   // today: the stop is called what its date is, so the world's name stands above it instead
+        const next = T && (T.ages[k + 1] ?? T.end - 1.4), life = k !== A.now && has(ageKey('life', k)), story = tx(ageKey('story', k));
         setAgeStop(k); capSet(cEl.b, ''); capSet(cEl.k, when); capSet(cEl.h, t(ageKey('title', k))); capSet(cEl.d, t(ageKey('conditions', k)));
         await cu(() => ageCur === ageTo && !heavy); await cw(1.2);
-        await say(tx(ageKey('story', k)));
-        if (k !== A.now && has(ageKey('life', k))) { capSet(cEl.k, when + ' · ' + t('ui.label.life')); await say(tx(ageKey('life', k))); }
-        capSet(cEl.b, ''); await cw(.6);
+        const end = T && next - .6, mid = T && (life ? c.t + (end - c.t) * sayT(story) / (sayT(story) + sayT(tx(ageKey('life', k)))) : end);
+        await say(story, mid);
+        if (life) { capSet(cEl.k, when + ' · ' + t('ui.label.life')); await say(tx(ageKey('life', k)), end); }
+        capSet(cEl.b, ''); await (T ? at(next) : cw(.6));
       }
     }
     // 6 · on to the next world
-    capWipe(); await cw(1.4); cineGo(index + 1);
+    capWipe(); await (T ? at(T.end) : cw(1.4)); cineGo(index + 1);
   } catch (e) { if (e !== CUT) console.error(e); }
 }
 async function cineGo(i) {
@@ -2373,7 +2392,7 @@ async function cineGo(i) {
   cineCut(); capWipe(); if (c.paused) cinePause(); await go(i); if (cine === c) cineWorld();
 }
 const cineBar = (ms = 2800) => { if (!cine) return; document.body.classList.add('cbar'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (cine && !cine.paused) document.body.classList.remove('cbar'); }, ms); };
-function cinePause() { const c = cine; if (!c) return; c.paused = !c.paused; $('cPause').setAttribute('aria-pressed', c.paused ? 'true' : 'false'); if (c.paused) controls.autoRotate = false; cineBar(); }
+function cinePause() { const c = cine; if (!c) return; c.paused = !c.paused; $('cPause').setAttribute('aria-pressed', c.paused ? 'true' : 'false'); if (c.paused) controls.autoRotate = false; cineBar(); musSync(.15); }
 const cineWake = on => {
   try {
     if (on) { if (navigator.wakeLock && !wake) navigator.wakeLock.request('screen').then(l => { wake = l; l.addEventListener('release', () => { if (wake === l) wake = null; }); if (!cine) l.release(); }).catch(() => { }); }
@@ -2384,12 +2403,12 @@ async function startCine(fresh) {
   if (cine || busy || !cur) return; const c = cine = { gen: 0, waits: [], sweep: null, paused: false, t: 0, est: 150, cam: 'sway', swT: 0, fill: null };
   toggleInfo(false); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   $('cProg').innerHTML = WORLDS.map(() => '<i><b></b></i>').join(''); $('cPause').setAttribute('aria-pressed', 'false');
-  document.body.classList.remove('bare'); document.body.classList.add('cine'); tourBtn.setAttribute('aria-pressed', 'true'); cineBar(4500); cineWake(true);
+  document.body.classList.remove('bare'); document.body.classList.add('cine'); tourBtn.setAttribute('aria-pressed', 'true'); cineBar(4500); cineWake(true); sndWorld(); musUnlock();
   if (!fresh) { try { await cineDip(cineReset); } catch (e) { return; } }
   if (cine === c) cineWorld();
 }
 function stopCine() {
-  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false);
+  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false); if (AC) { musOff(1); sndWorld(); }
   document.body.classList.remove('cine', 'cbar'); tourBtn.setAttribute('aria-pressed', 'false'); if (!busy) veil.classList.add('clear');
   if (!cur) return; const w = cur.w; if (w.look) w.look(null);
   if (w.sun && !w.sun.lock) { sunIn.value = Math.round(w.sun.u * 1000); showSun(); } showAge(); syncURL();
@@ -2445,14 +2464,60 @@ function sndLayer(L) {
 function sndWorld() {
   if (!AC) return; const t = AC.currentTime;
   for (const l of sndLayers) { l.g.gain.cancelScheduledValues(t); l.g.gain.setTargetAtTime(0, t, .25); setTimeout(() => l.nodes.forEach(n => { try { if (n.stop) n.stop(); n.disconnect(); } catch (e) { } }), 1600); }
-  sndLayers = sndOn && index >= 0 ? (SOUND[WORLDS[index].id] || []).map(sndLayer) : [];
+  sndLayers = sndOn && index >= 0 && !(cine && MUSIC[WORLDS[index].id]) ? (SOUND[WORLDS[index].id] || []).map(sndLayer) : [];   // in the tour the score takes the bed's place
+}
+/* music: in the tour, each world has an orchestral score of its own (music/<id>.mp3), written to the tour's steps. While sound is on it plays from the tour's clock,
+   and the clock follows it; with sound off the tour keeps the same timing without it.
+   For each world: its length, then the times in seconds that its steps begin: the day (or the fixed sun), life, life off, life on, the place, and the three ages. */
+const MUSIC = {
+  ringrise: [176, 8, 48, 68, 72, 76, 92, 128, 144], thalassa: [170, 8, 48, 68, 70, 74, 88, 126, 140], ochre: [164, 8, 48, 68, 72, 76, 88, 120, 148],
+  terminus: [172, 8, 32, 52, 56, 60, 80, 116, 132], cinder: [152, 8, 28, 50, 52, 56, 70, 104, 134], tholin: [180, 8, 40, 64, 66, 68, 88, 124, 140],
+  rimefall: [178.67, 8, 48, 72, 74.67, 77.33, 98.67, 133.33, 146.67], aeolus: [160, 7.5, 40, 60, 62.5, 67.5, 77.5, 112.5, 125],
+  erebus: [192, 8, 40, 64, 66, 68, 96, 132, 148], gemina: [177.5, 7.5, 47.5, 67.5, 70, 72.5, 90, 127.5, 142.5],
+};
+/* Two players: one sounds while the other fades out the last world or loads the next. Safari lets a player start on its own later only once a click has started it, hence musUnlock. */
+let decks = null, mus = null, musFree = false;
+function musDeck(id) {
+  if (!decks) decks = [0, 1].map(() => { const a = new Audio(), g = AC.createGain(); a.preload = 'auto'; g.gain.value = 0; AC.createMediaElementSource(a).connect(g); g.connect(AC.destination); return { a, g, id: null, end: 0 }; });
+  const d = decks.find(x => x.id === id) || decks.find(x => x !== mus && x.a.paused) || decks.find(x => x !== mus);
+  if (d.id !== id) { d.id = id; d.a.src = `music/${id}.mp3`; }
+  return d;
+}
+function musOff(fade = .25) {
+  const d = mus; mus = null; if (!d) return; const t = AC.currentTime;
+  d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(0, t, fade / 4); clearTimeout(d.end);
+  d.end = setTimeout(() => { if (mus !== d) d.a.pause(); }, fade * 1000 + 150);
+}
+function musSync(fade) {   // play or stop the score to match the tour, from the tour's place in it
+  const c = cine, def = index >= 0 ? WORLDS[index] : null, M = def && MUSIC[def.id];
+  if (!(c && c.mus && M && sndOn && AC && !c.paused && !c.noMus && !busy && !document.hidden)) return musOff(fade);
+  if (mus && mus.id !== def.id) musOff(.8);
+  if (!mus) { const d = mus = musDeck(def.id), t = AC.currentTime; clearTimeout(d.end); d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(1, t, .03); }
+  const d = mus, a = d.a;
+  if (Math.abs(a.currentTime - c.t) > .3) try { a.currentTime = c.t; } catch (e) { }
+  if (a.paused && c.t < M[0]) {
+    a.play().catch(() => { if (mus === d && cine) { cine.noMus = true; musOff(); } });   // refused or missing: the tour goes on without it
+    const nx = WORLDS[(index + 1) % WORLDS.length].id;
+    setTimeout(() => { const o = decks.find(x => x !== d); if (mus === d && o.a.paused && o.id !== nx) { o.id = nx; o.a.src = `music/${nx}.mp3`; } }, 6000);
+  }
+}
+function musUnlock() {
+  if (!AC || !sndOn || musFree || index < 0) return; musFree = true; musDeck(WORLDS[index].id);
+  for (const d of decks) { if (!d.id) { d.id = WORLDS[(index + 1) % WORLDS.length].id; d.a.src = `music/${d.id}.mp3`; } if (d.a.paused) d.a.play().then(() => { if (mus !== d) d.a.pause(); }, () => { }); }
+}
+/* While the score plays, the tour's clock follows it: gently, by up to 5% of the frame's time, so the motion stays smooth; far out (a stall, a seek), it jumps. While it loads, the tour waits. */
+function musClock(c, dt) {
+  const d = mus; if (!d || !c.mus || d.a.paused || index < 0 || d.id !== WORLDS[index].id) return dt;
+  if (d.a.readyState < 3 || d.a.seeking) { c.stall += dt; if (c.stall > 8) { c.noMus = true; musOff(); } return 0; }
+  c.stall = 0; const err = d.a.currentTime - (c.t + dt);
+  return Math.abs(err) > 1 ? Math.max(0, d.a.currentTime - c.t) : dt * (1 + clamp(err * .5, -.05, .05));
 }
 function toggleSound() {
-  try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); } catch (e) { console.warn(e); sndOn = false; }
+  try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); musUnlock(); musSync(); } catch (e) { console.warn(e); sndOn = false; }
   $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
 }
 sndBtn.addEventListener('click', toggleSound); $('cSnd').addEventListener('click', toggleSound);
-document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn) AC.resume(); } });
+document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn) AC.resume(); musSync(); } });
 const about = $('about'), infoBtn = $('info'), toggleInfo = on => { const o = on === undefined ? about.hidden : on; about.hidden = !o; infoBtn.setAttribute('aria-pressed', o ? 'true' : 'false'); };
 infoBtn.addEventListener('click', () => toggleInfo()); $('aboutX').addEventListener('click', () => toggleInfo(false));
 const toggleBare = () => document.body.classList.toggle('bare');
@@ -2475,5 +2540,5 @@ addEventListener('keydown', e => {
 const fromHash = () => { const h = location.hash.slice(1); return Math.max(0, WORLDS.findIndex(d => d.id === (h && h !== 'edit' ? h : QS.get('w')))); };
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h || h === 'edit') return; const i = fromHash(); if (i !== index) go(i); });
 COPY.onChange(() => { if (index >= 0 && cur) { showPill(); if (cur.w.sun && !cur.w.sun.lock) showSun(); } });
-window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
+window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, get music() { return mus && { id: mus.id, t: mus.a.currentTime, paused: mus.a.paused }; }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
 resize(); go(fromHash(), true).then(() => { if (EMBED || QS.get('tour')) startCine(true); }); requestAnimationFrame(loop);
