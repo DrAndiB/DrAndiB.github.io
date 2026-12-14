@@ -2408,7 +2408,7 @@ async function startCine(fresh) {
   if (cine === c) cineWorld();
 }
 function stopCine() {
-  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false); if (AC) { musOff(1); musHush(); sndWorld(); }
+  const c = cine; if (!c) return; cineCut(); cine = null; clearTimeout(barTimer); capWipe(); cineWake(false); if (AC) { musOff(1); musBufs.clear(); sndWorld(); }
   document.body.classList.remove('cine', 'cbar'); tourBtn.setAttribute('aria-pressed', 'false'); if (!busy) veil.classList.add('clear');
   if (!cur) return; const w = cur.w; if (w.look) w.look(null);
   if (w.sun && !w.sun.lock) { sunIn.value = Math.round(w.sun.u * 1000); showSun(); } showAge(); syncURL();
@@ -2475,53 +2475,65 @@ const MUSIC = {
   rimefall: [178.67, 8, 48, 72, 74.67, 77.33, 98.67, 133.33, 146.67], aeolus: [160, 7.5, 40, 60, 62.5, 67.5, 77.5, 112.5, 125],
   erebus: [192, 8, 40, 64, 66, 68, 96, 132, 148], gemina: [177.5, 7.5, 47.5, 67.5, 70, 72.5, 90, 127.5, 142.5],
 };
-/* Two players: one sounds while the other fades out the last world or loads the next. Safari lets a player start on its own later only once a click has started it, hence musUnlock. */
-let decks = null, mus = null, musFree = false;
-function musDeck(id) {
-  if (!decks) decks = [0, 1].map(() => { const a = new Audio(), g = AC.createGain(); a.preload = 'auto'; g.gain.value = 0; AC.createMediaElementSource(a).connect(g); g.connect(AC.destination); return { a, g, id: null, end: 0 }; });
-  const d = decks.find(x => x.id === id) || decks.find(x => x !== mus && x.a.paused) || decks.find(x => x !== mus);
-  if (d.id !== id) { d.id = id; d.a.src = `music/${id}.mp3`; }
-  return d;
+/* The scores play through Web Audio, decoded in full: once the sound is on, the page can start one at any moment, also when the tour moves on by itself.
+   An <audio> player may start only from a tap in some browsers (Samsung Internet, Safari), so there a score the tour started on its own stayed silent.
+   A decoded score takes about 70 MB, so only the ones for this world, the next and the one being gone to are kept. */
+const musBufs = new Map();   // id -> { p, buf, failed }
+let mus = null;              // the score that sounds: { id, buf, src, g, t0 }, t0 the context time its beginning would have had
+function musLoad(id) {
+  if (!AC || !MUSIC[id]) return null;
+  let e = musBufs.get(id);
+  if (!e) {
+    e = { buf: null, failed: false };
+    e.p = fetch(`music/${id}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => { const r = AC.decodeAudioData(b, ok, no); if (r && r.catch) r.catch(() => { }); }))
+      .then(buf => { e.buf = buf; if (cine && index >= 0 && WORLDS[index].id === id) musSync(); }, () => { e.failed = true; if (cine && index >= 0 && WORLDS[index].id === id) musSync(); });
+    musBufs.set(id, e);
+  }
+  const keep = new Set([id, mus && mus.id, index >= 0 && WORLDS[index].id, index >= 0 && WORLDS[(index + 1) % WORLDS.length].id]);
+  for (const k of [...musBufs.keys()]) if (!keep.has(k)) musBufs.delete(k);
+  return e;
 }
+const musPos = m => AC.currentTime - m.t0;
 function musOff(fade = .25) {
-  const d = mus; mus = null; if (!d) return; const t = AC.currentTime;
-  d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(0, t, fade / 4); clearTimeout(d.end);
-  d.end = setTimeout(() => { if (mus !== d) d.a.pause(); }, fade * 1000 + 150);
+  const m = mus; mus = null; if (!m) return; const t = AC.currentTime;
+  m.g.gain.cancelScheduledValues(t); m.g.gain.setValueAtTime(m.g.gain.value, t); m.g.gain.setTargetAtTime(0, t, fade / 4);
+  try { m.src.stop(t + fade + .1); } catch (e) { }
 }
 function musSync(fade) {   // play or stop the score to match the tour, from the tour's place in it
   const c = cine, def = index >= 0 ? WORLDS[index] : null, M = def && MUSIC[def.id];
   if (!(c && c.mus && M && sndOn && AC && !c.paused && !c.noMus && !busy && !document.hidden)) return musOff(fade);
   if (mus && mus.id !== def.id) musOff(.8);
-  if (!mus) { const d = mus = musDeck(def.id), t = AC.currentTime; clearTimeout(d.end); d.cue = false; d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(1, t, .03); }
-  const d = mus, a = d.a;
-  if (Math.abs(a.currentTime - c.t) > .3) try { a.currentTime = c.t; } catch (e) { }
-  if (a.paused && c.t < M[0]) {
-    a.play().catch(() => { if (mus === d && cine) { cine.noMus = true; musOff(); } });   // refused or missing: the tour goes on without it
-    const nx = WORLDS[(index + 1) % WORLDS.length].id;
-    setTimeout(() => { const o = decks.find(x => x !== d); if (mus === d && o.a.paused && o.id !== nx) { o.id = nx; o.a.src = `music/${nx}.mp3`; } }, 6000);
-  }
+  const e = musLoad(def.id);
+  if (e.failed) { c.noMus = true; return; }   // missing or undecodable: the tour goes on without it
+  if (!e.buf) return;                         // still loading: the tour waits for it (musClock), and musLoad calls back
+  if (mus && Math.abs(musPos(mus) - c.t) > .3) musOff(.05);   // the tour jumped: start again from its place
+  if (mus || c.t >= e.buf.duration) return;
+  const t = AC.currentTime, g = AC.createGain(), src = AC.createBufferSource();
+  src.buffer = e.buf; src.connect(g); g.connect(AC.destination); g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t, .03); src.start(t, c.t);
+  mus = { id: def.id, buf: e.buf, src, g, t0: t - c.t };
+  const nx = WORLDS[(index + 1) % WORLDS.length].id;
+  setTimeout(() => { if (mus && mus.id === def.id) musLoad(nx); }, 6000);
 }
-/* Going to another world from a click: its score starts there and then, silent, while the world is generated, since some browsers (Safari, phones) start a player only from a click.
-   musSync then brings it in from the tour's clock. */
-function musCue(id) {
-  if (!AC || !sndOn || !MUSIC[id]) return; const d = musDeck(id), t = AC.currentTime;
-  clearTimeout(d.end); d.cue = true; d.g.gain.cancelScheduledValues(t); d.g.gain.setValueAtTime(0, t);
-  try { d.a.currentTime = 0; } catch (e) { } if (d.a.paused) d.a.play().catch(() => { });
-}
-function musHush() { if (decks) for (const d of decks) if (d.cue && d !== mus) { d.cue = false; d.a.pause(); } }
-function musUnlock() {
-  if (!AC || !sndOn || musFree || index < 0) return; musFree = true; musDeck(WORLDS[index].id);
-  for (const d of decks) { if (!d.id) { d.id = WORLDS[(index + 1) % WORLDS.length].id; d.a.src = `music/${d.id}.mp3`; } if (d.a.paused) d.a.play().then(() => { if (mus !== d) d.a.pause(); }, () => { }); }
-}
-/* While the score plays, the tour's clock follows it: gently, by up to a quarter of the frame's time, so the motion stays smooth; far out (a stall, a seek), it jumps. While it loads, the tour waits. */
+/* Going to another world: its score starts loading while the world is generated. A tap also wakes the audio engine, which some browsers start only from one. */
+function musCue(id) { if (!AC || !sndOn) return; if (AC.state !== 'running') AC.resume(); musLoad(id); }
+const musUnlock = () => { if (index >= 0) musCue(WORLDS[index].id); };
+/* While the score plays, the tour's clock follows it: gently, by up to a quarter of the frame's time, so the motion stays smooth; far out (a stall, a seek), it jumps.
+   While it loads, the tour waits, for up to 20 seconds. */
 function musClock(c, dt) {
-  const d = mus; if (!d || !c.mus || d.a.paused || index < 0 || d.id !== WORLDS[index].id) return dt;
-  if (d.a.readyState < 3 || d.a.seeking) { c.stall += dt; if (c.stall > 8) { c.noMus = true; musOff(); } return 0; }
-  c.stall = 0; const err = d.a.currentTime - (c.t + dt);
-  return Math.abs(err) > 1.5 ? Math.max(0, d.a.currentTime - c.t) : dt * (1 + clamp(err * .5, -.25, .25));
+  if (!c.mus || c.noMus || index < 0 || !sndOn || !AC || AC.state !== 'running') return dt;
+  const id = WORLDS[index].id;
+  if (!mus || mus.id !== id) {
+    const e = musBufs.get(id);
+    if (e && !e.buf && !e.failed) { c.stall += dt; if (c.stall > 20) { c.noMus = true; musOff(); } return 0; }
+    return dt;
+  }
+  const p = musPos(mus); if (p >= mus.buf.duration) return dt;   // it has ended: the clock runs on by itself
+  c.stall = 0; const err = p - (c.t + dt);
+  return Math.abs(err) > 1.5 ? Math.max(0, p - c.t) : dt * (1 + clamp(err * .5, -.25, .25));
 }
 function toggleSound() {
-  try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); musUnlock(); musSync(); if (!sndOn) musHush(); } catch (e) { console.warn(e); sndOn = false; }
+  try { if (!AC) sndInit(); sndOn = !sndOn; if (sndOn) AC.resume(); sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false'); sndWorld(); musUnlock(); musSync(); } catch (e) { console.warn(e); sndOn = false; }
   $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
 }
 sndBtn.addEventListener('click', toggleSound); $('cSnd').addEventListener('click', toggleSound);
@@ -2548,5 +2560,5 @@ addEventListener('keydown', e => {
 const fromHash = () => { const h = location.hash.slice(1); return Math.max(0, WORLDS.findIndex(d => d.id === (h && h !== 'edit' ? h : QS.get('w')))); };
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (!h || h === 'edit') return; const i = fromHash(); if (i !== index) go(i); });
 COPY.onChange(() => { if (index >= 0 && cur) { showPill(); if (cur.w.sun && !cur.w.sun.lock) showSun(); } });
-window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, get music() { return mus && { id: mus.id, t: mus.a.currentTime, paused: mus.a.paused }; }, get decks() { return decks && decks.map(d => ({ id: d.id, cur: d === mus, t: +d.a.currentTime.toFixed(2), paused: d.a.paused, ready: d.a.readyState, gain: +d.g.gain.value.toFixed(3), ctx: AC.state })); }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
+window.__aw = { go, WORLDS, toggleLife, LIFE, camera, controls, bloom, renderer, composer, pick, closeCard, age: setAgeStop, sun: u => { sunIn.value = Math.round(u * 1000); sunIn.dispatchEvent(new Event('input')); sunIn.dispatchEvent(new Event('change')); }, get cur() { return cur; }, pause: v => { paused = v; }, run: (n, dt) => { for (let i = 0; i < n; i++) { time += dt; cineTick(dt); renderFrame(dt); } }, cine: { start: startCine, stop: stopCine, pause: cinePause, go: cineGo, seek: t => { if (cine) { cine.t = t; musSync(); } }, get on() { return !!cine; }, get t() { return cine ? cine.t : -1; }, get est() { return cine ? cine.est : 0; } }, get music() { return mus && { id: mus.id, t: +musPos(mus).toFixed(2), gain: +mus.g.gain.value.toFixed(3), ctx: AC.state }; }, get scores() { return [...musBufs].map(([id, e]) => ({ id, ready: !!e.buf, failed: e.failed, playing: !!mus && mus.id === id })); }, step: t => { time = t; renderFrame(1 / 60); }, get busy() { return busy; } };
 resize(); go(fromHash(), true).then(() => { if (EMBED || QS.get('tour')) startCine(true); }); requestAnimationFrame(loop);
