@@ -1023,7 +1023,7 @@ WORLDS.push({ id: 'thalassa', accent: '#8fd3ff', bloom: [.2, .7, 5], exposure: .
     { k: 'today' },
     { k: 'steamAge' }] } });
 
-/* ═════════════ 03 · OCHRE — cold dust desert at sunset ═════════════ */
+/* ═════════════ 03 · OCHRE — cold dust desert ═════════════ */
 /* Club-shaped microbial mound, base at y=0. */
 function stromGeo(seed) {
   const sn = new SimplexNoise({ random: rng(seed) }), pts = [[.5, 0], [.56, .22], [.8, .5], [1, .78], [.93, .98], [.6, 1.1], [.001, 1.13]].map(p => new THREE.Vector2(p[0], p[1]));
