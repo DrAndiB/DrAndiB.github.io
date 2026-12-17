@@ -1,0 +1,1755 @@
+{
+ "total": 634,
+ "dur": [
+  26,
+  36,
+  30,
+  30,
+  44,
+  26,
+  34,
+  32,
+  25,
+  25,
+  24,
+  24,
+  24,
+  30,
+  30,
+  36,
+  22,
+  26,
+  28,
+  42,
+  40
+ ],
+ "cum": [
+  0,
+  26,
+  62,
+  92,
+  122,
+  166,
+  192,
+  226,
+  258,
+  283,
+  308,
+  332,
+  356,
+  380,
+  410,
+  440,
+  476,
+  498,
+  524,
+  552,
+  594,
+  634
+ ],
+ "cues": [
+  {
+   "t": 0,
+   "kind": "event",
+   "event": 1,
+   "label": "A cloud collapses (4.6 billion years ago)"
+  },
+  {
+   "t": 0.45,
+   "kind": "title-in",
+   "event": 1,
+   "label": "A cloud collapses"
+  },
+  {
+   "t": 2.6,
+   "kind": "hit",
+   "event": 1,
+   "label": "supernova flash in the background; its blast crosses the cloud over the next 11 s"
+  },
+  {
+   "t": 4.3,
+   "kind": "title-out",
+   "event": 1,
+   "label": ""
+  },
+  {
+   "t": 4.9,
+   "kind": "text",
+   "event": 1,
+   "label": "A cold cloud of gas and dust, light-years across, begins to fall in on itself."
+  },
+  {
+   "t": 10.92,
+   "kind": "text",
+   "event": 1,
+   "label": "The blast of a nearby supernova may have given the push."
+  },
+  {
+   "t": 24.4,
+   "kind": "text-out",
+   "event": 1,
+   "label": ""
+  },
+  {
+   "t": 25.3,
+   "kind": "fade-out",
+   "event": 1,
+   "label": ""
+  },
+  {
+   "t": 26,
+   "kind": "event",
+   "event": 2,
+   "label": "The Sun is born (4.6 billion years ago)"
+  },
+  {
+   "t": 26.45,
+   "kind": "title-in",
+   "event": 2,
+   "label": "The Sun is born"
+  },
+  {
+   "t": 30.3,
+   "kind": "title-out",
+   "event": 2,
+   "label": ""
+  },
+  {
+   "t": 30.9,
+   "kind": "text",
+   "event": 2,
+   "label": "The collapsing cloud spins itself flat into a disk."
+  },
+  {
+   "t": 36.8,
+   "kind": "moment",
+   "event": 2,
+   "label": "jets begin to rise from the poles"
+  },
+  {
+   "t": 39.68,
+   "kind": "text",
+   "event": 2,
+   "label": "At its centre the young Sun starts to glow from the heat of its own collapse and fires jets from its poles."
+  },
+  {
+   "t": 42.56,
+   "kind": "hit",
+   "event": 2,
+   "label": "the young Sun lights up: white-out, shake, shockwave through the disk"
+  },
+  {
+   "t": 44.72,
+   "kind": "camera",
+   "event": 2,
+   "label": "whole system"
+  },
+  {
+   "t": 51.2,
+   "kind": "text",
+   "event": 2,
+   "label": "Steady hydrogen fusion follows some 50 million years later."
+  },
+  {
+   "t": 60.4,
+   "kind": "text-out",
+   "event": 2,
+   "label": ""
+  },
+  {
+   "t": 61.3,
+   "kind": "fade-out",
+   "event": 2,
+   "label": ""
+  },
+  {
+   "t": 62,
+   "kind": "event",
+   "event": 3,
+   "label": "Jupiter forms (Within the first few million years)"
+  },
+  {
+   "t": 62.45,
+   "kind": "title-in",
+   "event": 3,
+   "label": "Jupiter forms"
+  },
+  {
+   "t": 63.02,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 63.9,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 64.47,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 65.5,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 66.22,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 66.3,
+   "kind": "title-out",
+   "event": 3,
+   "label": ""
+  },
+  {
+   "t": 66.9,
+   "kind": "text",
+   "event": 3,
+   "label": "Far from the Sun, where water freezes, a core of rock and ice grows to about ten times the mass of Earth."
+  },
+  {
+   "t": 67.02,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 67.78,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 68.61,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 69.24,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 70.14,
+   "kind": "small-hit",
+   "event": 3,
+   "label": "small impact on Jupiter's core"
+  },
+  {
+   "t": 71,
+   "kind": "cut",
+   "event": 3,
+   "label": "close on jupiter"
+  },
+  {
+   "t": 71,
+   "kind": "moment",
+   "event": 3,
+   "label": "gas starts pouring onto Jupiter along two spiral streams; the planet swells until 0.64"
+  },
+  {
+   "t": 72.2,
+   "kind": "text",
+   "event": 3,
+   "label": "Then its gravity pulls in gas faster and faster, until Jupiter outweighs all the other planets put together."
+  },
+  {
+   "t": 81.8,
+   "kind": "cut",
+   "event": 3,
+   "label": "whole system"
+  },
+  {
+   "t": 81.8,
+   "kind": "moment",
+   "event": 3,
+   "label": "view from above: the dark gap along the orbit"
+  },
+  {
+   "t": 82.4,
+   "kind": "text",
+   "event": 3,
+   "label": "Along its orbit it sweeps a dark gap."
+  },
+  {
+   "t": 90.4,
+   "kind": "text-out",
+   "event": 3,
+   "label": ""
+  },
+  {
+   "t": 91.3,
+   "kind": "fade-out",
+   "event": 3,
+   "label": ""
+  },
+  {
+   "t": 92,
+   "kind": "event",
+   "event": 4,
+   "label": "The rocky planets (Over the first 100 million years)"
+  },
+  {
+   "t": 92.45,
+   "kind": "title-in",
+   "event": 4,
+   "label": "The rocky planets"
+  },
+  {
+   "t": 93.56,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 94.48,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 95.53,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 96.3,
+   "kind": "title-out",
+   "event": 4,
+   "label": ""
+  },
+  {
+   "t": 96.63,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 96.9,
+   "kind": "text",
+   "event": 4,
+   "label": "Close to the Sun, only rock and metal survive the heat."
+  },
+  {
+   "t": 97.66,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 98.9,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 100.13,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 101.33,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 102.24,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 102.8,
+   "kind": "text",
+   "event": 4,
+   "label": "Dust clumps into boulders, boulders into molten worlds, and their collisions leave four planets."
+  },
+  {
+   "t": 103.38,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 104.48,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 104.6,
+   "kind": "moment",
+   "event": 4,
+   "label": "Mercury begins to cool and crust over"
+  },
+  {
+   "t": 105.62,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 106.65,
+   "kind": "small-hit",
+   "event": 4,
+   "label": "small impact on mercury"
+  },
+  {
+   "t": 107.6,
+   "kind": "cut",
+   "event": 4,
+   "label": "close on mercury"
+  },
+  {
+   "t": 110.6,
+   "kind": "text",
+   "event": 4,
+   "label": "Mercury, the innermost, is mostly iron core: a late impact may have stripped its outer layers away."
+  },
+  {
+   "t": 111.95,
+   "kind": "hit",
+   "event": 4,
+   "label": "large impact on Mercury: flash, shake, ejecta"
+  },
+  {
+   "t": 120.4,
+   "kind": "text-out",
+   "event": 4,
+   "label": ""
+  },
+  {
+   "t": 121.3,
+   "kind": "fade-out",
+   "event": 4,
+   "label": ""
+  },
+  {
+   "t": 122,
+   "kind": "event",
+   "event": 5,
+   "label": "A collision makes the Moon (About 4.5 billion years ago)"
+  },
+  {
+   "t": 122.45,
+   "kind": "title-in",
+   "event": 5,
+   "label": "A collision makes the Moon"
+  },
+  {
+   "t": 123.65,
+   "kind": "small-hit",
+   "event": 5,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 125.56,
+   "kind": "small-hit",
+   "event": 5,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 126.3,
+   "kind": "title-out",
+   "event": 5,
+   "label": ""
+  },
+  {
+   "t": 126.9,
+   "kind": "text",
+   "event": 5,
+   "label": "A body the size of Mars, called Theia, strikes the young Earth."
+  },
+  {
+   "t": 127.08,
+   "kind": "small-hit",
+   "event": 5,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 128.99,
+   "kind": "small-hit",
+   "event": 5,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 131.02,
+   "kind": "small-hit",
+   "event": 5,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 132.73,
+   "kind": "small-hit",
+   "event": 5,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 135.2,
+   "kind": "cut",
+   "event": 5,
+   "label": "close on earth"
+  },
+  {
+   "t": 138.28,
+   "kind": "hit",
+   "event": 5,
+   "label": "Theia strikes Earth: white-out, strongest shake, molten front races round the globe"
+  },
+  {
+   "t": 139.6,
+   "kind": "text",
+   "event": 5,
+   "label": "Both worlds melt."
+  },
+  {
+   "t": 144,
+   "kind": "camera",
+   "event": 5,
+   "label": "close on earth"
+  },
+  {
+   "t": 144,
+   "kind": "moment",
+   "event": 5,
+   "label": "pull back: glowing debris disk"
+  },
+  {
+   "t": 147.52,
+   "kind": "text",
+   "event": 5,
+   "label": "The debris thrown into orbit gathers into the Moon, at first far closer than it is today."
+  },
+  {
+   "t": 151.04,
+   "kind": "moment",
+   "event": 5,
+   "label": "the Moon gathers from the debris, complete by 0.97"
+  },
+  {
+   "t": 164.4,
+   "kind": "text-out",
+   "event": 5,
+   "label": ""
+  },
+  {
+   "t": 165.3,
+   "kind": "fade-out",
+   "event": 5,
+   "label": ""
+  },
+  {
+   "t": 166,
+   "kind": "event",
+   "event": 6,
+   "label": "Uranus tips over (More than 4 billion years ago)"
+  },
+  {
+   "t": 166.45,
+   "kind": "title-in",
+   "event": 6,
+   "label": "Uranus tips over"
+  },
+  {
+   "t": 170.3,
+   "kind": "title-out",
+   "event": 6,
+   "label": ""
+  },
+  {
+   "t": 170.9,
+   "kind": "text",
+   "event": 6,
+   "label": "Something heavier than Earth strikes the young Uranus."
+  },
+  {
+   "t": 174.58,
+   "kind": "cut",
+   "event": 6,
+   "label": "close on uranus"
+  },
+  {
+   "t": 176.4,
+   "kind": "hit",
+   "event": 6,
+   "label": "impact on Uranus: flash, shake, shock ring, icy plume"
+  },
+  {
+   "t": 177.96,
+   "kind": "text",
+   "event": 6,
+   "label": "It leaves the planet tipped over by 98 degrees, rolling around the Sun on its side."
+  },
+  {
+   "t": 180.56,
+   "kind": "camera",
+   "event": 6,
+   "label": "close on uranus"
+  },
+  {
+   "t": 182.12,
+   "kind": "moment",
+   "event": 6,
+   "label": "Uranus has swung over to its side, with a slight overshoot until 0.92"
+  },
+  {
+   "t": 184.72,
+   "kind": "text",
+   "event": 6,
+   "label": "A collision is the leading explanation, though not a proven one."
+  },
+  {
+   "t": 190.4,
+   "kind": "text-out",
+   "event": 6,
+   "label": ""
+  },
+  {
+   "t": 191.3,
+   "kind": "fade-out",
+   "event": 6,
+   "label": ""
+  },
+  {
+   "t": 192,
+   "kind": "event",
+   "event": 7,
+   "label": "The giants migrate (Within the first few hundred million years)"
+  },
+  {
+   "t": 192.45,
+   "kind": "title-in",
+   "event": 7,
+   "label": "The giants migrate"
+  },
+  {
+   "t": 196.3,
+   "kind": "title-out",
+   "event": 7,
+   "label": ""
+  },
+  {
+   "t": 196.9,
+   "kind": "text",
+   "event": 7,
+   "label": "The giant planets did not form where they are now."
+  },
+  {
+   "t": 197.1,
+   "kind": "moment",
+   "event": 7,
+   "label": "orbits begin to shift; time-lapse and scattering until 0.9"
+  },
+  {
+   "t": 204.24,
+   "kind": "text",
+   "event": 7,
+   "label": "As Saturn, Uranus and Neptune drift outwards, their gravity scatters countless icy bodies."
+  },
+  {
+   "t": 207.64,
+   "kind": "cut",
+   "event": 7,
+   "label": "close on neptune"
+  },
+  {
+   "t": 214.44,
+   "kind": "text",
+   "event": 7,
+   "label": "Some fall towards the Sun, most are thrown out, and what stays behind is the Kuiper belt."
+  },
+  {
+   "t": 217.84,
+   "kind": "cut",
+   "event": 7,
+   "label": "whole system"
+  },
+  {
+   "t": 224.4,
+   "kind": "text-out",
+   "event": 7,
+   "label": ""
+  },
+  {
+   "t": 225.3,
+   "kind": "fade-out",
+   "event": 7,
+   "label": ""
+  },
+  {
+   "t": 226,
+   "kind": "event",
+   "event": 8,
+   "label": "Bombardment and first oceans (4.4 to 3.8 billion years ago)"
+  },
+  {
+   "t": 226.45,
+   "kind": "title-in",
+   "event": 8,
+   "label": "Bombardment and first oceans"
+  },
+  {
+   "t": 227.7,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 229.11,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 230.3,
+   "kind": "title-out",
+   "event": 8,
+   "label": ""
+  },
+  {
+   "t": 230.9,
+   "kind": "text",
+   "event": 8,
+   "label": "Earth's surface cools, and water gathers into the first oceans."
+  },
+  {
+   "t": 230.91,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 232.26,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 232.4,
+   "kind": "moment",
+   "event": 8,
+   "label": "first oceans visible"
+  },
+  {
+   "t": 233.74,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 234.89,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 236.4,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 238.17,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 239.16,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 240.11,
+   "kind": "text",
+   "event": 8,
+   "label": "Leftover debris keeps striking the inner planets."
+  },
+  {
+   "t": 240.97,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 242,
+   "kind": "camera",
+   "event": 8,
+   "label": "close on earth"
+  },
+  {
+   "t": 242.44,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 243.9,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 245.07,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 246.43,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 247.84,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 247.96,
+   "kind": "text",
+   "event": 8,
+   "label": "Whether the impacts came in one late spike is disputed."
+  },
+  {
+   "t": 249.28,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 251.11,
+   "kind": "small-hit",
+   "event": 8,
+   "label": "small impact on earth"
+  },
+  {
+   "t": 256.4,
+   "kind": "text-out",
+   "event": 8,
+   "label": ""
+  },
+  {
+   "t": 257.3,
+   "kind": "fade-out",
+   "event": 8,
+   "label": ""
+  },
+  {
+   "t": 258,
+   "kind": "event",
+   "event": 9,
+   "label": "Mars dries out (About 4 to 3.5 billion years ago)"
+  },
+  {
+   "t": 258.45,
+   "kind": "title-in",
+   "event": 9,
+   "label": "Mars dries out"
+  },
+  {
+   "t": 262.3,
+   "kind": "title-out",
+   "event": 9,
+   "label": ""
+  },
+  {
+   "t": 262.9,
+   "kind": "text",
+   "event": 9,
+   "label": "Mars once had rivers, lakes and perhaps a northern sea."
+  },
+  {
+   "t": 268.75,
+   "kind": "text",
+   "event": 9,
+   "label": "Then its core cooled and its magnetic field failed."
+  },
+  {
+   "t": 269.25,
+   "kind": "moment",
+   "event": 9,
+   "label": "the sea on Mars shrinks; dry and red by 0.9"
+  },
+  {
+   "t": 274.34,
+   "kind": "text",
+   "event": 9,
+   "label": "The solar wind stripped most of its air away, and the water went with it."
+  },
+  {
+   "t": 281.4,
+   "kind": "text-out",
+   "event": 9,
+   "label": ""
+  },
+  {
+   "t": 282.3,
+   "kind": "fade-out",
+   "event": 9,
+   "label": ""
+  },
+  {
+   "t": 283,
+   "kind": "event",
+   "event": 10,
+   "label": "Venus overheats (Timing unknown)"
+  },
+  {
+   "t": 283.45,
+   "kind": "title-in",
+   "event": 10,
+   "label": "Venus overheats"
+  },
+  {
+   "t": 287.3,
+   "kind": "title-out",
+   "event": 10,
+   "label": ""
+  },
+  {
+   "t": 287.9,
+   "kind": "text",
+   "event": 10,
+   "label": "Venus may have had oceans for billions of years, or never at all."
+  },
+  {
+   "t": 295.41,
+   "kind": "text",
+   "event": 10,
+   "label": "Either way, a runaway greenhouse left it under a crushing carbon dioxide atmosphere, with a surface at 460 °C."
+  },
+  {
+   "t": 295.5,
+   "kind": "moment",
+   "event": 10,
+   "label": "the oceans of Venus go; cloud deck closes by 0.93"
+  },
+  {
+   "t": 306.4,
+   "kind": "text-out",
+   "event": 10,
+   "label": ""
+  },
+  {
+   "t": 307.3,
+   "kind": "fade-out",
+   "event": 10,
+   "label": ""
+  },
+  {
+   "t": 308,
+   "kind": "event",
+   "event": 11,
+   "label": "Life takes hold (At least 3.5 billion years ago)"
+  },
+  {
+   "t": 308.45,
+   "kind": "title-in",
+   "event": 11,
+   "label": "Life takes hold"
+  },
+  {
+   "t": 311.6,
+   "kind": "moment",
+   "event": 11,
+   "label": "green tinge appears in the shallows"
+  },
+  {
+   "t": 312.3,
+   "kind": "title-out",
+   "event": 11,
+   "label": ""
+  },
+  {
+   "t": 312.9,
+   "kind": "text",
+   "event": 11,
+   "label": "The oldest clear traces of life are mats of microbes in shallow seas."
+  },
+  {
+   "t": 321.28,
+   "kind": "text",
+   "event": 11,
+   "label": "For the next three billion years, nearly everything alive is too small to see."
+  },
+  {
+   "t": 330.4,
+   "kind": "text-out",
+   "event": 11,
+   "label": ""
+  },
+  {
+   "t": 331.3,
+   "kind": "fade-out",
+   "event": 11,
+   "label": ""
+  },
+  {
+   "t": 332,
+   "kind": "event",
+   "event": 12,
+   "label": "Oxygen (2.4 billion years ago)"
+  },
+  {
+   "t": 332.45,
+   "kind": "title-in",
+   "event": 12,
+   "label": "Oxygen"
+  },
+  {
+   "t": 336.3,
+   "kind": "title-out",
+   "event": 12,
+   "label": ""
+  },
+  {
+   "t": 336.8,
+   "kind": "moment",
+   "event": 12,
+   "label": "air and sea turn from orange and green to blue, done by 0.85"
+  },
+  {
+   "t": 336.9,
+   "kind": "text",
+   "event": 12,
+   "label": "Cyanobacteria release oxygen as waste."
+  },
+  {
+   "t": 341.74,
+   "kind": "text",
+   "event": 12,
+   "label": "First it rusts the iron dissolved in the oceans, then it builds up in the air."
+  },
+  {
+   "t": 349.35,
+   "kind": "text",
+   "event": 12,
+   "label": "For most life of the time it is a poison."
+  },
+  {
+   "t": 354.4,
+   "kind": "text-out",
+   "event": 12,
+   "label": ""
+  },
+  {
+   "t": 355.3,
+   "kind": "fade-out",
+   "event": 12,
+   "label": ""
+  },
+  {
+   "t": 356,
+   "kind": "event",
+   "event": 13,
+   "label": "Snowball Earth (About 700 million years ago)"
+  },
+  {
+   "t": 356.45,
+   "kind": "title-in",
+   "event": 13,
+   "label": "Snowball Earth"
+  },
+  {
+   "t": 357.92,
+   "kind": "moment",
+   "event": 13,
+   "label": "ice advances from the poles; planet white from 0.42"
+  },
+  {
+   "t": 360.3,
+   "kind": "title-out",
+   "event": 13,
+   "label": ""
+  },
+  {
+   "t": 360.9,
+   "kind": "text",
+   "event": 13,
+   "label": "Ice reaches the tropics and may cover the whole planet for millions of years."
+  },
+  {
+   "t": 369.44,
+   "kind": "text",
+   "event": 13,
+   "label": "Volcanic carbon dioxide finally breaks the freeze."
+  },
+  {
+   "t": 371.36,
+   "kind": "moment",
+   "event": 13,
+   "label": "thaw; ice back at the poles by 0.93"
+  },
+  {
+   "t": 375.2,
+   "kind": "text",
+   "event": 13,
+   "label": "Soon afterwards, complex animals appear."
+  },
+  {
+   "t": 378.4,
+   "kind": "text-out",
+   "event": 13,
+   "label": ""
+  },
+  {
+   "t": 379.3,
+   "kind": "fade-out",
+   "event": 13,
+   "label": ""
+  },
+  {
+   "t": 380,
+   "kind": "event",
+   "event": 14,
+   "label": "Saturn's rings (Perhaps 100 to 400 million years ago)"
+  },
+  {
+   "t": 380.45,
+   "kind": "title-in",
+   "event": 14,
+   "label": "Saturn's rings"
+  },
+  {
+   "t": 384.3,
+   "kind": "title-out",
+   "event": 14,
+   "label": ""
+  },
+  {
+   "t": 384.9,
+   "kind": "text",
+   "event": 14,
+   "label": "Cassini's measurements suggest the bright rings are young, perhaps the remains of a moon torn apart by tides."
+  },
+  {
+   "t": 393.8,
+   "kind": "hit",
+   "event": 14,
+   "label": "the moon of Saturn breaks up; fragments shear into a ring, complete by 0.97"
+  },
+  {
+   "t": 395,
+   "kind": "camera",
+   "event": 14,
+   "label": "close on saturn"
+  },
+  {
+   "t": 399.31,
+   "kind": "text",
+   "event": 14,
+   "label": "Other researchers argue they are as old as Saturn itself."
+  },
+  {
+   "t": 408.4,
+   "kind": "text-out",
+   "event": 14,
+   "label": ""
+  },
+  {
+   "t": 409.3,
+   "kind": "fade-out",
+   "event": 14,
+   "label": ""
+  },
+  {
+   "t": 410,
+   "kind": "event",
+   "event": 15,
+   "label": "The Chicxulub impact (66 million years ago)"
+  },
+  {
+   "t": 410.45,
+   "kind": "title-in",
+   "event": 15,
+   "label": "The Chicxulub impact"
+  },
+  {
+   "t": 414.3,
+   "kind": "title-out",
+   "event": 15,
+   "label": ""
+  },
+  {
+   "t": 414.9,
+   "kind": "text",
+   "event": 15,
+   "label": "A rock about ten kilometres wide strikes what is now Mexico."
+  },
+  {
+   "t": 420.8,
+   "kind": "hit",
+   "event": 15,
+   "label": "Chicxulub impact: flash, shake, dust front spreads over the globe in about 9 s"
+  },
+  {
+   "t": 422.6,
+   "kind": "text",
+   "event": 15,
+   "label": "Dust and soot darken the sky, and three quarters of all species die out."
+  },
+  {
+   "t": 423.5,
+   "kind": "camera",
+   "event": 15,
+   "label": "close on earth"
+  },
+  {
+   "t": 431.6,
+   "kind": "moment",
+   "event": 15,
+   "label": "the dust thins; clear by 0.97"
+  },
+  {
+   "t": 432.8,
+   "kind": "text",
+   "event": 15,
+   "label": "As the air clears, mammals inherit the land."
+  },
+  {
+   "t": 438.4,
+   "kind": "text-out",
+   "event": 15,
+   "label": ""
+  },
+  {
+   "t": 439.3,
+   "kind": "fade-out",
+   "event": 15,
+   "label": ""
+  },
+  {
+   "t": 440,
+   "kind": "event",
+   "event": 16,
+   "label": "Sputnik (4 October 1957)"
+  },
+  {
+   "t": 440.45,
+   "kind": "title-in",
+   "event": 16,
+   "label": "Sputnik"
+  },
+  {
+   "t": 440.72,
+   "kind": "moment",
+   "event": 16,
+   "label": "city lights come on across the night side"
+  },
+  {
+   "t": 444.2,
+   "kind": "hit",
+   "event": 16,
+   "label": "Sputnik lifts off; in orbit about 7 s later"
+  },
+  {
+   "t": 444.3,
+   "kind": "title-out",
+   "event": 16,
+   "label": ""
+  },
+  {
+   "t": 444.9,
+   "kind": "text",
+   "event": 16,
+   "label": "For the first time, something built on a planet orbits it."
+  },
+  {
+   "t": 456.6,
+   "kind": "text",
+   "event": 16,
+   "label": "If this timeline ran at a steady pace, everything since that day would last three millionths of a second."
+  },
+  {
+   "t": 474.4,
+   "kind": "text-out",
+   "event": 16,
+   "label": ""
+  },
+  {
+   "t": 475.3,
+   "kind": "fade-out",
+   "event": 16,
+   "label": ""
+  },
+  {
+   "t": 476,
+   "kind": "event",
+   "event": 17,
+   "label": "A ring for Mars (In 20 to 40 million years)"
+  },
+  {
+   "t": 476.45,
+   "kind": "title-in",
+   "event": 17,
+   "label": "A ring for Mars"
+  },
+  {
+   "t": 480.3,
+   "kind": "title-out",
+   "event": 17,
+   "label": ""
+  },
+  {
+   "t": 480.9,
+   "kind": "text",
+   "event": 17,
+   "label": "Phobos spirals about two centimetres closer to Mars every year."
+  },
+  {
+   "t": 487,
+   "kind": "hit",
+   "event": 17,
+   "label": "Phobos breaks up; ring complete by 0.95"
+  },
+  {
+   "t": 488.26,
+   "kind": "text",
+   "event": 17,
+   "label": "Tides will pull the fragile moon apart and spread the rubble into a ring."
+  },
+  {
+   "t": 496.4,
+   "kind": "text-out",
+   "event": 17,
+   "label": ""
+  },
+  {
+   "t": 497.3,
+   "kind": "fade-out",
+   "event": 17,
+   "label": ""
+  },
+  {
+   "t": 498,
+   "kind": "event",
+   "event": 18,
+   "label": "Earth dries out (In about 1 billion years)"
+  },
+  {
+   "t": 498.45,
+   "kind": "title-in",
+   "event": 18,
+   "label": "Earth dries out"
+  },
+  {
+   "t": 501.9,
+   "kind": "moment",
+   "event": 18,
+   "label": "clouds thicken, oceans shrink; gone by 0.8"
+  },
+  {
+   "t": 502.3,
+   "kind": "title-out",
+   "event": 18,
+   "label": ""
+  },
+  {
+   "t": 502.9,
+   "kind": "text",
+   "event": 18,
+   "label": "The Sun grows about ten percent brighter every billion years."
+  },
+  {
+   "t": 511.45,
+   "kind": "text",
+   "event": 18,
+   "label": "In time, water vapour escapes to space faster than it returns, and the oceans are gone."
+  },
+  {
+   "t": 522.4,
+   "kind": "text-out",
+   "event": 18,
+   "label": ""
+  },
+  {
+   "t": 523.3,
+   "kind": "fade-out",
+   "event": 18,
+   "label": ""
+  },
+  {
+   "t": 524,
+   "kind": "event",
+   "event": 19,
+   "label": "Andromeda (In 4 to 10 billion years, if at all)"
+  },
+  {
+   "t": 524.45,
+   "kind": "title-in",
+   "event": 19,
+   "label": "Andromeda"
+  },
+  {
+   "t": 525.4,
+   "kind": "moment",
+   "event": 19,
+   "label": "Andromeda starts to grow; fills the sky by 0.9"
+  },
+  {
+   "t": 528.3,
+   "kind": "title-out",
+   "event": 19,
+   "label": ""
+  },
+  {
+   "t": 528.9,
+   "kind": "text",
+   "event": 19,
+   "label": "The neighbouring galaxy is falling towards ours."
+  },
+  {
+   "t": 534.67,
+   "kind": "text",
+   "event": 19,
+   "label": "A collision was long taken as certain; a 2025 study puts the odds at about one in two."
+  },
+  {
+   "t": 543.19,
+   "kind": "text",
+   "event": 19,
+   "label": "Stars are so far apart that the planets would come through unharmed."
+  },
+  {
+   "t": 550.4,
+   "kind": "text-out",
+   "event": 19,
+   "label": ""
+  },
+  {
+   "t": 551.3,
+   "kind": "fade-out",
+   "event": 19,
+   "label": ""
+  },
+  {
+   "t": 552,
+   "kind": "event",
+   "event": 20,
+   "label": "Red giant (In 5 to 7.6 billion years)"
+  },
+  {
+   "t": 552.45,
+   "kind": "title-in",
+   "event": 20,
+   "label": "Red giant"
+  },
+  {
+   "t": 554.1,
+   "kind": "moment",
+   "event": 20,
+   "label": "the Sun starts to swell"
+  },
+  {
+   "t": 556.3,
+   "kind": "title-out",
+   "event": 20,
+   "label": ""
+  },
+  {
+   "t": 556.9,
+   "kind": "text",
+   "event": 20,
+   "label": "With the hydrogen in its core used up, the Sun swells to more than 200 times its size."
+  },
+  {
+   "t": 567.12,
+   "kind": "text",
+   "event": 20,
+   "label": "Mercury and Venus are swallowed."
+  },
+  {
+   "t": 567.3,
+   "kind": "moment",
+   "event": 20,
+   "label": "Mercury is swallowed"
+  },
+  {
+   "t": 575.52,
+   "kind": "cut",
+   "event": 20,
+   "label": "close on earth"
+  },
+  {
+   "t": 575.52,
+   "kind": "cut",
+   "event": 20,
+   "label": "cut to scorched Earth in front of the red giant"
+  },
+  {
+   "t": 577.2,
+   "kind": "moment",
+   "event": 20,
+   "label": "Venus is swallowed"
+  },
+  {
+   "t": 578.04,
+   "kind": "text",
+   "event": 20,
+   "label": "Whether Earth escapes is an open question."
+  },
+  {
+   "t": 583.5,
+   "kind": "moment",
+   "event": 20,
+   "label": "the Sun at full size"
+  },
+  {
+   "t": 592.4,
+   "kind": "text-out",
+   "event": 20,
+   "label": ""
+  },
+  {
+   "t": 593.3,
+   "kind": "fade-out",
+   "event": 20,
+   "label": ""
+  },
+  {
+   "t": 594,
+   "kind": "event",
+   "event": 21,
+   "label": "White dwarf (In about 8 billion years)"
+  },
+  {
+   "t": 594.45,
+   "kind": "title-in",
+   "event": 21,
+   "label": "White dwarf"
+  },
+  {
+   "t": 598.3,
+   "kind": "title-out",
+   "event": 21,
+   "label": ""
+  },
+  {
+   "t": 598.8,
+   "kind": "hit",
+   "event": 21,
+   "label": "the Sun throws off its outer layers; shake"
+  },
+  {
+   "t": 598.9,
+   "kind": "text",
+   "event": 21,
+   "label": "The Sun blows its outer layers into space as a glowing shell."
+  },
+  {
+   "t": 606.8,
+   "kind": "moment",
+   "event": 21,
+   "label": "the white dwarf is revealed; the nebula keeps expanding"
+  },
+  {
+   "t": 610,
+   "kind": "text",
+   "event": 21,
+   "label": "With its grip weakened, the surviving planets drift outwards."
+  },
+  {
+   "t": 612,
+   "kind": "camera",
+   "event": 21,
+   "label": "whole system"
+  },
+  {
+   "t": 612,
+   "kind": "moment",
+   "event": 21,
+   "label": "long pull back to the end"
+  },
+  {
+   "t": 622,
+   "kind": "text",
+   "event": 21,
+   "label": "The core that remains is the size of Earth, with half the Sun's mass, and slowly cools."
+  },
+  {
+   "t": 632.4,
+   "kind": "text-out",
+   "event": 21,
+   "label": ""
+  },
+  {
+   "t": 633.3,
+   "kind": "fade-out",
+   "event": 21,
+   "label": ""
+  },
+  {
+   "t": 634,
+   "kind": "end",
+   "event": 21,
+   "label": "end card"
+  }
+ ],
+ "events": [
+  {
+   "id": "cloud",
+   "title": "A cloud collapses",
+   "date": "4.6 billion years ago",
+   "conf": "established",
+   "group": 0
+  },
+  {
+   "id": "sun",
+   "title": "The Sun is born",
+   "date": "4.6 billion years ago",
+   "conf": "established",
+   "group": 0
+  },
+  {
+   "id": "jupiter",
+   "title": "Jupiter forms",
+   "date": "Within the first few million years",
+   "conf": "likely",
+   "group": 0
+  },
+  {
+   "id": "rocky",
+   "title": "The rocky planets",
+   "date": "Over the first 100 million years",
+   "conf": "established",
+   "group": 0
+  },
+  {
+   "id": "moon",
+   "title": "A collision makes the Moon",
+   "date": "About 4.5 billion years ago",
+   "conf": "likely",
+   "group": 0
+  },
+  {
+   "id": "uranus",
+   "title": "Uranus tips over",
+   "date": "More than 4 billion years ago",
+   "conf": "likely",
+   "group": 0
+  },
+  {
+   "id": "migration",
+   "title": "The giants migrate",
+   "date": "Within the first few hundred million years",
+   "conf": "likely",
+   "group": 0
+  },
+  {
+   "id": "oceans",
+   "title": "Bombardment and first oceans",
+   "date": "4.4 to 3.8 billion years ago",
+   "conf": "likely",
+   "group": 0
+  },
+  {
+   "id": "mars",
+   "title": "Mars dries out",
+   "date": "About 4 to 3.5 billion years ago",
+   "conf": "established",
+   "group": 1
+  },
+  {
+   "id": "venus",
+   "title": "Venus overheats",
+   "date": "Timing unknown",
+   "conf": "debated",
+   "group": 1
+  },
+  {
+   "id": "life",
+   "title": "Life takes hold",
+   "date": "At least 3.5 billion years ago",
+   "conf": "established",
+   "group": 1
+  },
+  {
+   "id": "oxygen",
+   "title": "Oxygen",
+   "date": "2.4 billion years ago",
+   "conf": "established",
+   "group": 1
+  },
+  {
+   "id": "snowball",
+   "title": "Snowball Earth",
+   "date": "About 700 million years ago",
+   "conf": "likely",
+   "group": 1
+  },
+  {
+   "id": "rings",
+   "title": "Saturn's rings",
+   "date": "Perhaps 100 to 400 million years ago",
+   "conf": "debated",
+   "group": 1
+  },
+  {
+   "id": "impact",
+   "title": "The Chicxulub impact",
+   "date": "66 million years ago",
+   "conf": "established",
+   "group": 1
+  },
+  {
+   "id": "sputnik",
+   "title": "Sputnik",
+   "date": "4 October 1957",
+   "conf": "established",
+   "group": 2
+  },
+  {
+   "id": "phobos",
+   "title": "A ring for Mars",
+   "date": "In 20 to 40 million years",
+   "conf": "likely",
+   "group": 3
+  },
+  {
+   "id": "dry",
+   "title": "Earth dries out",
+   "date": "In about 1 billion years",
+   "conf": "likely",
+   "group": 3
+  },
+  {
+   "id": "andromeda",
+   "title": "Andromeda",
+   "date": "In 4 to 10 billion years, if at all",
+   "conf": "debated",
+   "group": 3
+  },
+  {
+   "id": "giant",
+   "title": "Red giant",
+   "date": "In 5 to 7.6 billion years",
+   "conf": "established",
+   "group": 3
+  },
+  {
+   "id": "dwarf",
+   "title": "White dwarf",
+   "date": "In about 8 billion years",
+   "conf": "established",
+   "group": 3
+  }
+ ]
+}
