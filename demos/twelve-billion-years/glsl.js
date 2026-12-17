@@ -136,6 +136,10 @@ vec3 sunT(vec3 P,vec3 L){ float r = length(P); float cs = dot(P,L)/r; float col;
   else { float perp = r*sqrt(max(1.-cs*cs,0.)); col = limbCol(perp-1.)*(.5+.5*smoothstep(0.,.3,-cs)); }
   return exp(-uBeta*col); }`;
 
+/* One small light per grid cell at most: kept with probability pop, a few bright and most faint, never thinner than a pixel (so it does not flicker as the globe turns). */
+const G_LAMP = /* glsl */`
+float lamp(vec3 n,float S,float r,float pop){ vec3 q = n*S, c = floor(q), h = hash33(c+vec3(7.,3.,5.))*.5+.5; float d = length(q-(c+.5+(h-.5)*.5)), rr = max(r,length(fwidth(q))*.7), b = fract(dot(h,vec3(11.3,1.9,4.7)));
+  return step(fract(dot(h,vec3(3.1,5.7,7.3))),pop)*smoothstep(rr,rr*.25,d)*(r*r)/(rr*rr)*(.2+1.8*b*b*b); }`;
 export const ROCKY_FS = /* glsl */`
 uniform samplerCube tH, tG, tCl;
 uniform float uTime,uSea,uRef,uBasin,uLava,uIce,uVeg,uCloud,uHaze,uDust,uDustK,uLights,uBio,uBump,uGK,uSnow,uMare,uRays,uElev,uClMix,uHeatAmt,uGlint;
@@ -143,7 +147,7 @@ uniform vec3 uLandA,uLandB,uSeaCol,uHazeCol,uSunE,uVegA,uVegB;
 uniform vec4 uImp[8]; uniform float uImpS[8]; uniform vec4 uHeat, uDustF;
 uniform mat3 uClRot, uClRot2;
 varying vec3 vObj, vL, vV;
-${G_TRI}${G_ATMO}
+${G_HASH}${G_LAMP}${G_TRI}${G_ATMO}
 float ang(vec3 a,vec3 b){ return acos(clamp(dot(a,b),-1.,1.)); }
 float cloudAt(vec3 n){ float a = textureCube(tCl,uClRot*n).r, b = textureCube(tCl,uClRot2*n).g; return mix(a,b,uClMix); }
 void main(){
@@ -218,9 +222,13 @@ void main(){
     float shade = clamp(.74+(c-cl2)*3.2,.3,1.2)*(.82+.18*thick);
     vec3 cl = mix(vec3(.62,.66,.72),vec3(.82),thick)*(uSunE*sunT(n*1.004,L)*pow(max(ndn,0.),.75)*shade+amb*3.);
     lit = mix(lit,cl,cov*(.5+.5*thick)); emis *= 1.-cov*.85; }
-  if(uLights>.001){ vec4 d3 = tri(n,1.7), d4 = tri(n,4.6); float pop = smoothstep(.34,.6,d1.a*.55+aux*.35+d1.g*.25)*(1.-smoothstep(.25,.6,elev))*smoothstep(.8,.35,lat);
-    float city = (smoothstep(.26,.05,d3.b)+.8*smoothstep(.22,.05,d4.b))*pop*land*(1.-ice);
-    emis += vec3(1.,.58,.24)*city*(.5+d2.r)*uLights*(1.-cov*.8)*smoothstep(.02,-.12,ndn)*2.3; }
+  if(uLights>.001){
+    // 1957: light is regional. A few industrial belts and stretches of coast glow; most of the land, the high ground and the far north and south are still dark.
+    float region = smoothstep(.0,.12,fbm(n*1.7+vec3(3.1,8.2,1.4),3,.5)), clump = smoothstep(-.04,.12,fbm(n*6.3+vec3(1.7,2.9,6.1),2,.5));
+    float coast = 1.-smoothstep(.02,.2,elev);
+    float pop = (region*mix(.1,1.,clump)+.07*coast*clump)*(1.-smoothstep(.2,.5,elev))*smoothstep(.76,.44,lat)*land*(1.-ice);
+    float city = lamp(n,44.,.2,pop*.8)+.4*lamp(n,83.,.16,pop);
+    emis += vec3(1.,.54,.2)*city*uLights*(1.-cov*.8)*smoothstep(.02,-.12,ndn)*4.; }
   /* opaque cloud deck (Venus) and impact winter */
   if(uHaze>.001){ float band = textureCube(tCl,uClRot*vec3(n.x*.55,n.y*1.7,n.z*.55)).r;
     vec3 hz = uHazeCol*(.45+.9*band*band)*(uSunE*sunT(n*1.01,L)*pow(max(ndn,0.),.8)+amb*2.); lit = mix(lit,hz,uHaze); emis *= 1.-uHaze; }
