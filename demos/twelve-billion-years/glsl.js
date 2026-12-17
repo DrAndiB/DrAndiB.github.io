@@ -142,7 +142,7 @@ float lamp(vec3 n,float S,float r,float pop){ vec3 q = n*S, c = floor(q), h = ha
   return step(fract(dot(h,vec3(3.1,5.7,7.3))),pop)*smoothstep(rr,rr*.25,d)*(r*r)/(rr*rr)*(.2+1.8*b*b*b); }`;
 export const ROCKY_FS = /* glsl */`
 uniform samplerCube tH, tG, tCl;
-uniform float uTime,uSea,uRef,uBasin,uLava,uIce,uVeg,uCloud,uHaze,uDust,uDustK,uLights,uBio,uBump,uGK,uSnow,uMare,uRays,uElev,uClMix,uHeatAmt,uGlint;
+uniform float uTime,uSea,uRef,uBasin,uLava,uIce,uVeg,uCloud,uHaze,uDust,uDustK,uLights,uBio,uBump,uGK,uSnow,uMare,uRays,uElev,uClMix,uHeatAmt,uGlint,uFlowK;
 uniform vec3 uLandA,uLandB,uSeaCol,uHazeCol,uSunE,uVegA,uVegB;
 uniform vec4 uImp[8]; uniform float uImpS[8]; uniform vec4 uHeat, uDustF;
 uniform mat3 uClRot, uClRot2;
@@ -192,6 +192,7 @@ void main(){
   if(lava>.001){
     float l1 = min(lava,1.);
     float flow = aux2+micro*.35+.08*sin(uTime*.5+aux*25.);
+    if(uFlowK>0.) flow += uFlowK*(.5+1.3*fbm(n*4.+vec3(2.3,7.1,4.9),3,.55));   // bodies whose bake keeps no flow pattern (the Moon keeps its rays there)
     float lo = .95-.62*l1, hi = 1.12-.5*l1; float xx = (flow-lo)/(hi-lo); float crack = clamp(xx,0.,1.); crack = crack*crack*(3.-2.*crack); float peak = clamp(xx-1.,0.,1.);
     vec3 glow = vec3(.95,.13,.015)*crack*1.15+vec3(1.,.52,.14)*peak*peak*3.2+vec3(.2,.015,.0)*l1*smoothstep(.15,.6,flow);
     col = mix(col,vec3(.012,.010,.009)*(.5+d1.r),l1);

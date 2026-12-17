@@ -112,7 +112,7 @@ function rockyMat(o){
   const s = SURF[o.surf];
   const u = { uTime:U.time, uSunE:U.sunE, tDetA:DET, tH:s.H, tG:s.G, tCl:CLOUD,
     uSea:{value:0}, uLava:{value:0}, uIce:{value:0}, uVeg:{value:0}, uCloud:{value:0}, uHaze:{value:0}, uDust:{value:0}, uLights:{value:0}, uBio:{value:0},
-    uBump:{value:o.bump ?? .05}, uGK:{value:s.gk}, uSnow:{value:0}, uDustK:{value:1}, uRef:{value:o.ref ?? 0}, uBasin:{value:0}, uMare:{value:o.mare||0}, uRays:{value:o.rays||0}, uElev:{value:o.elev||.4}, uClMix:{value:.5}, uHeatAmt:{value:0}, uGlint:{value:1},
+    uBump:{value:o.bump ?? .05}, uGK:{value:s.gk}, uSnow:{value:0}, uDustK:{value:1}, uRef:{value:o.ref ?? 0}, uBasin:{value:0}, uMare:{value:o.mare||0}, uRays:{value:o.rays||0}, uElev:{value:o.elev||.4}, uClMix:{value:.5}, uHeatAmt:{value:0}, uGlint:{value:1}, uFlowK:{value:o.flow||0},
     uLandA:col(...(o.a||[.4,.38,.36])), uLandB:col(...(o.b||[.6,.58,.55])), uSeaCol:col(.02,.09,.25), uHazeCol:col(.93,.82,.58), uVegA:col(.42,.47,.22), uVegB:col(.13,.26,.10),
     uBeta:{value:new V3()}, uAH:{value:o.ah||.012},
     uImp:{value:Array.from({length:8},()=>new THREE.Vector4(0,1,0,-1))}, uImpS:{value:new Float32Array(8).fill(.05)}, uHeat:{value:new THREE.Vector4(0,1,0,0)}, uDustF:{value:new THREE.Vector4(0,1,0,0)},
@@ -201,7 +201,7 @@ function atmo(pl, shell){
 }
 atmo(E,1.085); atmo(M,1.085); atmo(VN,1.14);
 
-const moonMat = rockyMat({surf:'moon',a:[.30,.30,.30],b:[.55,.55,.53],mare:1,rays:.9,bump:.08,elev:.25});
+const moonMat = rockyMat({surf:'moon',a:[.30,.30,.30],b:[.55,.55,.53],mare:1,rays:.9,bump:.08,elev:.25,flow:.75});
 const moon = new THREE.Mesh(sphereHi, moonMat); E.g.add(moon);
 function smallBody(o){ const m = new THREE.Mesh(sphereLo, rockyMat(o)); m.visible = false; scene.add(m); return m; }
 const theia = smallBody({surf:'mercury',a:[.3,.28,.26],b:[.5,.45,.4],bump:.07,elev:.25});
@@ -443,7 +443,7 @@ const K = {
   gasGlow: tr([[3,1],[4.6,0]]), jGlow: tr([[2.3,2.0],[2.64,1.0],[3.0,.7],[4.0,0]]),
   beltA: tr([[2.6,0],[3.1,.85],[19.3,.85],[20.3,.5]]), sweep: tr([[3.0,0],[3.9,1]]), scatter: tr([[6.15,0],[6.9,1]]),
   uTilt: tr([[5.4,0],[5.62,1.12],[5.78,.96],[5.92,1]]), axisA: tr([[5.02,0],[5.15,.5],[5.95,.5],[6.1,0]]),
-  moonVis: tr([[4.66,0],[4.97,1]]), moonR: tr([[4.6,2.1],[8,2.4],[17,3.0]]),
+  moonVis: tr([[4.66,0],[4.97,1]]), moonR: tr([[4.6,2.1],[8,2.4],[17,3.0],[18,3.15],[19,3.8],[19.6,4.06]]),   // it recedes: by the red giant about 40% wider than in 1957
   satRing: tr([[13.62,0],[13.82,1],[19.2,1],[19.7,0]]), satGrow: tr([[13.6,.25],[13.97,1]]),
   marsRing: tr([[16.6,0],[16.8,1],[17.2,1],[17.6,0]]), marsGrow: tr([[16.6,.3],[16.95,1]]),
   galScale: tr([[0,80],[17.5,100],[18.05,130],[18.9,5600],[21,5600]]),
@@ -475,7 +475,8 @@ const K = {
     lava: tr([[3,1],[5,.5],[6.5,0]]), sea: tr([[7.2,.2],[7.9,.5],[9.5,.5],[9.8,.2]]), cloud: tr([[7.2,0],[7.9,.42],[9.42,.42],[9.7,.95]]),
     haze: tr([[9.62,0],[9.93,1]]), beta: tr([[7,.2],[8,.8],[9.55,.8],[9.95,2.2]]), betaCol: trc([[9.5,[.2,.42,1]],[9.9,[.8,.62,.3]]]),
   },
-  mercLava: tr([[3,1.05],[3.42,.9],[3.6,.4],[3.95,.08],[4.6,0]]), moonLava: tr([[4.6,1.2],[6,.5],[7.6,0]]),
+  mercLava: tr([[3,1.05],[3.42,.9],[3.6,.4],[3.95,.08],[4.6,0]]), moonLava: tr([[4.6,1.2],[6,.5],[7.6,0],[19.3,0],[19.75,1.15],[20.3,.8],[21,.2]]),
+  moonMare: tr([[7.7,0],[8,.3],[10,1]]),   // the dark seas are lava that filled the big impact basins, mostly 3.8 to 3.1 billion years ago: after the bombardment, not during it
 };
 function semiMajor(name, s){
   const f = K.expand(s);
@@ -670,11 +671,11 @@ function applyState(T, t){
   // Moon: kept on the far side of each Earth close-up
   const mv = K.moonVis(s), mr = K.moonR(s), {sh:shM, q:qM0} = shotAt(e, p), qM = qM0*qM0*(3-2*qM0);
   moon.visible = mv > 0.002 && E.vis > 0.5; moon.scale.setScalar(0.27*Math.max(mv,0.002));
-  if (shM.k === 'body' && shM.b === 'earth') { const az = lerp(shM.az[0],shM.az[1],qM); dirAround('earth', T, az+(shM.az[0] > 90 ? 112 : -112), .1, moonT); }
+  if (shM.k === 'body' && shM.b === 'earth') { const az = lerp(shM.az[0],shM.az[1],qM); const off = mr > 3 ? 180-Math.asin(2.78/mr)*57.2958 : 112; dirAround('earth', T, az+(shM.az[0] > 90 ? off : -off), .1, moonT); }   // a wider orbit swings further behind, so it stays in frame
   else if (shM.k === 'sky') { tmp.copy(UP).cross(A_DIR).normalize(); moonT.copy(A_DIR).multiplyScalar(0.75).addScaledVector(tmp,-0.66).normalize(); }
   else moonT.set(Math.cos(T*0.2),0.06,Math.sin(T*0.2)).normalize();
   moonDir.copy(moonT); moon.position.copy(moonDir).multiplyScalar(mr); moon.rotation.y = T*0.01;
-  moonMat.uniforms.uLava.value = K.moonLava(s);
+  moonMat.uniforms.uLava.value = K.moonLava(s); moonMat.uniforms.uMare.value = K.moonMare(s);
 
   // rings
   satRingMat.uniforms.uOpacity.value = K.satRing(s); satRingMat.uniforms.uGrow.value = K.satGrow(s); satRing.visible = K.satRing(s) > 0.002; SA.u.uRingOn.value = K.satRing(s);
