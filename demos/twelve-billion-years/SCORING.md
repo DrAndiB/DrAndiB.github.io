@@ -8,7 +8,7 @@ A film of the solar system from its birth to the white dwarf, in 21 events, 10 m
 
 It is silent. The picture is finished for now; the job here is the score, and afterwards wiring the score into the page.
 
-It is not in any repository yet. Until now it existed as a private artifact on claude.ai (https://claude.ai/artifact/SvMFz8JwsncvNvDWXxroSk) and as the files in this folder. It is not on andreasbraun.lu and nothing links to it.
+It lives on the branch `twelve-billion-years` of `DrAndiB.github.io`, in `demos/twelve-billion-years/`, and as a private artifact on claude.ai (https://claude.ai/artifact/SvMFz8JwsncvNvDWXxroSk). It is not on `main`, so it is not on andreasbraun.lu, and nothing links to it. Keep the work on this branch until Andreas says it can go live.
 
 ## Files
 
@@ -98,7 +98,7 @@ What Andreas said about the picture, which the score inherits: the first version
 2. Whether the texts are final. Sentence lengths set the event lengths, so text edits after scoring can open gaps. Ask before writing to exact times.
 3. One score or several. See the memory note below; the practical answer is several files with seams at event boundaries, but where the seams fall is a musical choice.
 4. Whether the impacts get sound effects of their own (the page could synthesise them, as alien worlds does its ambience) or the score alone carries them.
-5. Where the film is published. The obvious home is `demos/<name>/` in `DrAndiB.github.io` next to the other demos, with a card on the demos page. Nothing is pushed until he says so.
+5. When the film goes public: merging this branch into `main` and adding a card on the demos page. Not before he says so.
 
 ## Wiring the score in afterwards
 
