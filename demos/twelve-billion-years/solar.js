@@ -166,7 +166,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 48, 32), skyMat); sky.
   const p = new THREE.Points(g,m); p.frustumCulled = false; p.renderOrder = -10; scene.add(p);
 })();
 const A_DIR = new V3(0.52,0.42,-0.74).normalize();
-const galaxyMat = new THREE.ShaderMaterial({uniforms:{uAlpha:{value:0.5}, tDetA:DET}, vertexShader:G.UV_VS, fragmentShader:G.GALAXY_FS, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, depthTest:false});
+const galaxyMat = new THREE.ShaderMaterial({uniforms:{uAlpha:{value:0.5}, tDetA:DET}, vertexShader:G.UV_VS, fragmentShader:G.GALAXY_FS, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});   // depth-tested: it is drawn after the planets, which must hide it
 const galaxy = new THREE.Mesh(quad, galaxyMat); galaxy.position.copy(A_DIR).multiplyScalar(3000); galaxy.lookAt(0,0,0); galaxy.renderOrder = -9; scene.add(galaxy);
 
 /* ---------- sun ---------- */
