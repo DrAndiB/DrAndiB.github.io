@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doom choir</title>
+<meta name="claude:search" content="A listening page for an original piece of about four minutes for rock band, symphony orchestra, choir and a synthesized solo voice, slow and heavy, in D minor. A large player shows the loudness of the whole piece with its eight sections marked; tapping a section in the list jumps there. Switches choose between the sung and choir-only versions and between two guitar sounds; the lyrics are shown. Symphonic doom metal, rock with orchestra.">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1ec,#170a0c);--card:light-dark(#fff,#24110f);--ink:light-dark(#1c0f10,#f3e9e4);--mute:light-dark(#6d5a58,#bfa9a4);--red:light-dark(#9b1622,#e0414f);--steel:light-dark(#2b5f86,#86b8dd);--line:light-dark(#e4d8d2,#3a2220)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:#120607;color:#f3e9e4;padding:28px 0 24px}
+h1{font:600 clamp(36px,7vw,52px)/1.05 Oswald,Impact,sans-serif;margin:0 0 6px;color:#fff}
+.sub{color:#dcc9c3;margin:0 0 20px;max-width:68ch}
+.player{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.play{width:64px;height:64px;border-radius:50%;border:0;background:#e0414f;color:#fff;cursor:pointer;display:grid;place-items:center}
+.play:focus-visible,.seg button:focus-visible,.wave:focus-visible,li button:focus-visible{outline:3px solid #86b8dd;outline-offset:2px}
+.wave{position:relative;height:120px;cursor:pointer;touch-action:none}
+.bars{position:absolute;inset:18px 0 0;display:flex;align-items:flex-end;gap:1px}
+.bars i{flex:1;background:#4a2a2a;border-radius:1px}.bars i.p{background:#e0414f}
+.mk{position:absolute;top:0;bottom:0;border-left:1px solid #86b8dd66;font-size:13px;color:#cfe2f1;padding-left:4px;white-space:nowrap;line-height:1}
+.time{grid-column:2;display:flex;justify-content:space-between;font-size:14px;color:#dcc9c3}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{font:600 15px "Source Sans 3",sans-serif;border:0;background:transparent;color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.note{font-size:14px;color:var(--mute)}
+h2{font:600 26px/1.1 Oswald,Impact,sans-serif;margin:28px 0 12px}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:4px 10px;width:100%;height:100%;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+li button.on{border-color:var(--red)}
+.lyr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}.lyr p{margin:0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:17px}.lyr .t{font:600 16px Oswald,sans-serif;color:var(--red)}
+li .t{font:600 18px Oswald,sans-serif;color:var(--red)}
+li b{font:600 18px Oswald,sans-serif}
+li span.d{grid-column:2;color:var(--mute);font-size:15px}
+footer{padding:28px 0 44px;color:var(--mute);font-size:15px}
+footer p{max-width:75ch}
+</style></head><body>
+<header><div class="wrap">
+<h1>Doom choir</h1>
+<p class="sub">The sketch grown into a full piece for rock band, symphony orchestra and choir, now with a solo voice singing the hymn. D minor, slow and heavy, about 3:50. Tap anywhere on the outline to jump; the marks are the sections listed below.</p>
+<div class="player"><button class="play" id="pl" aria-label="Play">
+<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4l13 8-13 8z"/></svg></button>
+<div class="wave" id="wv" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuenow="0"><div class="bars" id="bars"></div></div>
+<div class="time"><span id="now">0:00</span><span id="tot">0:00</span></div></div>
+</div></header>
+<main class="wrap">
+<div class="bar"><div style="display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><b>Voice</b><span class="seg" role="group" aria-label="Solo voice">
+<button id="sung" aria-pressed="true">Sung</button><button id="inst" aria-pressed="false">Choir only</button></span></span><span style="display:flex;align-items:center;gap:10px"><b>Guitar</b><span class="seg" role="group" aria-label="Guitar sound">
+<button id="amp" aria-pressed="true">Amp simulation</button><button id="ms" aria-pressed="false">MuseScore distortion</button></span></span></div>
+<span class="note">Switching keeps your place.</span></div>
+<h2>The words</h2>
+<div class="lyr"><p><span class="t">1:00</span> <b>Verse 1</b>, in the hymn<br>Dark tide, rising slow over the stone,<br>bells call out for the ones that are below.</p>
+<p><span class="t">1:51</span> <b>Verse 2</b>, at full force<br>Wake now out of the black of the deep,<br>sing now for the drowned, all who are asleep.</p></div>
+<h2>The piece, section by section</h2>
+<ol id="list"></ol>
+</main>
+<footer class="wrap"><p><b>What grew from the sketch.</b> The sketch's riff, its choir chords and its key stay. New are the hymn, an eight-bar choir melody that turns to E-flat major (the dark, Phrygian step above D) just before the end of each phrase; the climb over a held D; the quiet interlude with clean guitar and oboe; and the last, slower pass where the whole orchestra and the lower voices of the choir play the riff in unison.</p>
+<p><b>The solo voice.</b> Vocal: CHiAKi (DiffSinger), a free singing-synthesis voice, rendered in OpenUtau from the same notes as the hymn with original English words. It sings verse 1 in the hymn (1:00) and verse 2 in the hymn at full force (1:51). Use the Voice switch to hear the piece without it.</p>
+<p><b>How it was made.</b> Written as a score and rendered with MuseScore 4. The orchestra, choir and drums use Muse Sounds; the electric guitars and bass use MuseScore's basic samples, because Muse Sounds has none. The choir sings vowels, not words. In the amp-simulation version the distorted guitar is MuseScore's clean guitar through a modelled amp and cabinet, double-tracked; in the other it is MuseScore's own distorted guitar. In the hymn the band is turned down in the mix so the choir comes through, and it rises again during the climb. Mastered to −15 LUFS.</p></footer>
+<script>
+{
+const D=__DATA__;
+const SEC=[['Intro','A tam-tam, low strings trembling on D, the basses of the choir humming. A horn sings the first half of the hymn.'],
+['The riff','The sketch\u2019s riff, twice: first band and low brass, then with the choir, horns and high tremolo violins.'],
+['The hymn','The choir sings the full melody over slow, ringing power chords and a half-time beat. Violins join for the second half.'],
+['The climb','Over a held D, tremolo guitars and strings rise through E-flat and G minor to A while snare and toms build.'],
+['The hymn, full force','The melody again in choir, trumpets, horns, oboe and violins, over chugging chords and crashes.'],
+['Interlude','Almost nothing: clean guitar arpeggios, an oboe with the hymn, pizzicato basses. Then everything swells back.'],
+['The riff returns','Twice more. The second time is slower, and the orchestra and choir basses and tenors play the riff in unison with the band.'],
+['The end','One last D. The band fades out under the tam-tam, and the choir is left alone on a quiet D minor chord.']];
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const bars=document.getElementById('bars'),wv=document.getElementById('wv'),pl=document.getElementById('pl'),list=document.getElementById('list');
+bars.innerHTML=D.env.map(v=>`<i style="height:${Math.round(v*100)}%"></i>`).join('');
+wv.insertAdjacentHTML('beforeend',D.secs.map((s,i)=>`<span class="mk" style="left:${(s/D.len*100).toFixed(2)}%">${i+1}</span>`).join(''));
+list.innerHTML=SEC.map((s,i)=>`<li><button data-i="${i}"><span class="t">${fmt(D.secs[i])}</span><b>${i+1}. ${s[0]}</b><span class="d">${s[1]}</span></button></li>`).join('');
+document.getElementById('tot').textContent=fmt(D.len);wv.setAttribute('aria-valuemax',Math.round(D.len));
+const PLAY=pl.innerHTML,PAUSE='<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+let mode='amp',sung=true,loaded='';const fname=()=>'doom-choir-'+(sung?'sung-':'')+mode+'.mp3';const au=new Audio(),cache={};
+const url=n=>cache[n]||(cache[n]=fetch(n).then(r=>{if(!r.ok)throw r.status;return r.blob()}).then(b=>URL.createObjectURL(b)).catch(e=>{delete cache[n];throw e}));
+async function ensure(){const n=fname();if(loaded===n)return;const t=au.currentTime||0;pl.disabled=true;
+try{const u=await url(n);if(fname()!==n)return;au.src=u;loaded=n;await new Promise(r=>au.addEventListener('loadedmetadata',r,{once:true}));au.currentTime=t}finally{pl.disabled=false}}
+async function seek(s,play=true){await ensure();au.currentTime=Math.max(0,Math.min(D.len-.2,s));paint();if(play)try{await au.play()}catch(e){}}
+function paint(){const t=au.currentTime||0,f=t/D.len,b=bars.children,n=Math.round(f*b.length);for(let i=0;i<b.length;i++)b[i].classList.toggle('p',i<n);
+document.getElementById('now').textContent=fmt(t);wv.setAttribute('aria-valuenow',Math.round(t));
+let k=0;D.secs.forEach((s,i)=>{if(t>=s-.05)k=i});list.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===k&&t>0))}
+function btn(){pl.innerHTML=au.paused?PLAY:PAUSE;pl.setAttribute('aria-label',au.paused?'Play':'Pause')}
+pl.addEventListener('click',async()=>{if(!au.paused){au.pause();return}await ensure();try{await au.play()}catch(e){}});
+wv.addEventListener('click',e=>{const r=wv.getBoundingClientRect();seek((e.clientX-r.left)/r.width*D.len)});
+wv.addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();seek((au.currentTime||0)+(e.key==='ArrowRight'?10:-10),!au.paused)});
+list.addEventListener('click',e=>{const b=e.target.closest('button');if(b)seek(D.secs[+b.dataset.i]+(+b.dataset.i?0:0))});
+au.addEventListener('timeupdate',paint);au.addEventListener('play',btn);au.addEventListener('pause',btn);au.addEventListener('ended',btn);
+function setMode(m){if(m===mode)return;mode=m;document.getElementById('amp').setAttribute('aria-pressed',m==='amp');document.getElementById('ms').setAttribute('aria-pressed',m==='ms');
+if(loaded){const playing=!au.paused;ensure().then(()=>{if(playing)au.play().catch(()=>{})})}}
+function setSung(v){if(v===sung)return;sung=v;document.getElementById('sung').setAttribute('aria-pressed',v);document.getElementById('inst').setAttribute('aria-pressed',!v);
+if(loaded){const playing=!au.paused;ensure().then(()=>{if(playing)au.play().catch(()=>{})})}}
+document.getElementById('sung').onclick=()=>setSung(true);document.getElementById('inst').onclick=()=>setSung(false);
+document.getElementById('amp').onclick=()=>setMode('amp');document.getElementById('ms').onclick=()=>setMode('ms');
+}
+</script></body></html>

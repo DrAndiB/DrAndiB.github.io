@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rock meets orchestra: ten sketches</title>
+<meta name="claude:search" content="A listening page with ten short original sketches, each under thirty seconds, that combine a rock band with a symphony orchestra. Each card has a play button, a loudness outline that doubles as the scrubber, and a note on what the idea is and what to listen for. A switch chooses between two guitar sounds. Symphonic metal, rock with orchestra, crossover.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1ec,#170a0c);--card:light-dark(#fff,#24110f);--ink:light-dark(#1c0f10,#f3e9e4);--mute:light-dark(#6d5a58,#bfa9a4);--red:light-dark(#9b1622,#e0414f);--steel:light-dark(#2b5f86,#86b8dd);--line:light-dark(#e4d8d2,#3a2220)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+header{background:#120607;color:#f3e9e4;padding:28px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(32px,6vw,52px)/1.05 Oswald,Impact,sans-serif;margin:0 0 10px;color:#fff}
+header p{max-width:68ch;margin:0 0 14px;color:#dcc9c3}
+svg.stage{display:block;width:100%;height:auto;margin-top:8px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{font:600 15px "Source Sans 3",sans-serif;border:0;background:transparent;color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.note{font-size:14px;color:var(--mute)}
+main{padding:20px 16px 48px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:10px}
+article.on{border-color:var(--red)}
+.top{display:flex;gap:12px;align-items:center}
+.play{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;display:grid;place-items:center}
+.play:focus-visible,.seg button:focus-visible,.wave:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+h2{font:600 22px/1.1 Oswald,Impact,sans-serif;margin:0}
+.meta{font-size:14px;color:var(--mute)}
+.wave{display:flex;align-items:flex-end;gap:1px;height:46px;cursor:pointer;touch-action:none}
+.wave i{flex:1;background:var(--line);border-radius:1px}
+.wave i.p{background:var(--red)}
+article p{margin:0}
+.listen{font-size:15px;color:var(--mute)}
+.listen b{color:var(--steel);font-weight:600}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:14px}
+footer p{max-width:75ch}
+</style></head><body>
+<header><div class="wrap">
+<h1>Rock meets orchestra: ten ideas, thirty seconds each</h1>
+<p>Ten original sketches for a rock band and a symphony orchestra. Each one tries a different way of making the two work together: doubling, trading phrases, swapping roles, building up. Tap a card to listen; the outline is the loudness over time and you can tap it to jump.</p>
+<svg class="stage" viewBox="0 0 1200 230" role="img" aria-label="A stage with the orchestra in arcs behind a rock band of guitar, bass and drums">
+<defs><radialGradient id="g" cx=".5" cy="1" r=".9"><stop offset="0" stop-color="#e0414f" stop-opacity=".45"/><stop offset="1" stop-color="#120607" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="230" fill="url(#g)"/>
+<g fill="#86b8dd" opacity=".75" id="orch"></g>
+<g fill="#f3e9e4" font-family="Source Sans 3,sans-serif" font-size="15" text-anchor="middle" opacity=".85">
+<text x="600" y="26">brass and percussion</text><text x="600" y="78">woodwinds and choir</text><text x="600" y="124">strings</text></g>
+<g fill="#e0414f"><rect x="430" y="176" width="70" height="40" rx="5"/><rect x="565" y="168" width="70" height="48" rx="5"/><rect x="700" y="176" width="70" height="40" rx="5"/></g>
+<g fill="#fff" font-family="Oswald,sans-serif" font-size="15" text-anchor="middle"><text x="465" y="201">guitar</text><text x="600" y="197">drums</text><text x="735" y="201">bass</text></g>
+<rect x="0" y="222" width="1200" height="8" fill="#2a1214"/>
+</svg>
+</div></header>
+<div class="bar"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Guitar</b><div class="seg" role="group" aria-label="Guitar sound">
+<button id="amp" aria-pressed="true">Amp simulation</button><button id="ms" aria-pressed="false">MuseScore distortion</button></div></div>
+<span class="note">Switching keeps your place in the track.</span></div>
+<main class="wrap"><div class="grid" id="grid"></div></main>
+<footer><p><b>How these were made.</b> I wrote each sketch as a score and rendered it with MuseScore 4. The orchestra, choir and drum kit use Muse Sounds. Muse Sounds has no electric guitar or bass, so those use MuseScore's basic samples: the bass as it is, the guitar in two versions you can switch between. <b>Amp simulation</b> takes MuseScore's clean guitar through a modelled overdrive, amp and 4×12 cabinet, double-tracked left and right. <b>MuseScore distortion</b> is MuseScore's own distorted guitar sample. All the music is original; nothing is borrowed from any existing song. Every track is mastered to the same loudness (−14 LUFS).</p></footer>
+<script>
+{
+const S=[
+['Unison','E minor · 132 bpm','The riff is played by the band and the entire low orchestra at once: cellos, basses, bassoons, trombones and tuba double the guitar note for note. Horns and violins then sing a long melody over it.','Two bars of guitar alone, then the <b>orchestra joins the riff</b> at 0:04 and the melody at 0:11.'],
+['Fanfare into gallop','D minor to D major · 152 bpm','A brass fanfare over timpani, a snare roll, then the band kicks into a galloping rhythm. The strings take over the fanfare tune; the second time, trumpets, flutes and oboes join them.','The <b>gallop starts</b> at 0:06; the end turns from minor to D major.'],
+['Ballad swell','A minor · 72 bpm','A power ballad: piano arpeggios and a cello line, then violins. After a tom fill, drums, guitar, choir and the full string section lift the same chords.','The <b>lift</b> at 0:13, where the band and choir come in together.'],
+['Role reversal','C minor · 140 bpm','The jobs are swapped. Cellos, violas and basses play a syncopated staccato chug like rhythm guitars, while the distorted guitar holds long chords like a string section. Flutes and clarinets run sixteenths over the top.','The opening is <b>strings only</b>; the band arrives at 0:03.'],
+['Seven','A minor, then B · 160 bpm · 7/8','A prog riff in 7/8 (2+2+3). Pizzicato strings and staccato woodwinds pick it up bit by bit, horns add a long melody, and then everything moves up a whole tone with brass stabs on the 3.','The <b>key change</b> at 0:16, where the strings switch from plucked to bowed.'],
+['Doom choir','D minor · 56 bpm','Slow and heavy. A tam-tam and a rising choir, then a crushing riff doubled by tuba, trombones and low strings, with tremolo violins high above.','The <b>first riff hit</b> at 0:04 and the tam-tam at the very end.'],
+['Tremolo storm','E minor · 180 bpm','Tremolo-picked guitar and tremolo strings blend into one roar over a double-kick drum. Horns and trombones carry the melody; trumpets double it an octave up the second time.','How the <b>guitar and string tremolo</b> merge into one sound from 0:03.'],
+['Call and response','G blues · 112 bpm','A bluesy guitar riff asks a question, the brass section answers with sharp stabs. After four rounds they play together, then the whole band and orchestra run down in unison.','The <b>unison run</b> at 0:21 into the final chord.'],
+['Layers','A minor · 108 bpm','One four-chord loop played six times, each pass adding a layer: harp and pizzicato cellos, then bass and drums, guitar and violins, horns and woodwinds, choir and trumpets, everything.','Each <b>new layer</b> arrives every 4.4 seconds.'],
+['Breakdown','D Phrygian · 100 bpm','A slow, syncopated breakdown where every guitar chug is also an orchestral hit: dissonant brass, strings and bass drum on the accents, china cymbal on top. A gap of silence, one hit, and the last chord.','The <b>silence</b> at 0:20 before the last two hits.']];
+const E=__ENV__;
+const g=document.getElementById('grid');
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const PLAY='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4l13 8-13 8z"/></svg>';
+const PAUSE='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+g.innerHTML=S.map((s,k)=>{const e=E[k+1],len=e[e.length-1];return `<article id="c${k}"><div class="top"><button class="play" aria-label="Play ${s[0]}">${PLAY}</button><div><h2>${k+1}. ${s[0]}</h2><div class="meta">${s[1]} · <span class="t">0:00</span> / ${fmt(len)}</div></div></div><div class="wave" role="slider" tabindex="0" aria-label="Position in ${s[0]}" aria-valuemin="0" aria-valuemax="${Math.round(len)}" aria-valuenow="0">${e.slice(0,-1).map(v=>`<i style="height:${Math.round(v*100)}%"></i>`).join('')}</div><p>${s[2]}</p><p class="listen">Listen for: ${s[3]}</p></article>`}).join('');
+let mode='amp',cur=-1;const au=new Audio();au.preload='auto';
+const src=k=>String(k+1).padStart(2,'0')+'-'+mode+'.mp3';
+const cache={};const url=n=>cache[n]||(cache[n]=fetch(n).then(r=>{if(!r.ok)throw r.status;return r.blob()}).then(b=>URL.createObjectURL(b)).catch(e=>{delete cache[n];throw e}));
+const card=k=>document.getElementById('c'+k);
+function paint(){if(cur<0)return;const c=card(cur),f=au.duration?au.currentTime/au.duration:0,bars=c.querySelectorAll('.wave i'),n=Math.round(f*bars.length);bars.forEach((b,i)=>b.classList.toggle('p',i<n));c.querySelector('.t').textContent=fmt(au.currentTime||0);c.querySelector('.wave').setAttribute('aria-valuenow',Math.round(au.currentTime||0))}
+function btns(){document.querySelectorAll('article').forEach((c,k)=>{const on=k===cur&&!au.paused;c.classList.toggle('on',k===cur);c.querySelector('.play').innerHTML=on?PAUSE:PLAY;c.querySelector('.play').setAttribute('aria-label',(on?'Pause ':'Play ')+S[k][0])})}
+function reset(k){const c=card(k);c.querySelectorAll('.wave i').forEach(b=>b.classList.remove('p'));c.querySelector('.t').textContent='0:00'}
+async function start(k,at){if(k!==cur){if(cur>=0)reset(cur);au.pause();cur=k;btns();try{au.src=await url(src(k))}catch(e){return}if(k!==cur)return}if(at!=null){if(au.readyState<1)await new Promise(r=>au.addEventListener('loadedmetadata',r,{once:true}));au.currentTime=at*au.duration}try{await au.play()}catch(e){}btns()}
+g.addEventListener('click',e=>{const c=e.target.closest('article');if(!c)return;const k=+c.id.slice(1),w=e.target.closest('.wave');
+if(w){const r=w.getBoundingClientRect();start(k,Math.min(.999,Math.max(0,(e.clientX-r.left)/r.width)));return}
+if(e.target.closest('.play')){if(k===cur&&!au.paused){au.pause();btns()}else start(k)}});
+g.addEventListener('keydown',e=>{const w=e.target.closest('.wave');if(!w)return;const k=+w.closest('article').id.slice(1);if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const d=au.duration||30,t=(k===cur?au.currentTime:0)+(e.key==='ArrowRight'?5:-5);start(k,Math.min(.999,Math.max(0,t/d)))});
+au.addEventListener('timeupdate',paint);au.addEventListener('pause',btns);au.addEventListener('play',btns);
+au.addEventListener('ended',()=>{paint();btns()});
+function setMode(m){if(m===mode)return;mode=m;document.getElementById('amp').setAttribute('aria-pressed',m==='amp');document.getElementById('ms').setAttribute('aria-pressed',m==='ms');
+if(cur>=0){const k=cur,t=au.currentTime,playing=!au.paused;url(src(k)).then(u=>{if(k!==cur||m!==mode)return;au.src=u;au.addEventListener('loadedmetadata',()=>{au.currentTime=t;if(playing)au.play().catch(()=>{})},{once:true})}).catch(()=>{})}}
+document.getElementById('amp').onclick=()=>setMode('amp');document.getElementById('ms').onclick=()=>setMode('ms');
+const o=document.getElementById('orch');let d='';
+const rows=[[540,95,26],[420,80,30],[300,62,36]];
+rows.forEach(([rx,ry,n],j)=>{for(let i=0;i<n;i++){const a=Math.PI*(.06+.88*i/(n-1));const x=600-rx*Math.cos(a),y=212-ry*Math.sin(a)*1.9;d+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${6-j}"/>`}});
+o.innerHTML=d;
+}
+</script></body></html>
