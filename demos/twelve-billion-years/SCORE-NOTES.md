@@ -36,6 +36,15 @@ Round 2 (done 18 December, in the artifact): events 3 to 8 re-staged, because th
 
 Exact values come from `__tby.cues()`.
 
-Round 3 (after that): real continents in events 15 and 16, a more dramatic swallowing of Mercury and Venus in event 20, and in event 21 the shell washing over the planets.
+Round 3 (done 18 December, in the artifact). No event changed length. The picture rework after the review is complete; the film is ready to be rescored where needed.
+
+| Event | Before | Now |
+|---|---|---|
+| 15 Chicxulub (428 to 460) | invented continents | today's Earth (NASA Blue Marble); the impact lands on Yucatan; times unchanged |
+| 16 Sputnik (460 to 496) | launch just past the day-night line | today's Earth; launch from Baikonur, deeper in the night, with the lights of Europe in view; blink at 1, 2, 3 s, lift-off at 4.0 s and the pulse on every second are unchanged |
+| 20 Red giant (576 to 620) | wide shot until the cut to Earth at 600; Mercury and Venus fade as the Sun passes them | Mercury swallowed at 591.6 with a flash at the Sun's edge; cut at 593.1 to Venus, glowing in front of the Sun, its outer layers streaming away; Venus swallowed at 601.7 with a flash and a shake; cut to scorched Earth at 604.3; the third sentence now starts at about 604.7 |
+| 21 White dwarf (620 to 660) | the shell expands through the system | the same, and each planet glows for a moment as the shell reaches it: Earth and Mars at about 633 to 634, Jupiter 641, Saturn 648, Uranus 655 |
+
+New files in the artifact: `real/earth-4k.jpg`, `real/earth-2k.jpg`, `real/earth-data.jpg`. They are needed for events 15 and 16; without them the film falls back to the invented continents.
 
 When a round is done, the new times come from `__tby.cues()` in the browser console; `CUES.md` on this branch is from before the score and is out of date.
