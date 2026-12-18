@@ -1,0 +1,155 @@
+"""Twelve billion years: shared pieces for the five scores. Writes through rockorch/rx.py (MusicXML -> MuseScore 4 + Muse Sounds).
+Every bar lasts 4 seconds. T(bar, beat) gives the position in quarter notes."""
+import sys, re
+from pathlib import Path
+ROCK = Path(__file__).resolve().parents[3] / 'rockorch'
+sys.path.insert(0, str(ROCK))
+import rx
+from rx import Part, Score
+rx.DIV = 24                                                    # so 32nds can be written: impacts are placed to 1/16 s
+rx.KIND.update({'hp': ('Harp', 'pluck.harp', ('G', 2, 0), None), 'cel': ('Celesta', 'keyboard.celesta', ('G', 2, 0), (7, 12)),
+                'hn2': ('Horns 3.4', 'brass.french-horn', ('G', 2, 0), (-4, -7)), 'bcl': ('Bass Clarinet', 'wind.reed.clarinet.bass', ('G', 2, 0), (-8, -14)),
+                # a cello line of its own; the solo cello sample was tried and is up to 20 dB louder on single notes
+                'svc': ('Violoncellos', None, ('F', 4, 0), None)})
+_pieces = rx.pieces
+
+
+def pieces(start, dur, bar_start):
+    """rx.pieces, but a note or rest that is exactly one triplet value is written as that, and a span that begins or ends
+    on a third of a beat (the Uranus impact falls 6 2/3 s into its event) gets triplet values up to the next or from the last whole beat."""
+    for v, name in rx.TRIP:
+        if dur == v:
+            return [(start, v, name, 0, 'trip')]
+    F = rx.F
+    off = lambda x: ((x - bar_start) * 8) % 1 != 0             # not on the grid of 32nds
+
+    def thirds(a, b):
+        out = []
+        while a < b:
+            v, name = next((v, name) for v, name in rx.TRIP if v <= b - a)
+            out.append((a, v, name, 0, 'trip')); a += v
+        return out
+    end, head, tail = start + dur, [], []
+    if off(start):
+        nxt = bar_start + F(int(start - bar_start) + 1)
+        head = thirds(start, min(end, nxt)); start = min(end, nxt)
+    if start < end and off(end):
+        last = max(start, bar_start + F(int(end - bar_start)))
+        tail = thirds(last, end); end = last
+    return head + (_pieces(start, end - start, bar_start) if start < end else []) + tail
+
+
+rx.pieces = pieces
+ORDER = ['fl', 'ob', 'cl', 'bcl', 'bn', 'hn', 'hn2', 'tpt', 'tbn', 'tba', 'timp', 'cym', 'bd', 'tamt', 'cel', 'hp',
+         'sop', 'alt', 'ten', 'bas', 'svc', 'vn1', 'vn2', 'va', 'vc', 'cb']
+PC = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+RANGE = {'fl': (60, 96), 'ob': (58, 91), 'cl': (50, 91), 'bcl': (34, 77), 'bn': (34, 72), 'hn': (41, 77), 'hn2': (36, 77), 'tpt': (54, 84), 'tbn': (40, 72),
+         'tba': (26, 60), 'timp': (38, 57), 'cel': (60, 108), 'hp': (24, 103), 'sop': (60, 81), 'alt': (53, 74), 'ten': (47, 69), 'bas': (40, 62),
+         'vn1': (55, 100), 'vn2': (55, 96), 'va': (48, 86), 'vc': (36, 76), 'svc': (36, 81), 'cb': (24, 60)}
+
+NOISE = [60]                                                   # any pitch, for the unpitched parts
+END = dict(wedge_end=True)
+
+
+def grow(d): return dict(dyn=d, wedge='<')
+def fade(d): return dict(dyn=d, wedge='>', wedge_end=True)
+def sink(d): return dict(dyn=d, wedge='>')
+
+
+def n(s):
+    m = re.fullmatch(r'([A-G])([#b]*)(-?\d)', s)
+    return PC[m[1]] + m[2].count('#') - m[2].count('b') + 12 * (int(m[3]) + 1)
+
+
+def up(chord):
+    return [n(x) for x in chord.split()]
+
+
+class Piece:
+    def __init__(self, title, bars, bpm=60, beats=4, flats=False):
+        self.title, self.bars, self.bpm, self.beats, self.flats = title, bars, bpm, beats, flats
+        self.P = {k: Part(k) for k in ORDER}
+
+    def T(self, bar, beat=1):
+        return (bar - 1) * self.beats + (beat - 1)
+
+    def put(self, kinds, bar, beat, dur, pitches, **a):
+        """One note or chord ('D3 A3') in one or several parts."""
+        ps = up(pitches) if isinstance(pitches, str) else list(pitches)
+        for k in kinds.split():
+            self.P[k].add(self.T(bar, beat), dur, ps, **a)
+
+    def swell(self, kinds, bar, beat, dur, pitches, way, **a):
+        """A note with a hairpin over its whole length."""
+        self.put(kinds, bar, beat, dur, pitches, wedge=way, wedge_end=True, **a)
+
+    def line(self, kinds, bar, beat, text, oct=0, first=None, last=None):
+        """A melody: 'A3:1 D4:1 E4:2', 'r:1' rests, 'D3.A3:2' chords, '*' after the length for an accent."""
+        toks = text.split()
+        notes = [i for i, t in enumerate(toks) if not t.startswith('r:')]
+        for k in kinds.split():
+            t = self.T(bar, beat)
+            for i, tok in enumerate(toks):
+                p, d = tok.split(':')
+                acc = d.endswith('*')
+                d = float(d.rstrip('*'))
+                if p != 'r':
+                    a = dict(first or {}) if i == notes[0] else {}
+                    if i == notes[-1]:
+                        a.update(last or {})
+                    if acc:
+                        a['art'] = ['accent']
+                    self.P[k].add(t, d, [n(x) + 12 * oct for x in p.split('.')], **a)
+                t += d
+
+    def run(self, kinds, bar, beat, step, pitches, **first):
+        """Equal notes, one after the other."""
+        ps = up(pitches) if isinstance(pitches, str) else pitches
+        for k in kinds.split():
+            for i, p in enumerate(ps):
+                self.P[k].add(self.T(bar, beat) + i * step, step, [p], **(first if i == 0 else {}))
+
+    def loop(self, kinds, bar, beat, count, pattern, book, step=.5, oct=0, **first):
+        """An endless pattern of chord-tone numbers; book holds one chord for every 2 beats, so the harmony may change under it."""
+        for k in kinds.split():
+            for i in range(count):
+                c = up(book[min(int(i * step // 2), len(book) - 1)])
+                self.P[k].add(self.T(bar, beat) + i * step, step, [c[pattern[i % len(pattern)]] + 12 * oct], **(first if i == 0 else {}))
+
+    def cells(self, kind, bar, beat, until, period, book, oct=0, size=3, step=.5, **first):
+        """The figure of life: three short rising notes, again every `period` steps up to the bar `until`; book: {bar: 'A4 D5 E5'}."""
+        q, end, new = self.T(bar, beat), self.T(until + 1), True
+        while q < end:
+            for i in range(size):
+                at = q + i * step
+                if at + step > end: break
+                self.P[kind].add(at, step, [up(book[int(at // self.beats) + 1])[i] + 12 * oct], **(first if new else {})); new = False
+            q += period * step
+
+    def score(self):
+        parts = [p for p in self.P.values() if p.events]
+        for p in parts:
+            p.events.sort(key=lambda e: e.start)
+            close = None                                       # a hairpin that is still open ends where the next dynamic or hairpin begins
+            for a, e in zip([None] + p.events, p.events):
+                if close and (e.attrs.get('dyn') or e.attrs.get('wedge')):
+                    a.attrs['wedge_end'] = True; close = None; self.closed = getattr(self, 'closed', 0) + 1
+                if e.attrs.get('wedge') in ('<', '>'): close = e
+                if e.attrs.get('wedge_end'): close = None
+        return Score(self.title, [(self.beats, 4)] * self.bars, [(0, self.bpm)], parts, self.flats)
+
+    def problems(self):
+        total, bad = self.bars * self.beats, []
+        bar = lambda q: round(float(q) / self.beats + 1, 3)
+        for k, p in self.P.items():
+            evs = sorted(p.events, key=lambda e: e.start)
+            for a, b in zip(evs, evs[1:]):
+                if b.start < a.start + a.dur:
+                    bad.append((k, 'overlap', bar(a.start), bar(b.start)))
+            if evs and evs[-1].start + evs[-1].dur > total:
+                bad.append((k, 'past the end'))
+            for e in evs:
+                for x in e.pitches:
+                    if k in RANGE and not RANGE[k][0] <= x <= RANGE[k][1]:
+                        bad.append((k, 'range', x, bar(e.start)))
+        return bad

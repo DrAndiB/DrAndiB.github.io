@@ -1,0 +1,9 @@
+out/
+*-out/
+*.wav
+*.mp3
+*.mid
+*.mscz
+*.musicxml
+*.log
+__pycache__/
