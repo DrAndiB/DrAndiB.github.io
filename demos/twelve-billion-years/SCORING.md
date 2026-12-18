@@ -1,5 +1,7 @@
 # Twelve billion years: brief for the score
 
+> Status, 18 December 2026: the film has its score (five files in `music/`) and has since been through three rounds of picture changes. This brief is the original handoff of 17 December and is kept for reference: its line numbers, timings and the remark that the film is silent are out of date. Current state and open points are in `SCORE-NOTES.md`; current times are in `CUES.md`.
+
 Written on 17 December 2026 as a handoff from the chat in which the film was built to a Claude Code session on Andreas's computer (Windows, MuseScore 4 installed).
 
 ## What this is

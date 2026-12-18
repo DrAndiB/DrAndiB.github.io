@@ -18,9 +18,18 @@ let saved = {};
 try { saved = JSON.parse(localStorage.getItem('tby-texts') || '{}') || {}; } catch (e) { saved = {}; }
 const EV = TEXTS.events.map(e => Object.assign({}, e, saved[e.id] || {}));
 const N = EV.length;
-const DUR = [26,36,30,30,44,26,34,32,25,25,24,24,24,30,30,36,22,26,28,42,40];
+/* The score is master: a bar lasts 4 seconds throughout, every event is a whole number of bars, and the hard impacts fall on a bar line. */
+const DUR = [28,36,32,32,44,28,36,32,28,28,24,24,24,32,32,36,24,28,28,44,40];
 const CUM = [0]; DUR.forEach(d => CUM.push(CUM[CUM.length-1] + d));
 const TOTAL = CUM[N];
+
+/* Inside an event everything is placed at a fraction p of the picture. BEATS pins some of those fractions to a time of the score:
+   [p, seconds after the event begins]; between the pins the picture runs evenly. timeOf gives the time at which a fraction is reached. */
+const BEATS = { 1:[[.46,16]], 2:[[.30,9],[.66,20]], 3:[[.52,16],[.665,20]], 4:[[.30,13],[.37,16]], 5:[[.33,10],[.40,12]], 6:[[.46,16],[.76,28]],
+  13:[[.46,15]], 14:[[.36,12]], 19:[[.56,24],[.75,32]], 20:[[.165,8],[.45,18]] };
+const PINS = DUR.map((D,e) => [[0,0], ...(BEATS[e] || []).map(([p,t]) => [p,t/D]), [1,1]]);
+const bend = (L, x, a, b) => { let i = 0; while (i < L.length-2 && x >= L[i+1][a]) i++; const A = L[i], B = L[i+1]; return A[b] + (x-A[a])/(B[a]-A[a])*(B[b]-A[b]); };
+const timeOf = (e, p) => CUM[e] + bend(PINS[e], p, 0, 1)*DUR[e];
 
 /* ---------- helpers ---------- */
 const clamp = (x,a,b) => Math.min(b, Math.max(a, x));
@@ -41,7 +50,7 @@ const rnd = () => { seed = (seed*1664525 + 1013904223) >>> 0; return seed/429496
 const gauss = () => { let u=0; for (let i=0;i<4;i++) u += rnd(); return (u-2)/0.577; };
 const col = (r,g,b) => ({value:new THREE.Color().setRGB(r,g,b,SRGB)});
 const setC = (u,a,k=1) => { u.value.setRGB(a[0],a[1],a[2],SRGB); if (k !== 1) u.value.multiplyScalar(k); };
-function locate(tt){ let e = N-1; for (let i=0;i<N;i++) if (tt < CUM[i+1]) { e = i; break; } const p = clamp((tt-CUM[e])/DUR[e],0,0.99995); return {e, p, s:e+p}; }
+function locate(tt){ let e = N-1; for (let i=0;i<N;i++) if (tt < CUM[i+1]) { e = i; break; } const u = clamp((tt-CUM[e])/DUR[e],0,0.99995), p = bend(PINS[e], u, 1, 0); return {e, p, s:e+p, t:u*DUR[e]}; }
 
 /* ---------- renderer and post-processing ---------- */
 const canvas = $('gl');
@@ -108,11 +117,15 @@ const jobsTotal = jobs.length;
 
 /* ---------- materials ---------- */
 const ID3 = new THREE.Matrix3();
+/* Today's Earth for the two events that show it: NASA's Blue Marble, a land mask made from it, and NASA's night lights. Until they have loaded the invented continents stand in. */
+const REAL = {c:{value:DET.value}, d:{value:DET.value}, n:0, off14:0, off15:0};
+{ const tl = new THREE.TextureLoader(), big = !small && (navigator.deviceMemory || 8) >= 6, done = (slot, srgb) => t => { if (srgb) t.colorSpace = SRGB; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; slot.value = t; REAL.n++; };
+  tl.load('real/earth-'+(big ? '4k' : '2k')+'.jpg', done(REAL.c, true)); tl.load('real/earth-data.jpg', done(REAL.d, false)); }
 function rockyMat(o){
   const s = SURF[o.surf];
   const u = { uTime:U.time, uSunE:U.sunE, tDetA:DET, tH:s.H, tG:s.G, tCl:CLOUD,
     uSea:{value:0}, uLava:{value:0}, uIce:{value:0}, uVeg:{value:0}, uCloud:{value:0}, uHaze:{value:0}, uDust:{value:0}, uLights:{value:0}, uBio:{value:0},
-    uBump:{value:o.bump ?? .05}, uGK:{value:s.gk}, uSnow:{value:0}, uDustK:{value:1}, uRef:{value:o.ref ?? 0}, uBasin:{value:0}, uMare:{value:o.mare||0}, uRays:{value:o.rays||0}, uElev:{value:o.elev||.4}, uClMix:{value:.5}, uHeatAmt:{value:0}, uGlint:{value:1}, uFlowK:{value:o.flow||0},
+    uBump:{value:o.bump ?? .05}, uGK:{value:s.gk}, uSnow:{value:0}, uDustK:{value:1}, uRef:{value:o.ref ?? 0}, uBasin:{value:0}, uMare:{value:o.mare||0}, uRays:{value:o.rays||0}, uElev:{value:o.elev||.4}, uClMix:{value:.5}, uHeatAmt:{value:0}, uGlint:{value:1}, uFlowK:{value:o.flow||0}, uCr:{value:new THREE.Vector4(0,1,0,0)}, uCrK:{value:new V3()}, tReal:REAL.c, tRealD:REAL.d, uReal:{value:0}, uRealLon:{value:0},
     uLandA:col(...(o.a||[.4,.38,.36])), uLandB:col(...(o.b||[.6,.58,.55])), uSeaCol:col(.02,.09,.25), uHazeCol:col(.93,.82,.58), uVegA:col(.42,.47,.22), uVegB:col(.13,.26,.10),
     uBeta:{value:new V3()}, uAH:{value:o.ah||.012},
     uImp:{value:Array.from({length:8},()=>new THREE.Vector4(0,1,0,-1))}, uImpS:{value:new Float32Array(8).fill(.05)}, uHeat:{value:new THREE.Vector4(0,1,0,0)}, uDustF:{value:new THREE.Vector4(0,1,0,0)},
@@ -208,12 +221,18 @@ const theia = smallBody({surf:'mercury',a:[.3,.28,.26],b:[.5,.45,.4],bump:.07,el
 const striker = smallBody({surf:'moon',a:[.5,.56,.62],b:[.78,.83,.9],bump:.07,elev:.25});
 const moonlet = smallBody({surf:'moon',a:[.62,.64,.68],b:[.9,.92,.95],bump:.08,elev:.25});
 const phobos = smallBody({surf:'mercury',a:[.16,.15,.14],b:[.32,.29,.27],bump:.1,elev:.25});
+// Phobos is not a sphere: a lumpy body with one huge crater (Stickney) at one end
+{ const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = new V3(), c = new V3(.86,.3,.4).normalize();
+  for (let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).normalize(); const d = v.dot(c);
+    const r = 1+.16*Math.sin(v.x*2.3+1.1)*Math.sin(v.y*2.9+.4)+.12*Math.sin(v.z*3.7+v.x*2.1+2.)+.07*Math.sin(v.y*6.1+v.z*5.3)-.26*ss(.78,.97,d);
+    p.setXYZ(i, v.x*r, v.y*r, v.z*r); }
+  g.computeVertexNormals(); phobos.geometry = g; }
 const rock = smallBody({surf:'mercury',a:[.3,.28,.26],b:[.5,.46,.42],bump:.1,elev:.25});
 
 const satRingMat = ringMat({inner:1.24, outer:2.3, unit:3.0, c1:[.86,.78,.64], c2:[.62,.60,.60], gain:1.0});
 const satRingGeo = new THREE.RingGeometry(3.0*1.24, 3.0*2.3, 200, 1); satRingGeo.rotateX(-Math.PI/2);
 const satRing = new THREE.Mesh(satRingGeo, satRingMat); SA.tilt.add(satRing);
-const marsRingMat = ringMat({inner:1.62, outer:1.98, unit:.6, c1:[.46,.40,.35], c2:[.36,.32,.30], gain:.9, op:.5});
+const marsRingMat = ringMat({inner:1.62, outer:1.98, unit:.6, c1:[.70,.61,.52], c2:[.52,.46,.41], gain:1.8, op:.85});
 const marsRingGeo = new THREE.RingGeometry(.6*1.62, .6*1.98, 160, 1); marsRingGeo.rotateX(-Math.PI/2);
 const marsRing = new THREE.Mesh(marsRingGeo, marsRingMat); M.tilt.add(marsRing);
 
@@ -223,7 +242,7 @@ UR.tilt.add(new THREE.Line(axisGeo, axisMat));
 const eq = new THREE.LineLoop(circleGeo, axisMat); eq.scale.setScalar(1.9*1.6); UR.tilt.add(eq);
 // ghost orbits: where the giants started, shown while they migrate
 const ghostMat = new THREE.LineDashedMaterial({color:0xffc27a, transparent:true, opacity:0, depthWrite:false, dashSize:1.6, gapSize:1.6});
-const ghosts = [43,50,60,66].map(r => { const l = new THREE.LineLoop(circleGeo.clone(), ghostMat); l.geometry.scale(r,1,r); l.computeLineDistances(); scene.add(l); return l; });
+const ghosts = [43,50,57,63].map(r => { const l = new THREE.LineLoop(circleGeo.clone(), ghostMat); l.geometry.scale(r,1,r); l.computeLineDistances(); scene.add(l); return l; });
 
 /* ---------- particle systems ---------- */
 const ND = small ? 19000 : 30000;
@@ -312,6 +331,7 @@ void main(){
   else if(type<1.5) a *= mix(1.0,step(rn,0.4),uThin);
   else a *= mix(1.0,step(aB.x,300.0),smoothstep(.6,1.,sc));
   float hot = type>1.5 ? sin(3.14159*sc) : 0.;
+  if(type>1.5 && aB.x<40.){ a *= 1.-smoothstep(.86,1.,sc); hot += 2.5*smoothstep(.62,.84,sc)*(1.-smoothstep(.86,1.,sc)); }   // those thrown inwards do not pile up near the Sun: each ends in a flash
   vCol = vec4((type>1.5 ? vec3(0.45,0.60,0.95) : vec3(0.85,0.62,0.42))*(1.+7.*hot)+vec3(1.,.9,.8)*hot*1.5, a);
 }`, '1.4');
 (function(){
@@ -365,9 +385,14 @@ void main(){ float r = mix(1.1,aP.x,uSpread); float a = aP.y+uTime*2.2*pow(aP.x,
   points(n, {aP:[a,4]}, debrisMat, E.g); })();
 
 const debrisVS = debrisMat.vertexShader;
+const mdebMat = ptsMat({uOpacity:{value:0}, uSpread:{value:1}, uHeat:{value:1}}, debrisVS, '1.6');   // the swarm that gathers into Mercury, and later its stripped mantle
+const mdeb = (function(){ let sd = 7; const r = () => (sd = (sd*16807)%2147483647)/2147483647, n = small ? 2200 : 3600, a = new Float32Array(n*4);   // its own random numbers, so nothing else in the film shifts
+  for (let i=0;i<n;i++) a.set([1.5+Math.pow(r(),1.2)*5.5, r()*6.283, (r()+r()+r()-1.5)*0.12, 0.3+r()], i*4); return points(n, {aP:[a,4]}, mdebMat, planets.mercury.g); })();
 const jdiskMat = ptsMat({uOpacity:{value:0}, uSpread:{value:1}, uHeat:{value:1}}, debrisVS, '1.6');
 const jdisk = (function(){ const n = small ? 2600 : 4200, a = new Float32Array(n*4); for (let i=0;i<n;i++) a.set([1.35+Math.pow(rnd(),1.3)*2.6, rnd()*6.283, gauss()*0.035, 0.3+rnd()], i*4);
   return points(n, {aP:[a,4]}, jdiskMat, JU.g); })();
+const jmoons = [1.9,2.45,3.05,3.75].map((r,i) => { const m = spriteMat(); m.uniforms.uCol.value.set(2.6,1.9,1.2); const o = new THREE.Mesh(quad, m); o.visible = false; scene.add(o); return {o, m, r, ph:i*2.1+.4}; });   // the four large moons condense out of Jupiter's own disk
+const washes = ['earth','mars','jupiter','saturn','uranus'].map(nm => { const m = spriteMat(); m.uniforms.uCol.value.set(1.3,1.9,2.2); const o = new THREE.Mesh(quad, m); o.visible = false; scene.add(o); return {o, m, nm}; });   // the glow on each planet as the Sun's cast-off shell passes over it
 const streamMat = ptsMat({uOpacity:{value:0}, uRp:{value:1}}, `
 attribute vec4 aS; uniform float uTime,uPix,uOpacity,uRp; varying vec4 vCol;
 void main(){ float u = fract(aS.y+uTime*.07); float r = mix(18.,uRp*1.03,pow(u,.75)); float a = aS.x*3.14159-2.5*log(r/18.)+aS.z*.35*(1.-u);
@@ -412,8 +437,11 @@ const stGeo = new THREE.BufferGeometry(); stGeo.setAttribute('position', new THR
 const streaks = new THREE.LineSegments(stGeo, new THREE.LineBasicMaterial({vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); streaks.frustumCulled = false; scene.add(streaks);
 
 // Sputnik
+const SPUT_AZ = 148;   // the launch site, in degrees round from the noon point: just on the night side, as on the night of 4 October 1957
 const sputMat = spriteMat(); sputMat.uniforms.uCol.value.set(3,2.9,2.6);
 const sput = new THREE.Mesh(quad, sputMat); sput.scale.setScalar(0.1); scene.add(sput);
+const padMat = spriteMat(); padMat.uniforms.uCol.value.set(2.8,2.3,1.6);   // the light at the launch site
+const pad = new THREE.Mesh(quad, padMat); pad.scale.setScalar(0.055); pad.visible = false; scene.add(pad);
 const TRAIL = 90; const trailPos = new Float32Array(TRAIL*3), trailCol = new Float32Array(TRAIL*3);
 const trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos,3)); trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol,3));
 const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); trail.frustumCulled = false; scene.add(trail);
@@ -436,13 +464,13 @@ const K = {
   lum: tr([[1,.4],[1.5,1],[17,1],[18,1.1],[19.1,1.15],[19.75,1.7],[20.12,1.7],[20.35,.5],[21,.2]]),
   expand: tr([[19.2,1],[19.75,1.2],[20.3,1.85]]),
   warpT: tr([[6.05,1],[6.2,5],[6.8,5],[6.95,1]]),
-  aJ: tr([[6.15,43],[6.85,40]]), aS: tr([[6.15,50],[6.85,55]]), aU: tr([[6.15,60],[6.85,70]]), aN: tr([[6.15,66],[6.85,84]]),
+  aJ: tr([[6.15,43],[6.85,40]]), aS: tr([[6.15,50],[6.85,55]]), aU: tr([[6.15,63],[6.45,64.5],[6.85,70]]), aN: tr([[6.15,57],[6.42,67],[6.85,84]]),   // in about half the Nice-model runs Neptune starts inside Uranus
   ghost: tr([[6.0,0],[6.08,.55],[6.9,.55],[7,0]]),
   vis: { jupiter:s => s < 2.3 ? 0 : lerp(.26,1,ss(2.3,2.64,s)), saturn:tr([[2.9,0],[3.2,1]]), uranus:tr([[3.0,0],[3.3,1]]), neptune:tr([[3.05,0],[3.35,1]]),
          mercury:tr([[2.96,0],[3.0,1]]), venus:tr([[3.1,0],[3.45,1]]), earth:tr([[3.0,0],[3.35,1]]), mars:tr([[3.15,0],[3.5,1]]) },
   gasGlow: tr([[3,1],[4.6,0]]), jGlow: tr([[2.3,2.0],[2.64,1.0],[3.0,.7],[4.0,0]]),
   beltA: tr([[2.6,0],[3.1,.85],[19.3,.85],[20.3,.5]]), sweep: tr([[3.0,0],[3.9,1]]), scatter: tr([[6.15,0],[6.9,1]]),
-  uTilt: tr([[5.4,0],[5.62,1.12],[5.78,.96],[5.92,1]]), axisA: tr([[5.02,0],[5.15,.5],[5.95,.5],[6.1,0]]),
+  uTilt: tr([[5.24,0],[5.70,1.08],[5.80,.97],[5.9,1]]), axisA: tr([[5.02,0],[5.1,.85],[5.95,.85],[6.1,0]]),
   moonVis: tr([[4.66,0],[4.97,1]]), moonR: tr([[4.6,2.1],[8,2.4],[17,3.0],[18,3.15],[19,3.8],[19.6,4.06]]),   // it recedes: by the red giant about 40% wider than in 1957
   satRing: tr([[13.62,0],[13.82,1],[19.2,1],[19.7,0]]), satGrow: tr([[13.6,.25],[13.97,1]]),
   marsRing: tr([[16.6,0],[16.8,1],[17.2,1],[17.6,0]]), marsGrow: tr([[16.6,.3],[16.95,1]]),
@@ -499,11 +527,11 @@ const SHOTS = [
   [{p:0,k:'wide',d:[300,185],az:[20,50],el:[22,15]}],
   [{p:0,k:'wide',d:[185,58],az:[50,82],el:[15,9]},{p:.52,k:'wide',d:[58,120],az:[82,112],el:[9,30]}],
   [{p:0,k:'body',b:'jupiter',d:[6.2,4.4],az:[60,46],el:[8,5],disk:1},{p:.30,cut:1,k:'body',b:'jupiter',d:[19,13],az:[50,30],el:[30,20],disk:1,pf:1.4},{p:.66,cut:1,k:'wide',d:[112,150],az:[-24,-6],el:[46,56],azOf:'jupiter',labels:1}],
-  [{p:0,k:'body',b:'mercury',d:[2.7,2.0],az:[74,44],el:[10,6],belt:1,disk:1},{p:.52,cut:1,k:'body',b:'mercury',d:[2.1,3.4],az:[126,98],el:[5,12],belt:1,disk:1}],
-  [{p:0,k:'body',b:'earth',d:[17,12],az:[62,50],el:[9,7]},{p:.30,cut:1,k:'body',b:'earth',d:[6.8,5.6],az:[36,30],el:[6,4]},{p:.50,k:'body',b:'earth',d:[5.6,15],az:[30,6],el:[4,24]}],
-  [{p:0,k:'body',b:'uranus',d:[26,17],az:[52,44],el:[14,11],pf:1.3},{p:.33,cut:1,k:'body',b:'uranus',d:[10.5,9.5],az:[28,24],el:[8,7],pf:1.3},{p:.56,k:'body',b:'uranus',d:[9.5,15],az:[24,62],el:[7,22],pf:1.3}],
+  [{p:0,k:'body',b:'mercury',d:[4.6,2.2],az:[74,44],el:[16,7],belt:1,disk:1},{p:.52,cut:1,k:'body',b:'mercury',d:[2.1,3.4],az:[126,98],el:[5,12],belt:1,disk:1}],
+  [{p:0,k:'body',b:'earth',chase:1,d:[5.6,3.5],az:[32,24],el:[11,8],lk:.85},{p:.31,cut:1,k:'body',b:'earth',d:[6.8,5.6],az:[36,30],el:[6,4]},{p:.50,k:'body',b:'earth',d:[5.6,15],az:[30,6],el:[4,24]}],
+  [{p:0,k:'body',b:'uranus',abs:1,d:[24,12.5],az:[104,92],el:[10,6],pf:1.3},{p:.30,k:'body',b:'uranus',abs:1,d:[12.5,11],az:[92,88],el:[6,6],pf:1.3},{p:.78,k:'body',b:'uranus',abs:1,d:[11,30],az:[88,58],el:[6,24],pf:1.3,orbits:.5}],
   [{p:0,k:'wide',d:[150,215],az:[165,186],el:[64,50],orbits:.55,labels:1},{p:.46,cut:1,k:'body',b:'neptune',d:[15,9],az:[76,44],el:[9,5],pf:1.3,belt:1},{p:.76,cut:1,k:'wide',d:[255,300],az:[200,216],el:[36,32],orbits:.4,labels:1}],
-  [{p:0,k:'body',b:'earth',d:[5.6,4.4],az:[64,50],el:[12,8]},{p:.5,k:'body',b:'earth',d:[4.4,3.5],az:[50,30],el:[8,4]}],
+  [{p:0,k:'body',b:'earth',d:[5.6,4.6],az:[64,54],el:[12,9]},{p:.36,cut:1,k:'body',b:'earth',site:'crater',d:[2.05,1.72],az:[-15,-8],el:[13,9]}],
   [{p:0,k:'body',b:'mars',d:[3.6,2.9],az:[52,34],el:[10,14]}],
   [{p:0,k:'body',b:'venus',d:[4.8,4.0],az:[54,38],el:[10,6]}],
   [{p:0,k:'body',b:'earth',d:[4.2,3.5],az:[42,26],el:[4,10]}],
@@ -515,11 +543,11 @@ const SHOTS = [
   [{p:0,k:'body',b:'mars',d:[4.0,3.2],az:[54,36],el:[22,16],frame:'ring'}],
   [{p:0,k:'body',b:'earth',d:[4.6,4.0],az:[48,32],el:[8,12]}],
   [{p:0,k:'sky'}],
-  [{p:0,k:'wide',d:[70,108],az:[200,226],el:[17,22],orbits:.32,labels:1},{p:.56,cut:1,k:'body',b:'earth',d:[7.5,5.2],az:[196,170],el:[5,9],sunK:1}],
+  [{p:0,k:'wide',d:[70,108],az:[200,226],el:[17,22],orbits:.32,labels:1},{p:.40,cut:1,k:'body',b:'venus',d:[7.2,4.6],az:[204,172],el:[5,10],sunK:1},{p:.66,cut:1,k:'body',b:'earth',d:[7.0,5.2],az:[190,170],el:[6,9],sunK:1}],
   [{p:0,k:'wide',d:[100,170],az:[235,256],el:[24,30],orbits:.25,labels:1},{p:.45,k:'wide',d:[170,440],az:[256,286],el:[30,36],orbits:.25,labels:1}],
 ];
 /* when each sentence of an event's text comes up in the tour, as a fraction of the event; without an entry the sentences share the time by length */
-const SYNC = { 0:[.16,.42], 1:[.13,.38,.70], 2:[.15,.34,.68], 3:[.15,.36,.62], 4:[.11,.40,.58], 5:[.17,.46,.72], 6:[.13,.36,.66], 12:[.19,.56,.80], 14:[.15,.42,.76], 19:[.11,.36,.62], 20:[.12,.40,.70] };
+const SYNC = { 0:[.16,.42], 1:[.13,.3934,.7085], 2:[.15,.34,.68], 3:[.15,.36,.625], 4:[.11,.406,.5842], 5:[.17,.46,.72], 6:[.13,.36,.66], 12:[.19,.56,.80], 14:[.15,.42,.76], 19:[.11,.36,.67], 20:[.10,.393,.70] };
 const UP = new V3(0,1,0), ORIGIN = new V3();
 const user = {yaw:0, pitch:0, zoom:1};
 let portrait = false;
@@ -544,9 +572,18 @@ function shotPose(e, p, out){
     out.look.copy(ORIGIN);
   } else {
     const P = planets[sh.b].g.position;
+    if (sh.site) {   // low over one place on the surface, turning with the planet
+      quatAt(sh.b, CUM[e]+p*DUR[e], _qt); _a.copy(SITE[sh.site]).applyQuaternion(_qt); _b.copy(UP).cross(_a).normalize(); _c.copy(_a).cross(_b);
+      out.focus.copy(P); out.look.copy(P).addScaledVector(_a, planets[sh.b].R*.98);
+      out.pos.copy(_a).addScaledVector(_b, Math.tan(az)).addScaledVector(_c, Math.tan(el)).normalize().multiplyScalar(d*planets[sh.b].R).add(P); return sh; }
+    if (sh.chase) {   // behind Theia, looking past it at Earth
+      theiaAt(CUM[e]+p*DUR[e], out.look); _a.copy(out.look).sub(P).normalize(); _b.copy(UP).cross(_a).normalize(); _c.copy(_a).cross(_b);
+      out.focus.copy(P); out.pos.copy(out.look).addScaledVector(_a, d*Math.cos(el)*Math.cos(az)).addScaledVector(_b, d*Math.cos(el)*Math.sin(az)).addScaledVector(_c, d*Math.sin(el));
+      out.look.lerp(P, sh.lk || .7); return sh; }
     _a.copy(P).multiplyScalar(-1).normalize(); _c.copy(UP);
     if (sh.frame === 'ring') { const tl = planets[sh.b].tilt.rotation.z; _c.set(-Math.sin(tl), Math.cos(tl), 0); _a.addScaledVector(_c, -_a.dot(_c)).normalize(); }
     _b.copy(_c).cross(_a).normalize();
+    if (sh.abs) { _a.set(1,0,0); _b.set(0,0,P.z < 0 ? 1 : -1); }   // a fixed side view from the sunlit side, square to the plane in which Uranus tips
     out.focus.copy(P);
     out.pos.copy(P).addScaledVector(_a, d*Math.cos(el)*Math.cos(az)).addScaledVector(_b, d*Math.cos(el)*Math.sin(az)).addScaledVector(_c, d*Math.sin(el));
     out.look.copy(P);
@@ -571,23 +608,34 @@ function dirAround(name, T, azDeg, upK, out){ posAt(name, T, tmp); _a.copy(tmp).
   return out.copy(_a).multiplyScalar(Math.cos(azDeg*DEG)).addScaledVector(_b, Math.sin(azDeg*DEG)).addScaledVector(UP, upK).normalize(); }
 /* the surface point (in the body's own frame) that faces a given world direction at time T */
 function siteAt(name, T, azDeg, upK, out){ dirAround(name, T, azDeg, upK, out); quatAt(name, T, qA).invert(); return out.applyQuaternion(qA); }
-const SITE = { theia:new V3(), uranus:new V3(), chix:new V3() };
-const T_THEIA = CUM[4]+0.37*DUR[4], T_UR = CUM[5]+0.40*DUR[5], T_CHIX = CUM[14]+0.36*DUR[14], T_MERC = CUM[3]+0.665*DUR[3];
+const SITE = { theia:new V3(), uranus:new V3(), chix:new V3() }, CR_AZ = (window.__TBY_Q && window.__TBY_Q.crAz) ?? -40, CR_UP = (window.__TBY_Q && window.__TBY_Q.crUp) ?? .3, CR_R = .1;
+const T_SUN = timeOf(1,.46), T_MERC = timeOf(3,.665), T_THEIA = timeOf(4,.37), T_UR = timeOf(5,.22), T_SAT = timeOf(13,.46), T_CHIX = timeOf(14,.36), T_PHO = timeOf(16,.5), T_SHED = timeOf(20,.165), T_CR = timeOf(7,.44);
 siteAt('earth', T_THEIA, -34, .12, SITE.theia); siteAt('uranus', T_UR, -40, .35, SITE.uranus); siteAt('earth', T_CHIX, 14, .32, SITE.chix);
 SITE.merc = new V3(); siteAt('mercury', T_MERC, 104, .2, SITE.merc);
+/* On the real map the Chicxulub impact lands on Yucatan and Sputnik rises from Baikonur: each site keeps the place it had in the frame and takes its true latitude; the map is turned to fit. */
+/* when the swelling Sun reaches Mercury and Venus */
+const swallowT = nm => { for (let T=CUM[19]; T<CUM[20]; T+=.05) { const s = locate(T).s, sE = Math.min(s,19.75); if (ss(K.sunR(sE), K.sunR(sE)*1.12, semiMajor(nm,sE)) < .5) return T; } return CUM[20]; }, T_SWM = swallowT('mercury'), T_SWV = swallowT('venus');
+const T_LIFT = CUM[15]+4, LL = (lat, phi, out) => out.set(-Math.cos(phi)*Math.cos(lat*DEG), Math.sin(lat*DEG), Math.sin(phi)*Math.cos(lat*DEG));
+{ const phi = Math.atan2(SITE.chix.z, -SITE.chix.x); LL(21.3, phi, SITE.chix); REAL.off14 = (-89.5+180)/360-phi/(2*Math.PI); }
+SITE.baik = new V3(); siteAt('earth', T_LIFT, SPUT_AZ, .12, SITE.baik); { const phi = Math.atan2(SITE.baik.z, -SITE.baik.x); LL(45.9, phi, SITE.baik); REAL.off15 = (63.3+180)/360-phi/(2*Math.PI); }
+SITE.crater = new V3(); siteAt('earth', T_CR, CR_AZ, CR_UP, SITE.crater);   // the one impact of the bombardment that is watched from close by
+/* Theia's path, as a function of time: the camera rides along behind it */
+const _qt = new THREE.Quaternion(), _tw = new V3(), _ts = new V3();
+function theiaAt(T, out){ const u = clamp((T_THEIA-T)/(T_THEIA-CUM[4]), 0, 1); quatAt('earth', T, _qt); _tw.copy(SITE.theia).applyQuaternion(_qt); _ts.copy(UP).cross(_tw).normalize();
+  return out.copy(E.g.position).addScaledVector(_tw, 1.35+u*u*26+u*3).addScaledVector(_ts, u*u*9); }
 /* scheduled small impacts: the growing core of Jupiter, the young Mercury, Earth before Theia and during the bombardment */
 const HITS = {earth:[], mercury:[], core:[]};
-(function(){ const add = (body, T, az, up, size) => { const d = new V3(); if (body === 'core') dirAround('jupiter', T, az, up, d); else siteAt(body, T, az, up, d); HITS[body].push({T, d, size}); };
+(function(){ const add = (body, T, az, up, size, skip) => { const d = new V3(); if (body === 'core') dirAround('jupiter', T, az, up, d); else siteAt(body, T, az, up, d); if (!skip) HITS[body].push({T, d, size}); };
   for (let i=0;i<10;i++) add('core', CUM[2]+(.03+.026*i)*DUR[2]+rnd()*.3, 50+(rnd()-.5)*120, (rnd()-.5)*1.2, .03+rnd()*.04);
-  for (let i=0;i<13;i++) add('mercury', CUM[3]+(.04+.037*i)*DUR[3]+rnd()*.4, 58+(rnd()-.5)*120, (rnd()-.5)*1.2, .035+rnd()*.06);
-  for (let i=0;i<6;i++) add('earth', CUM[4]+(.03+.042*i)*DUR[4]+rnd()*.4, 55+(rnd()-.5)*100, (rnd()-.5)*1.1, .03+rnd()*.05);
-  for (let i=0;i<17;i++) add('earth', CUM[7]+(.05+.045*i)*DUR[7]+rnd()*.5, 40+(rnd()-.5)*120, (rnd()-.5)*1.3, .018+rnd()*rnd()*.07);
+  for (let i=0;i<13;i++) add('mercury', CUM[3]+(.04+.037*i)*DUR[3]+rnd()*.4, 58+(rnd()-.5)*120, (rnd()-.5)*1.2, .035+rnd()*.06, i < 6 || i % 3 !== 0);   // only three of them remain: the weight is on the gathering swarm and the one late impact
+  for (let i=0;i<6;i++) add('earth', CUM[4]+(.03+.042*i)*DUR[4]+rnd()*.4, 55+(rnd()-.5)*100, (rnd()-.5)*1.1, .03+rnd()*.05, true);   // skipped: this event belongs to the one big impact
+  for (let i=0;i<17;i++) add('earth', CUM[7]+(.05+.045*i)*DUR[7]+rnd()*.5, 40+(rnd()-.5)*120, (rnd()-.5)*1.3, .018+rnd()*rnd()*.07, i > 6);   // the later ones are skipped: from then on the film watches one impact from close by
   for (const k in HITS) HITS[k].sort((a,b) => a.T-b.T); })();
 
 function setCloudRot(u, t){ m4.makeRotationY(t*0.004); u.uClRot.value.setFromMatrix4(m4); m4.makeRotationFromEuler(new THREE.Euler(0.4, -t*0.006+2.1, 0.3)); u.uClRot2.value.setFromMatrix4(m4); u.uClMix.value = .5+.5*Math.sin(t*.03); }
-let flashAmt = 0;
+let flashAmt = 0, mercR = .42;
 function applyState(T, t){
-  const {e, p, s} = locate(T), tEv = p*DUR[e];
+  const {e, p, s, t:tEv} = locate(T);
   // Sun
   const sr = K.sunR(s);
   const shS = shotAt(e, p).sh, wideS = shS.k === 'wide', sunK = shS.sunK || (wideS || s < 3.0 ? 1 : .34), dimK = 1;
@@ -596,7 +644,7 @@ function applyState(T, t){
   const sc = K.sunCol(s); setC(sunMat.uniforms.uCol, sc);
   sunMat.uniforms.uBright.value = K.sunBright(s)*dimK; sunMat.uniforms.uCell.value = K.sunCell(s);
   glow.scale.setScalar(Math.max(sr,0.3)*K.glowK(s)*sunK); setC(glowMat.uniforms.uCol, sc); glowMat.uniforms.uAlpha.value = K.glowA(s)*dimK; glowMat.uniforms.uStreak.value = 1;
-  glow.quaternion.copy(camera.quaternion); flash.quaternion.copy(camera.quaternion); sput.quaternion.copy(camera.quaternion);
+  glow.quaternion.copy(camera.quaternion); flash.quaternion.copy(camera.quaternion); sput.quaternion.copy(camera.quaternion); pad.quaternion.copy(camera.quaternion); for (const j of jmoons) j.o.quaternion.copy(camera.quaternion); for (const w of washes) w.o.quaternion.copy(camera.quaternion);
   U.sunE.value.setRGB(lerp(1,sc[0],.55), lerp(1,sc[1],.55), lerp(1,sc[2],.55), SRGB).multiplyScalar(2.0*K.lum(s));
 
   // particles
@@ -606,7 +654,7 @@ function applyState(T, t){
   { const u = e === 0 ? tEv : 99, w = u > 2.5 && u < 16 ? 230-(u-2.5)*38 : -999; diskMat.uniforms.uWave.value.set(SN_DIR.x,SN_DIR.y,SN_DIR.z,w); gasU.uWave.value.copy(diskMat.uniforms.uWave.value);
     const a = e === 0 ? ss(1.2,2.6,u)*(.25+7*Math.exp(-Math.max(u-2.6,0)*.45)) : (s < 1.4 ? .25*(1-ss(1,1.4,s)) : 0); snMat.uniforms.uAlpha.value = a*1.6; snMat.uniforms.uStreak.value = 1; sn.visible = a > .003; sn.scale.setScalar(170+160*ss(1.2,9,u)); setC(snMat.uniforms.uCol,[.8,.9,1]); sn.quaternion.copy(camera.quaternion); }
   diskMat.uniforms.uClearR.value = K.clearR(s); diskMat.uniforms.uSize.value = K.diskSize(s); diskMat.uniforms.uGain.value = K.diskGain(s);
-  const ign = (s-1.46)*DUR[1]; diskMat.uniforms.uShock.value = ign > 0 && ign < 14 ? 4+ign*22 : -1;
+  const ign = T-T_SUN; diskMat.uniforms.uShock.value = ign > 0 && ign < 14 ? 4+ign*22 : -1;
   jetMat.uniforms.uOpacity.value = K.jets(s);
   beltMat.uniforms.uOpacity.value = K.beltA(s)*beltK; beltMat.uniforms.uSweep.value = K.sweep(s); beltMat.uniforms.uScatter.value = K.scatter(s);
   beltMat.uniforms.uThin.value = K.scatter(s); beltMat.uniforms.uExpand.value = K.expand(s); beltMat.uniforms.uOrb.value = tableAt(beltTable, T);
@@ -629,6 +677,8 @@ function applyState(T, t){
     pl.orbit.scale.setScalar(a); pl.orbit.material.opacity = orbitsA*Math.min(1,v); pl.orbit.visible = pl.orbit.material.opacity > 0.004;
     if (pl.atmoMesh) pl.atmoMesh.scale.setScalar(pl.R*pl.shell*Math.max(v,0.002)*far);
   }
+  for (const w of washes) { const pl = planets[w.nm], x = e === 20 ? K.nebR(s)-semiMajor(w.nm, s) : -99, a = x < 0 ? Math.exp(-x*x/9) : Math.exp(-x/16), R = Math.max(pl.R, 1.6);   // quick to rise as the front arrives, slow to fade
+    w.o.visible = a > .01 && pl.g.visible; if (w.o.visible) { tmp.copy(camera.position).sub(pl.g.position).normalize(); w.o.position.copy(pl.g.position).addScaledVector(tmp, pl.R*1.4); w.o.scale.setScalar(R*(7+7*ss(0,24,x))); w.m.uniforms.uAlpha.value = 1.3*a; } }   // in front of the planet, so the planet itself does not hide it
   const gg = K.gasGlow(s); JU.u.uGlow.value = K.jGlow(s); SA.u.uGlow.value = gg*1.4; UR.u.uGlow.value = gg; NE.u.uGlow.value = gg;
   axisMat.opacity = K.axisA(s);
 
@@ -683,28 +733,55 @@ function applyState(T, t){
 
   // event staging
   let fA = 0, fS = 1; shake = 0; flashAmt = 0; flashMat.uniforms.uCol.value.setRGB(1,.85,.6); flashMat.uniforms.uStreak.value = 0;
-  theia.visible = striker.visible = moonlet.visible = phobos.visible = rock.visible = jcore.visible = false;
+  theia.visible = striker.visible = moonlet.visible = phobos.visible = rock.visible = jcore.visible = false; for (const j of jmoons) j.o.visible = false;
   jdiskMat.uniforms.uOpacity.value = 0; streamMat.uniforms.uOpacity.value = 0;
-  debrisMat.uniforms.uOpacity.value = 0; ejMat.uniforms.uOpacity.value = 0; satFrag.m.uniforms.uOpacity.value = 0; marsFrag.m.uniforms.uOpacity.value = 0;
-  if (e === 1) { const a = (s-1.46)*DUR[1]; if (a > 0) { flashAmt = .55*Math.exp(-a*2.2); shake = .5*Math.exp(-a*.9); } }
+  debrisMat.uniforms.uOpacity.value = 0; mdebMat.uniforms.uOpacity.value = 0; ejMat.uniforms.uOpacity.value = 0;
+  { const pm = planets.mercury, mk = ss(0,6,T-T_MERC), grow = e === 3 ? lerp(.3,1,ss(.02,.5,p)) : (s < 3 ? .3 : 1), dk = 1-.3*mk; mercR = .42*grow*(1-.1*mk);   // Mercury grows as the swarm gathers; after the late impact it is a little smaller and darker
+    pm.mesh.scale.setScalar(mercR*Math.max(pm.vis,.002)); umc.uLandA.value.setRGB(.34*dk,.32*dk,.31*dk,SRGB); umc.uLandB.value.setRGB(.56*dk,.53*dk,.5*dk,SRGB); } satFrag.m.uniforms.uOpacity.value = 0; marsFrag.m.uniforms.uOpacity.value = 0;
+  if (e === 1) { const a = T-T_SUN; if (a > 0) { flashAmt = .55*Math.exp(-a*2.2); shake = .5*Math.exp(-a*.9); } }
   if (e === 2) {   // Jupiter: a core gathers solids, then gas pours in along two spiral streams and a disk forms around the planet
     if (p < .3) { jcore.visible = true; jcore.position.copy(JU.g.position); jcore.scale.setScalar(.85*lerp(.6,1,ss(0,.3,p))); ucore.uLava.value = .5; shake = 0; for (const h of HITS.core) { const a = T-h.T; if (a > 0 && a < 1.5) shake = Math.max(shake, .25*Math.exp(-a*3)); } }
     else { const rp = JU.R*JU.vis; streamMat.uniforms.uRp.value = rp; streamMat.uniforms.uOpacity.value = .85*ss(.30,.36,p)*(1-ss(.60,.78,p));
+      for (const j of jmoons) { const k = ss(.47,.6,p)*(1-ss(.9,1,p)), a = j.ph+T*1.1*Math.pow(j.r,-1.5); j.o.visible = k > .003; j.m.uniforms.uAlpha.value = k*1.8; j.o.scale.setScalar(rp*(.1+.07*ss(.47,.66,p)));
+        tmp.set(Math.cos(a)*j.r*rp, 0, Math.sin(a)*j.r*rp); JU.tilt.localToWorld(tmp); j.o.position.copy(tmp); }
       jdisk.scale.setScalar(rp); jdiskMat.uniforms.uOpacity.value = .6*ss(.36,.5,p)*(1-ss(.88,1,p)); jdiskMat.uniforms.uSpread.value = 1; jdiskMat.uniforms.uHeat.value = 1-.6*ss(.6,1,p); }
   }
-  if (e === 3) {   // Mercury: one late, large impact on the side facing the camera
+  if (e === 3) {   // Mercury: a swarm gathers into the planet, then one late, large impact on the side facing the camera
+    { const a0 = T-T_MERC; mdeb.scale.setScalar(.42); mdebMat.uniforms.uHeat.value = a0 > 0 ? Math.exp(-a0*.18) : .55;
+      if (a0 <= 0) { mdebMat.uniforms.uSpread.value = 1-.86*ss(.02,.5,p); mdebMat.uniforms.uOpacity.value = .75*ss(0,.05,p)*(1-ss(.38,.56,p))*(.3+.7*mdebMat.uniforms.uSpread.value); }   // dimmer as it packs together, or the points add up to white
+      else { mdebMat.uniforms.uSpread.value = .12+.42*a0*Math.exp(-a0*.04); mdebMat.uniforms.uOpacity.value = .6*ss(.2,1.2,a0)*(1-ss(6,11.5,a0)); } }
     const age = T - T_MERC, pm = planets.mercury; quatAt('mercury', T, qA); const W = tmp2.copy(SITE.merc).applyQuaternion(qA);
     if (age < 0.15 && age > -7) { const u = -age/7; rock.visible = true; rock.scale.setScalar(.085*(1-ss(0,.15,age))); dirAround('mercury', T, 40, .5, tmp); rock.position.copy(pm.g.position).addScaledVector(W,.44).addScaledVector(tmp, u*u*6+u*1.5); rock.material.uniforms.uLava.value = .3; }
     if (age > 0) { umc.uHeat.value.set(SITE.merc.x, SITE.merc.y, SITE.merc.z, .12+Math.min(age*.3,1.5)); umc.uHeatAmt.value = 1.1*Math.exp(-age*.09);
       fA = 4*Math.exp(-age*1.0); fS = 1.4+age*.5; flash.position.copy(pm.g.position).addScaledVector(W,.43); flashMat.uniforms.uCol.value.setRGB(1,.82,.55);
       flashAmt = .55*Math.exp(-age*2.8); shake = 1.0*Math.exp(-age*.7);
-      ejecta.position.copy(pm.g.position); ejecta.quaternion.setFromUnitVectors(ZAX, W); ejMat.uniforms.uAge.value = age; ejMat.uniforms.uScale.value = .42; ejMat.uniforms.uSpeed.value = 1.3;
-      ejMat.uniforms.uOpacity.value = .6*(1-ss(7,13,age)); ejMat.uniforms.uColA.value.setRGB(1,.72,.4); ejMat.uniforms.uColB.value.setRGB(.6,.1,.02); }
+      ejecta.position.copy(pm.g.position); ejecta.quaternion.setFromUnitVectors(ZAX, W); ejMat.uniforms.uAge.value = age; ejMat.uniforms.uScale.value = .42; ejMat.uniforms.uSpeed.value = 1.8;
+      ejMat.uniforms.uOpacity.value = .8*(1-ss(7,13,age)); ejMat.uniforms.uColA.value.setRGB(1,.72,.4); ejMat.uniforms.uColB.value.setRGB(.6,.1,.02); }
+  }
+  if (e === 19) {   // the red giant swallows Mercury, far off, and Venus, seen from close by: it glows, its outer layers stream away, and it is gone in a flash
+    const am = T-T_SWM, av = T-T_SWV, vp = VN.g.position;
+    if (am > -.3 && am < 4) { const k = Math.max(am,0); fA = 3.2*ss(-.3,0,am)*Math.exp(-k*1.3); fS = 3+k*2.5; flash.position.copy(planets.mercury.g.position); flashMat.uniforms.uCol.value.setRGB(1,.7,.4); shake = .25*Math.exp(-k*1.2); }
+    if (shS.b === 'venus') { uv.uLava.value = Math.max(uv.uLava.value, 1.25*ss(-13,-4,av)); uv.uCloud.value *= 1-ss(-12,-5,av); uv.uHaze.value *= 1-ss(-12,-5,av);
+      const w = av+11; if (w > 0) { tmp.copy(vp).normalize(); ejecta.position.copy(vp); ejecta.quaternion.setFromUnitVectors(ZAX, tmp); ejMat.uniforms.uAge.value = w*.55; ejMat.uniforms.uScale.value = VN.R; ejMat.uniforms.uSpeed.value = .55;
+        ejMat.uniforms.uOpacity.value = .6*ss(0,2.5,w)*(1-ss(.5,3,av)); ejMat.uniforms.uColA.value.setRGB(1,.6,.3); ejMat.uniforms.uColB.value.setRGB(.8,.2,.05); }
+      if (av > -.4) { const k = Math.max(av,0); fA = 6*ss(-.4,0,av)*Math.exp(-k*.9); fS = 4+k*4; flash.position.copy(vp); flashMat.uniforms.uCol.value.setRGB(1,.72,.42); flashAmt = .5*ss(-.4,0,av)*Math.exp(-k*2.2); shake = .9*Math.exp(-k*.6); } }
+  }
+  ue.uReal.value = REAL.n >= 2 && (e === 14 || e === 15) ? 1 : 0; ue.uRealLon.value = e === 14 ? REAL.off14 : REAL.off15;
+  ue.uCr.value.w = 0; ue.uGlint.value = shS.site ? .03 : 1;   // from this close the Sun's glint off the sea would be a white blob
+  if (e === 7) {   // the bombardment, seen from close by: one large impact on land; its crater glows, cools and fills with water
+    const age = T - T_CR; quatAt('earth', T, qA); const W = tmp2.copy(SITE.crater).applyQuaternion(qA);
+    if (age < 0 && age > -5) { const u = -age/5; rock.visible = true; rock.scale.setScalar(.045); _b.copy(UP).cross(W).normalize(); rock.position.copy(E.g.position).addScaledVector(W, 1+u*u*3.2+u*.5).addScaledVector(_b, u*2.2).addScaledVector(UP, u*.8); rock.material.uniforms.uLava.value = .2+.8*ss(.5,0,u);
+      fA = 1.6*ss(.6,0,u); fS = .25; flash.position.copy(rock.position); flashMat.uniforms.uCol.value.setRGB(1,.85,.6); }
+    if (age > 0) { ue.uCr.value.set(SITE.crater.x, SITE.crater.y, SITE.crater.z, CR_R); ue.uCrK.value.set(ss(0,.5,age), Math.exp(-age*.15)*(1-ss(.58,.74,p)), ss(.7,.95,p));   // formed; molten, cold before the water comes; filled
+      fA = 3.2*Math.exp(-age*1.3); fS = .7+age*.25; flash.position.copy(E.g.position).addScaledVector(W,1.0); flashMat.uniforms.uCol.value.setRGB(1,.86,.6);
+      flashAmt = .7*Math.exp(-age*2.6); shake = 1.2*Math.exp(-age*.7);
+      ejecta.position.copy(E.g.position); ejecta.quaternion.setFromUnitVectors(ZAX, W); ejMat.uniforms.uAge.value = age; ejMat.uniforms.uScale.value = 1; ejMat.uniforms.uSpeed.value = .2;
+      ejMat.uniforms.uOpacity.value = .4*(1-ss(4,9,age)); ejMat.uniforms.uColA.value.setRGB(1,.72,.4); ejMat.uniforms.uColB.value.setRGB(.6,.1,.02); }
   }
   if (e === 4) {
     const age = T - T_THEIA; quatAt('earth', T, qA); const W = tmp2.copy(SITE.theia).applyQuaternion(qA);
-    if (age < 0.25) { const u = clamp(-age/ (0.37*DUR[4]), 0, 1); theia.visible = true; theia.scale.setScalar(.52*(1-ss(0,.25,age)));
-      theia.position.copy(E.g.position).addScaledVector(W, 1.35+u*u*26+u*3).addScaledVector(_b.copy(UP).cross(W).normalize(), u*u*9); theia.rotation.y = T*.1;
+    if (age < 0.25) { const u = clamp(-age/(T_THEIA-CUM[4]), 0, 1); theia.visible = true; theia.scale.setScalar(.52*(1-ss(0,.25,age)));
+      theiaAt(T, theia.position); theia.rotation.y = T*.1;
       theia.material.uniforms.uLava.value = .35+.5*ss(-2.5,0,age); }
     if (age > 0) {
       ue.uHeat.value.set(SITE.theia.x, SITE.theia.y, SITE.theia.z, .15+age*.42); ue.uHeatAmt.value = 1.2*Math.exp(-Math.max(age-9,0)*.12);
@@ -716,17 +793,20 @@ function applyState(T, t){
     }
   } else if (e === 5) {
     const age = T - T_UR; quatAt('uranus', T_UR, qA); const W = tmp2.copy(SITE.uranus).applyQuaternion(qA);
-    if (age < 0.2) { const u = clamp(-age/(0.40*DUR[5]), 0, 1); striker.visible = true; striker.scale.setScalar(.8*(1-ss(0,.2,age)));
+    if (age < 0.2) { const u = clamp(-age/(T_UR-CUM[5]), 0, 1); striker.visible = true; striker.scale.setScalar(.8*(1-ss(0,.2,age)));
       striker.position.copy(UR.g.position).addScaledVector(W, 2.3+u*u*40+u*4).addScaledVector(_b.copy(UP).cross(W).normalize(), u*u*12); striker.rotation.y = T*.1; }
     if (age > 0) {
       UR.u.uShock.value.set(SITE.uranus.x, SITE.uranus.y, SITE.uranus.z, .05+age*.5);
       fA = 5*Math.exp(-age*.9); fS = 7+age*2; flash.position.copy(UR.g.position).addScaledVector(W,1.9); flashMat.uniforms.uCol.value.setRGB(.75,.9,1);
-      flashAmt = .8*Math.exp(-age*2.8); shake = 1.3*Math.exp(-age*.6);
+      flashAmt = .45*Math.exp(-age*2.8); shake = .7*Math.exp(-age*.6);
       ejecta.position.copy(UR.g.position); ejecta.quaternion.setFromUnitVectors(ZAX, W); ejMat.uniforms.uAge.value = age; ejMat.uniforms.uScale.value = 1.9; ejMat.uniforms.uSpeed.value = 1.3;
       ejMat.uniforms.uOpacity.value = .5*(1-ss(8,15,age)); ejMat.uniforms.uColA.value.setRGB(.8,.95,1); ejMat.uniforms.uColB.value.setRGB(.15,.4,.55);
     }
+  } else if (e === 6 && shS.b === 'neptune') {   // icy bodies that come too close end on Neptune: small flashes on its face
+    const k = Math.floor(tEv/1.3), a = tEv-k*1.3, h1 = Math.sin(k*12.9898)*43758.5453, h2 = Math.sin(k*78.233)*12543.21; dirAround('neptune', T, 20+((h1-Math.floor(h1))-.5)*110, ((h2-Math.floor(h2))-.5)*1.3, tmp);
+    fA = 2.2*Math.exp(-a*5); fS = 1.1+a*1.5; flash.position.copy(NE.g.position).addScaledVector(tmp, NE.R*1.02); flashMat.uniforms.uCol.value.setRGB(.8,.92,1);
   } else if (e === 13) {
-    const tb = .46*DUR[13], age = tEv - tb, r0 = 3.0*1.78, th = T*.22;
+    const age = T - T_SAT, r0 = 3.0*1.78, th = T*.22;
     const q = ss(0.02,0.46,p), r = lerp(3.0*3.4, r0, q), a = th + q*5;
     if (age < .4) { moonlet.visible = true; moonlet.scale.setScalar(0.3*(1-ss(-.2,.4,age))); tmp.set(Math.cos(a)*r, 0, Math.sin(a)*r); SA.tilt.localToWorld(tmp); moonlet.position.copy(tmp); flash.position.copy(tmp); }
     if (age > 0) { const fu = satFrag.m.uniforms; fu.uR0.value = r0; fu.uW.value = 3.0*.5; fu.uAge.value = age; fu.uTheta.value = th+5; fu.uShear.value = .9; fu.uPt.value = .12;
@@ -749,29 +829,44 @@ function applyState(T, t){
       ejMat.uniforms.uOpacity.value = .5*(1-ss(6,12,age)); ejMat.uniforms.uColA.value.setRGB(1,.75,.45); ejMat.uniforms.uColB.value.setRGB(.5,.12,.03);
     }
   } else if (e === 16) {
-    const tb = .5*DUR[16], age = tEv - tb, r0 = .6*1.8, th = T*.8;
+    const age = T - T_PHO, r0 = .6*1.8, th = T*.8;
     const q = ss(0.02,0.5,p), r = lerp(.6*2.7, r0, q), a = th + q*8;
-    if (age < .3) { phobos.visible = true; phobos.scale.set(0.085,0.064,0.07).multiplyScalar(1-ss(-.1,.3,age)); tmp.set(Math.cos(a)*r, 0, Math.sin(a)*r); M.tilt.localToWorld(tmp); phobos.position.copy(tmp); phobos.rotation.y = T; }
-    if (age > 0) { const fu = marsFrag.m.uniforms; fu.uR0.value = r0; fu.uW.value = .6*.16; fu.uAge.value = age; fu.uTheta.value = th+8; fu.uShear.value = 2.2; fu.uPt.value = .014; fu.uOpacity.value = .85*(1-ss(.7,.92,p)); }
-  } else if (e === 19 || e === 20) { shake = e === 20 ? .35*Math.exp(-Math.max(tEv-5,0)*.5)*ss(3,5,tEv) : 0; }
+    if (age < .3) { phobos.visible = true; phobos.scale.set(0.105,0.07,0.066).multiplyScalar(1-ss(-.1,.3,age)); tmp.set(Math.cos(a)*r, 0, Math.sin(a)*r); M.tilt.localToWorld(tmp); phobos.position.copy(tmp); phobos.rotation.y = T; }
+    if (age > 0) { const fu = marsFrag.m.uniforms; fu.uR0.value = r0; fu.uW.value = .6*.16; fu.uAge.value = age; fu.uTheta.value = th+8; fu.uShear.value = 2.2; fu.uPt.value = .014; fu.uOpacity.value = .6*(1-ss(.7,.92,p))*clamp((.05+age*.03)/.42,.1,1); }   // a tight pile of points adds up to a white blob: dim until it has spread
+  } else if (e === 19 || e === 20) { { const a = T-T_SHED; shake = e === 20 ? .35*Math.exp(-Math.max(a,0)*.5)*ss(-2,0,a) : 0; } }
+  { const L = e === 2 && p < .3 ? HITS.core : e === 3 ? HITS.mercury : e === 7 && !shS.site ? HITS.earth : null;   // small impacts get a plume and a flash of their own, when no large event is using them
+    if (L && ejMat.uniforms.uOpacity.value === 0) { let best = null; for (const h of L) { const a = T-h.T; if (a >= 0 && a < 3.2 && (!best || h.T > best.T)) best = h; }
+      if (best) { const a = T-best.T, body = L === HITS.core ? null : L === HITS.mercury ? 'mercury' : 'earth', R = !body ? jcore.scale.x : body === 'mercury' ? mercR : 1, C = !body ? JU.g.position : planets[body].g.position;
+        if (body) { quatAt(body, T, qA); tmp2.copy(best.d).applyQuaternion(qA); } else tmp2.copy(best.d);
+        ejecta.position.copy(C); ejecta.quaternion.setFromUnitVectors(ZAX, tmp2); ejMat.uniforms.uAge.value = a*1.7; ejMat.uniforms.uScale.value = R; ejMat.uniforms.uSpeed.value = .2+best.size*3.5;
+        ejMat.uniforms.uOpacity.value = .55*(1-ss(1.6,3.2,a)); ejMat.uniforms.uColA.value.setRGB(1,.72,.4); ejMat.uniforms.uColB.value.setRGB(.6,.1,.02);
+        if (fA < .01) { fA = (1.3+best.size*22)*Math.exp(-a*4.5); fS = R*(.45+best.size*7); flash.position.copy(C).addScaledVector(tmp2, R*1.03); flashMat.uniforms.uCol.value.setRGB(1,.85,.6); } } } }
   flashMat.uniforms.uAlpha.value = fA; flash.scale.setScalar(fS); flash.visible = fA > 0.003;
   stGeo.attributes.position.needsUpdate = true; stGeo.attributes.color.needsUpdate = true;
 
-  // Sputnik: lift-off near the day-night line, then orbit
+  // Sputnik: lift-off just on the night side of the day-night line, then orbit
   const sa = K.sput(s); sput.visible = trail.visible = sa > 0.003;
   if (sa > 0.003) {
-    const u0 = tEv-4.2; dirAround('earth', T, 84, .12, tmp2); dirAround('earth', T, 170, .0, tmp3); tmp3.addScaledVector(UP, 1.9).addScaledVector(tmp2, -tmp3.dot(tmp2)).normalize();
+    const u0 = tEv-4; quatAt('earth', T_LIFT, qA); tmp2.copy(SITE.baik).applyQuaternion(qA); dirAround('earth', T, 170, .0, tmp3); tmp3.addScaledVector(UP, 1.9).addScaledVector(tmp2, -tmp3.dot(tmp2)).normalize();
     for (let i=0;i<TRAIL;i++){ const uu = Math.max(u0 - i*0.05, 0), a = .42*uu, r = 1.004+.166*ss(0,7,uu);
       tmp.copy(tmp2).multiplyScalar(Math.cos(a)*r).addScaledVector(tmp3, Math.sin(a)*r).add(E.g.position); trailPos[i*3]=tmp.x; trailPos[i*3+1]=tmp.y; trailPos[i*3+2]=tmp.z;
       const f = u0 - i*0.05 > 0 ? Math.pow(1-i/TRAIL,2)*sa*1.6 : 0; trailCol[i*3]=f; trailCol[i*3+1]=f*.92; trailCol[i*3+2]=f*.8;
       if (i===0) sput.position.copy(tmp); }
     trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true;
-    sputMat.uniforms.uAlpha.value = u0 > 0 ? sa*(0.8+0.2*Math.sin(t*9)+3*Math.exp(-u0*.45)) : 0; sput.scale.setScalar(.1+.12*Math.exp(-Math.max(u0,0)*.5));
+    // in the score Sputnik beeps once a second from lift-off: the satellite pulses with each beep
+    const beep = u0 > 0 ? Math.exp(-(u0-Math.floor(u0))*5) : 0;
+    sputMat.uniforms.uAlpha.value = u0 > 0 ? sa*(0.7+0.8*beep+3*Math.exp(-u0*.45)) : 0; sput.scale.setScalar(.1+.03*beep+.12*Math.exp(-Math.max(u0,0)*.5));
   }
+  // the launch site: a light blinks on the three beats before lift-off, flares at ignition and dies away
+  pad.visible = e === 15 && tEv > .6 && tEv < 8;
+  if (pad.visible) { quatAt('earth', T, qA); tmp2.copy(SITE.baik).applyQuaternion(qA); pad.position.copy(tmp2).multiplyScalar(1.01).add(E.g.position); tmp.copy(camera.position).sub(pad.position).normalize(); pad.position.addScaledVector(tmp, .08);   // lifted towards the camera so the globe does not cut the glow in half
+    let a = 0; for (let n=1;n<=3;n++) a = Math.max(a, ss(n-.05,n+.02,tEv)*(1-ss(n+.3,n+.42,tEv)));
+    const ig = tEv-4; if (ig > 0) a = 2.6*Math.exp(-ig*1.1)+.5*Math.exp(-ig*.45);
+    padMat.uniforms.uAlpha.value = a; pad.scale.setScalar(ig > 0 ? .055+.07*Math.exp(-ig*1.4) : .055); }
 
   // fade through black between events; white-out on the big impacts
   const fin = ss(0,.9,tEv), fout = e < N-1 ? ss(0,.7,DUR[e]-tEv) : 1;
-  let cutDip = 1; for (const sh of SHOTS[e]) if (sh.cut) cutDip = Math.min(cutDip, ss(0,.22,Math.abs(p-sh.p)*DUR[e]));
+  let cutDip = 1; for (const sh of SHOTS[e]) if (sh.cut) cutDip = Math.min(cutDip, ss(0,.22,Math.abs(T-timeOf(e,sh.p))));
   grade.uniforms.uFade.value = fin*fout*(.25+.75*cutDip); grade.uniforms.uFlash.value = flashAmt;
 }
 
@@ -793,14 +888,14 @@ function updateLabels(){
 }
 
 /* ---------- timeline state ---------- */
-let playT = 0, playing = false, simT = 0, curE = -1, started = false, editing = false, cine = false, barTimer = 0;
+let playT = 0, playing = false, simT = 0, curE = -1, started = false, editing = false, cine = false, barTimer = 0, heldByInfo = false;
 const fmt = x => { x = Math.max(0,Math.floor(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); };
 const esc = x => String(x).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const num = e => String(e+1).padStart(2,'0')+' / '+N;
 const cap1 = x => x[0].toUpperCase()+x.slice(1);
 
 /* ---------- the tour's captions: a title card, then the text a sentence at a time ---------- */
-const cEl = {tag:$('cTag'), title:$('cTitle'), k:$('cK'), b:$('cB'), d:$('cD')};
+const cEl = {tag:$('cTag'), title:$('cTitle'), k:$('cK'), b:$('cB')};
 function capSet(el, html){
   if (el._want === html) return; el._want = html; clearTimeout(el._t);
   const set = () => { el.innerHTML = html; el.classList.toggle('in', !!html); };
@@ -812,7 +907,7 @@ const T_TITLE = 4.3, T_CAP = 4.9;
 let sched = null;
 function schedule(e){
   const ss_ = sentences(EV[e].body), D = DUR[e], t1 = D-1.6; let starts;
-  if (SYNC[e] && SYNC[e].length === ss_.length) starts = SYNC[e].map(q => Math.max(q*D, T_CAP));
+  if (SYNC[e] && SYNC[e].length === ss_.length) starts = SYNC[e].map(q => Math.max(timeOf(e,q)-CUM[e], T_CAP));
   else { const w = ss_.map(x => 2+x.length/16), tot = w.reduce((a,b) => a+b, 0); let acc = T_CAP; starts = w.map(x => { const r = acc; acc += x/tot*(t1-T_CAP); return r; }); }
   return {e, ss:ss_, starts, end:t1};
 }
@@ -825,20 +920,19 @@ function cineText(e, tEv, jump){
   let i = -1; if (tEv >= T_CAP && tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
   const on = i >= 0;
   set(cEl.k, on ? esc(ev.date) : ''); set(cEl.b, on ? esc(sched.ss[i]) : '');
-  set(cEl.d, on ? `<b class="c-${ev.conf}">${esc(cap1(ev.conf))}</b> · ${esc(TEXTS.conf[ev.conf])}` : '');
 }
 const progEls = [];
 (function(){ const P = $('cProg'); EV.forEach((ev,i) => { const el = document.createElement('i'); el.innerHTML = '<b></b>'; el.title = ev.title; if (i && ev.group !== EV[i-1].group) el.className = 'gap';
   el.addEventListener('click', () => { cineBar(); jump(i); }); P.appendChild(el); progEls.push(el); }); })();
 
 /* ---------- exploring: the log block and the timeline ---------- */
-const fields = {title:$('lTitle'), date:$('lDate'), body:$('lBody')};
+const fields = {title:$('lTitle'), date:$('lDate'), body:$('lBody'), note:$('nBody')};
 const track = $('track'), ticks = [];
 function fillLog(e){
   const ev = EV[e];
   $('lNum').textContent = num(e); $('lGroup').textContent = TEXTS.groups[ev.group];
-  fields.title.textContent = ev.title; fields.date.textContent = ev.date; fields.body.textContent = ev.body;
-  $('lConf').innerHTML = `<span class="c-${ev.conf}">${esc(cap1(ev.conf))}</span> · ${esc(TEXTS.conf[ev.conf])}`;
+  fields.title.textContent = ev.title; fields.date.textContent = ev.date; fields.body.textContent = ev.body; fields.note.textContent = ev.note || '';
+  $('nTitle').textContent = num(e)+' · '+ev.title; $('nConf').className = 'c-'+ev.conf; $('nConf').textContent = cap1(ev.conf);   // how sure it is lives in the info panel, not on the picture
 }
 let swapT = 0;
 /* the title card: as large as fits in two lines (three on a narrow screen) without breaking a word */
@@ -851,7 +945,7 @@ function showEvent(e, first){
   fitTitle();
   $('cKind').textContent = ev.date;
   cEl.tag.innerHTML = `<b>${num(e)}</b> · ${esc(ev.title)}`;
-  for (const k of ['k','b','d']) capNow(cEl[k], ''); cEl.title.classList.remove('in'); cEl.tag.classList.remove('in'); sched = null;
+  for (const k of ['k','b']) capNow(cEl[k], ''); cEl.title.classList.remove('in'); cEl.tag.classList.remove('in'); sched = null;
   ticks.forEach((tk,i) => { tk.classList.toggle('on', i===e); tk.classList.toggle('past', i<e); });
   progEls.forEach((el,i) => { el.classList.toggle('done', i<e); if (i !== e) el.firstChild.style.transform = 'scaleX(0)'; });
 }
@@ -867,16 +961,17 @@ function updateBar(){
 
 /* ---------- modes: the tour (cine) and exploring ---------- */
 const cineBar = (ms = 2800) => { if (!cine) return; document.body.classList.add('cbar'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (cine && playing) document.body.classList.remove('cbar'); }, ms); };
-function setPlaying(v){ playing = v; $('cPause').setAttribute('aria-pressed', v ? 'false' : 'true'); if (cine) cineBar(); }
+function setPlaying(v, ring){ playing = v; if (!v && AC && !ring) musStop(); $('cPause').setAttribute('aria-pressed', v ? 'false' : 'true'); if (cine) cineBar(); }
 function setCine(on){
   if (on && editing) setEditing(false);
   cine = on; document.body.classList.toggle('cine', on); if (!on) { document.body.classList.remove('cbar'); clearTimeout(barTimer); }
-  $('panel').classList.remove('open'); resize(); fitTitle(); if (curE >= 0) { sched = null; cineText(curE, locate(Math.min(playT,TOTAL-.002)).p*DUR[curE], true); }
+  $('panel').classList.remove('open'); heldByInfo = false; resize(); fitTitle(); if (curE >= 0) { sched = null; cineText(curE, locate(Math.min(playT,TOTAL-.002)).t, true); }
 }
-function startTour(){ if (playT >= TOTAL-0.01) playT = 0; $('outro').hidden = true; setCine(true); setPlaying(true); cineBar(4000); }
-function leaveTour(){ setPlaying(false); setCine(false); }
-function jump(i){ i = clamp(i,0,N-1); playT = CUM[i]+0.001; $('outro').hidden = true; }
-function begin(play){ started = true; document.body.classList.remove('pre'); $('intro').classList.add('out'); setTimeout(() => $('intro').hidden = true, 900); if (play) startTour(); else { setCine(false); setPlaying(false); } }
+function startTour(){ if (playT >= TOTAL-0.01) goTo(0); $('outro').hidden = true; setCine(true); setPlaying(true); cineBar(4000); }
+function leaveTour(ring){ setPlaying(false, ring === true); setCine(false); }
+const goTo = t => { playT = t; if (AC) musStop(.12); };   // every jump in time goes through here, so the score starts again from the new place
+function jump(i){ i = clamp(i,0,N-1); goTo(CUM[i]+0.001); $('outro').hidden = true; }
+function begin(play){ started = true; document.body.classList.remove('pre'); $('intro').classList.add('out'); setTimeout(() => $('intro').hidden = true, 900); if (play) { setSound(true); startTour(); } else { setCine(false); setPlaying(false); } }
 $('btnStart').onclick = () => begin(true);
 $('btnExplore').onclick = () => begin(false);
 $('btnTour').onclick = startTour;
@@ -888,12 +983,12 @@ $('cPause').onclick = () => setPlaying(!playing);
 $('cExit').onclick = leaveTour;
 const toggleFull = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} };
 $('cFull').onclick = () => { cineBar(); toggleFull(); };
-$('btnReplay').onclick = () => { playT = 0; startTour(); };
+$('btnReplay').onclick = () => { goTo(0); startTour(); };
 $('btnBrowse').onclick = () => { $('outro').hidden = true; jump(0); leaveTour(); };
-function showEnd(){ leaveTour(); const o = $('outro'); o.hidden = false; o.classList.remove('out'); }
+function showEnd(){ leaveTour(true); const o = $('outro'); o.hidden = false; o.classList.remove('out'); }
 
 let scrubbing = false;
-function scrubTo(x){ const r = track.getBoundingClientRect(); playT = clamp((x-r.left)/r.width,0,0.9999)*TOTAL; $('outro').hidden = true; }
+function scrubTo(x){ const r = track.getBoundingClientRect(); goTo(clamp((x-r.left)/r.width,0,0.9999)*TOTAL); $('outro').hidden = true; }
 track.addEventListener('pointerdown', ev => { if (ev.target.closest('.tick')) return; scrubbing = true; track.setPointerCapture(ev.pointerId); scrubTo(ev.clientX); });
 track.addEventListener('pointermove', ev => { if (scrubbing) scrubTo(ev.clientX); });
 track.addEventListener('pointerup', () => scrubbing = false); track.addEventListener('pointercancel', () => scrubbing = false);
@@ -906,8 +1001,8 @@ window.addEventListener('keydown', ev => {
   const k = ev.key.toLowerCase();
   if (ev.code === 'Space') { ev.preventDefault(); if (!started) begin(true); else if (cine) setPlaying(!playing); else startTour(); }
   else if (ev.key === 'ArrowRight') jump(curE+1); else if (ev.key === 'ArrowLeft') jump(curE-1);
-  else if (ev.key === 'Escape') { if ($('panel').classList.contains('open')) $('panel').classList.remove('open'); else if (cine) leaveTour(); }
-  else if (k === 'f') toggleFull();
+  else if (ev.key === 'Escape') { if ($('panel').classList.contains('open')) setInfo(false); else if (cine) leaveTour(); }
+  else if (k === 'f') toggleFull(); else if (k === 'm') setSound(!sndOn); else if (k === 'i' && started) setInfo(!$('panel').classList.contains('open'));
   if (cine) cineBar();
 });
 
@@ -921,9 +1016,13 @@ canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointerca
 canvas.addEventListener('wheel', ev => { ev.preventDefault(); user.zoom = clamp(user.zoom*Math.exp(ev.deltaY*0.0012),0.45,3); lastDrag = performance.now(); }, {passive:false});
 
 /* ---------- about panel and text editing ---------- */
-$('btnInfo').onclick = () => { $('panel').classList.toggle('open'); refreshJson(); };
-$('btnClose').onclick = () => $('panel').classList.remove('open');
-function payload(){ return JSON.stringify({groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,body}) => ({id,group,conf,title,date,body}))}, null, 2); }
+/* the info panel: opened from the tour it holds the film, and closing it lets the film go on */
+function setInfo(open){ const p = $('panel'); if (open === p.classList.contains('open')) return; p.classList.toggle('open', open); refreshJson();
+  if (open) { p.scrollTop = 0; if (cine && playing) { heldByInfo = true; setPlaying(false); } } else if (heldByInfo) { heldByInfo = false; if (cine) setPlaying(true); } }
+$('btnInfo').onclick = () => setInfo(!$('panel').classList.contains('open'));
+$('cInfo').onclick = () => { cineBar(); setInfo(!$('panel').classList.contains('open')); };
+$('btnClose').onclick = () => setInfo(false);
+function payload(){ return JSON.stringify({groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,body,note}) => ({id,group,conf,title,date,body,note}))}, null, 2); }
 function refreshJson(){ $('jsonOut').value = payload(); }
 function setEditing(v){ editing = v; document.body.classList.toggle('editing', v); $('btnEdit').setAttribute('aria-pressed', v); $('editBox').hidden = !v;
   for (const k in fields) { if (v) fields[k].setAttribute('contenteditable','plaintext-only'); else fields[k].removeAttribute('contenteditable'); }
@@ -949,12 +1048,61 @@ function resize(){
 }
 window.addEventListener('resize', () => { resize(); fitTitle(); }); resize();
 
+/* ---------- the score: one file per group of events, written to the film's own times ----------
+   Each file begins with the first bar of its first event and rings on for 4 seconds after its last, under the beginning of the next one.
+   They play through Web Audio, decoded in full (about 23 MB of memory a minute), so the film can start them at any moment; only the one that sounds and the next are kept.
+   While a score plays, the film's clock follows it. While one loads, the film waits, for up to 20 seconds. With sound off, or for events without a score, the clock runs by itself. */
+const SCORES = [ {file:'1-sun', from:0, to:3}, {file:'2-worlds', from:3, to:8}, {file:'3-diverging', from:8, to:13},
+  {file:'4-rings', from:13, to:16}, {file:'5-future', from:16, to:21} ].map(x => ({...x, t0:CUM[x.from], t1:CUM[x.to]}));
+let AC = null, sndOn = false, musWait = 0;
+const musBufs = new Map(), musLive = new Map();   // score -> {buf, failed}; score -> {src, g, at}, at the context time of its beginning
+const musBytes = sc => sc.bytes || (sc.bytes = fetch('music/'+sc.file+'.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }));
+function musLoad(sc){
+  let e = musBufs.get(sc);
+  if (!e) { e = {buf:null, failed:false}; musBufs.set(sc, e);
+    musBytes(sc).then(b => new Promise((ok, no) => { const r = AC.decodeAudioData(b, ok, no); if (r && r.catch) r.catch(() => {}); })).then(b => e.buf = b, () => e.failed = true).then(() => sc.bytes = null); }
+  return e;
+}
+function musStart(sc, when, offset){
+  const e = musBufs.get(sc), g = AC.createGain(), src = AC.createBufferSource();
+  src.buffer = e.buf; src.connect(g); g.connect(AC.destination);
+  if (offset > .02) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when+.08); }
+  src.start(when, offset); const p = {src, g, at:when-offset};
+  src.onended = () => { if (musLive.get(sc) === p) musLive.delete(sc); };
+  musLive.set(sc, p); return p;
+}
+function musStop(fade = .25){ for (const p of musLive.values()) { const t = AC.currentTime; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0, t+fade); try { p.src.stop(t+fade+.05); } catch (e) {} } musLive.clear(); musWait = 0; }
+/* how far the film may move on in this frame */
+function musClock(dt){
+  if (!sndOn || !AC || AC.state !== 'running') return dt;
+  const i = SCORES.findIndex(x => playT >= x.t0 && playT < x.t1), sc = SCORES[i], nx = SCORES.find(x => x.t0 > playT);
+  const near = nx && nx.t0-playT < 45 ? nx : null;
+  for (const k of [...musBufs.keys()]) if (k !== sc && k !== near && !musLive.has(k)) musBufs.delete(k);
+  if (near) musLoad(near);
+  if (!sc) return dt;
+  const e = musLoad(sc); if (e.failed) return dt;
+  if (!e.buf) { musWait += dt; return musWait < 20 ? 0 : dt; }
+  musWait = 0;
+  if (playT-sc.t0 >= e.buf.duration) return dt;
+  const p = musLive.get(sc) || musStart(sc, AC.currentTime+.02, playT-sc.t0);
+  if (near && near.t0 === sc.t1 && near.t0-playT < 1.5 && !musLive.has(near) && musBufs.get(near).buf) musStart(near, p.at+near.t0-sc.t0, 0);
+  const heard = sc.t0+AC.currentTime-clamp(AC.outputLatency || 0,0,.4)-p.at, err = heard-(playT+dt);
+  return Math.abs(err) > 1.5 ? Math.max(0, heard-playT) : dt*(1+clamp(err*.5,-.25,.25));
+}
+function setSound(on){
+  try { if (on && !AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (on) AC.resume(); else if (AC) musStop(); sndOn = on; } catch (e) { sndOn = false; }
+  $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
+}
+$('cSnd').onclick = () => { cineBar(); setSound(!sndOn); };
+document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn) AC.resume(); } });
+musBytes(SCORES[0]).catch(() => {});   // the first score comes in while the opening screen stands
+
 /* ---------- main loop ---------- */
 let last = performance.now(), looping = true, acc = 0, frames = 0, jobsDone = 0;
 function step(dt){
   if (jobs.length) { const n = QO.bakeAll ? jobs.length : 1; for (let i=0;i<n && jobs.length;i++) { jobs.shift()(); jobsDone++; } $('prep').style.opacity = jobs.length ? 1 : 0; if (jobs.length) $('prep').firstElementChild.style.width = (jobsDone/jobsTotal*100)+'%'; }
   simT += dt; U.time.value = simT; grade.uniforms.uTime.value = simT;
-  if (playing) { playT += dt; if (playT >= TOTAL) { playT = TOTAL; showEnd(); } }
+  if (playing) { playT += musClock(dt); if (playT >= TOTAL) { playT = TOTAL; showEnd(); } }
   const T = Math.min(playT, TOTAL-0.002), L = locate(T);
   let jumped = false;
   if (L.e !== curE) { const first = curE < 0; curE = L.e; showEvent(curE, first); user.yaw = user.pitch = 0; user.zoom = 1; jumped = true; }
@@ -962,7 +1110,7 @@ function step(dt){
   if (playing && ptrs.size===0 && performance.now()-lastDrag > 2500) { const k = Math.min(1,dt*1.2); user.yaw -= user.yaw*k; user.pitch -= user.pitch*k; user.zoom += (1-user.zoom)*k; }
   composer.render(dt);
   updateLabels(); updateBar();
-  if (cine) cineText(L.e, L.p*DUR[L.e], jumped && L.p*DUR[L.e] > T_CAP);
+  if (cine) cineText(L.e, L.t, jumped && L.t > T_CAP);
 }
 function loop(now){
   if (!looping) return;
@@ -981,28 +1129,27 @@ $('nogl').style.display = 'none';
 function cues(){ const out = [], add = (t, kind, label, e) => out.push({t:+t.toFixed(2), kind, event:e+1, label});
   EV.forEach((ev,e) => { const t0 = CUM[e], D = DUR[e]; add(t0,'event',ev.title+' ('+ev.date+')',e); add(t0+.45,'title-in',ev.title,e); add(t0+T_TITLE,'title-out','',e);
     const sc = schedule(e); sc.ss.forEach((x,i) => add(t0+sc.starts[i],'text',x,e)); add(t0+sc.end,'text-out','',e);
-    SHOTS[e].forEach((sh,i) => { if (i) add(t0+sh.p*D, sh.cut ? 'cut' : 'camera', sh.k === 'wide' ? 'whole system' : 'close on '+sh.b, e); });
-    add(t0+D-.7,'fade-out','',e); });
-  const at = (e,p,label,kind) => add(CUM[e]+p*DUR[e], kind||'moment', label, e), hit = (T,label) => add(T,'hit',label,locate(T).e);
+    SHOTS[e].forEach((sh,i) => { if (i) add(timeOf(e,sh.p), sh.cut ? 'cut' : 'camera', sh.k === 'wide' ? 'whole system' : 'close on '+sh.b, e); });
+    if (e < N-1) add(t0+D-.7,'fade-out','',e); });
+  const at = (e,p,label,kind) => add(timeOf(e,p), kind||'moment', label, e), hit = (T,label) => add(T,'hit',label,locate(T).e);
   add(CUM[0]+2.6,'hit','supernova flash in the background; its blast crosses the cloud over the next 11 s',0);
-  hit(CUM[1]+.46*DUR[1],'the young Sun lights up: white-out, shake, shockwave through the disk'); at(1,.30,'jets begin to rise from the poles');
-  at(2,.30,'gas starts pouring onto Jupiter along two spiral streams; the planet swells until 0.64'); at(2,.66,'view from above: the dark gap along the orbit');
-  hit(T_MERC,'large impact on Mercury: flash, shake, ejecta'); at(3,.42,'Mercury begins to cool and crust over');
-  hit(T_THEIA,'Theia strikes Earth: white-out, strongest shake, molten front races round the globe'); at(4,.50,'pull back: glowing debris disk'); at(4,.66,'the Moon gathers from the debris, complete by 0.97');
-  hit(T_UR,'impact on Uranus: flash, shake, shock ring, icy plume'); at(5,.62,'Uranus has swung over to its side, with a slight overshoot until 0.92');
-  at(6,.15,'orbits begin to shift; time-lapse and scattering until 0.9'); at(7,.20,'first oceans visible');
+  hit(T_SUN,'the young Sun lights up: white-out, shake, shockwave through the disk'); at(1,.30,'jets begin to rise from the poles');
+  at(2,.30,'gas starts pouring onto Jupiter along two spiral streams; the planet swells until 0.64'); at(2,.47,'four moons begin to glow in the disk around Jupiter'); at(2,.66,'view from above: the dark gap along the orbit');
+  at(3,.02,'a swarm of dust and rock gathers into Mercury, which grows until 0.5'); hit(T_MERC,'large impact on Mercury: flash, shake; its outer layers leave as a spreading ring of debris');
+  hit(T_THEIA,'Theia strikes Earth: white-out, strongest shake, molten front races round the globe'); at(4,.0,'the camera rides behind Theia towards Earth until the cut at 0.31'); at(4,.50,'pull back: glowing debris disk'); at(4,.66,'the Moon gathers from the debris, complete by 0.97');
+  hit(T_UR,'impact on Uranus: flash, shake, shock ring, icy plume'); at(5,.24,'Uranus begins to tip, seen side on; over on its side by 0.70, settled by 0.9'); at(5,.78,'pull back: Uranus rolling along its orbit');
+  at(6,.15,'orbits begin to shift, the giants start packed close; Neptune overtakes Uranus by about 0.4; scattering until 0.9'); at(7,.20,'first oceans visible'); hit(T_CR,'one large impact on land, seen from close by: flash, shake'); at(7,.58,'the crater cools; dark by 0.74'); at(7,.70,'water rises in the crater; a lake by 0.95');
   at(8,.45,'the sea on Mars shrinks; dry and red by 0.9'); at(9,.50,'the oceans of Venus go; cloud deck closes by 0.93');
   at(10,.15,'green tinge appears in the shallows'); at(11,.20,'air and sea turn from orange and green to blue, done by 0.85');
   at(12,.08,'ice advances from the poles; planet white from 0.42'); at(12,.64,'thaw; ice back at the poles by 0.93');
-  hit(CUM[13]+.46*DUR[13],'the moon of Saturn breaks up; fragments shear into a ring, complete by 0.97');
+  hit(T_SAT,'the moon of Saturn breaks up; fragments shear into a ring, complete by 0.97');
   hit(T_CHIX,'Chicxulub impact: flash, shake, dust front spreads over the globe in about 9 s'); at(14,.72,'the dust thins; clear by 0.97');
-  add(CUM[15]+4.2,'hit','Sputnik lifts off; in orbit about 7 s later',15); at(15,.02,'city lights come on across the night side');
-  hit(CUM[16]+.5*DUR[16],'Phobos breaks up; ring complete by 0.95');
+  add(CUM[15]+4,'hit','Sputnik lifts off; in orbit about 7 s later',15); at(15,.02,'city lights come on across the night side');
+  hit(T_PHO,'Phobos breaks up; ring complete by 0.95');
   at(17,.15,'clouds thicken, oceans shrink; gone by 0.8'); at(18,.05,'Andromeda starts to grow; fills the sky by 0.9');
-  at(19,.05,'the Sun starts to swell'); at(19,.56,'cut to scorched Earth in front of the red giant','cut'); at(19,.75,'the Sun at full size');
-  for (const nm of ['mercury','venus']) { for (let T=CUM[19]; T<CUM[20]; T+=.1) { const s = locate(T).s, sE = Math.min(s,19.75); if (ss(K.sunR(sE), K.sunR(sE)*1.12, semiMajor(nm,sE)) < .5) { add(T,'moment',cap1(nm)+' is swallowed',19); break; } } }
-  hit(CUM[20]+.12*DUR[20],'the Sun throws off its outer layers; shake'); at(20,.32,'the white dwarf is revealed; the nebula keeps expanding'); at(20,.45,'long pull back to the end');
+  at(19,.05,'the Sun starts to swell'); at(19,.40,'cut to Venus, glowing in front of the red giant; its outer layers stream away','cut'); hit(T_SWM,'Mercury is swallowed: a flash at the edge of the Sun'); hit(T_SWV,'Venus is swallowed: flash and shake'); at(19,.66,'cut to scorched Earth in front of the red giant','cut'); at(19,.75,'the Sun at full size');
+  hit(T_SHED,'the Sun throws off its outer layers: it blooms white over about a second and a half; shake'); at(20,.32,'the white dwarf is revealed; the nebula keeps expanding'); at(20,.45,'long pull back to the end');
   for (const k in HITS) HITS[k].forEach(h => add(h.T,'small-hit','small impact on '+(k === 'core' ? "Jupiter's core" : k), locate(h.T).e));
   add(TOTAL,'end','end card',N-1);
   return out.sort((x,y) => x.t-y.t); }
-window.__tby = { cues, total: TOTAL, stop(){ looping = false; }, seek(t){ playT = t; }, step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, user, events: EV, sentences, SYNC };
+window.__tby = { cues, total: TOTAL, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, user, events: EV, sentences, SYNC };

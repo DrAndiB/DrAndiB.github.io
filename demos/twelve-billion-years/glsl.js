@@ -143,6 +143,8 @@ float lamp(vec3 n,float S,float r,float pop){ vec3 q = n*S, c = floor(q), h = ha
 export const ROCKY_FS = /* glsl */`
 uniform samplerCube tH, tG, tCl;
 uniform float uTime,uSea,uRef,uBasin,uLava,uIce,uVeg,uCloud,uHaze,uDust,uDustK,uLights,uBio,uBump,uGK,uSnow,uMare,uRays,uElev,uClMix,uHeatAmt,uGlint,uFlowK;
+uniform sampler2D tReal, tRealD; uniform float uReal, uRealLon;   // today's Earth: colour map; land mask and night lights
+uniform vec4 uCr; uniform vec3 uCrK;   // one large crater seen close up: site and radius; formed, molten, filled with water
 uniform vec3 uLandA,uLandB,uSeaCol,uHazeCol,uSunE,uVegA,uVegB;
 uniform vec4 uImp[8]; uniform float uImpS[8]; uniform vec4 uHeat, uDustF;
 uniform mat3 uClRot, uClRot2;
@@ -150,6 +152,7 @@ varying vec3 vObj, vL, vV;
 ${G_HASH}${G_LAMP}${G_TRI}${G_ATMO}
 float ang(vec3 a,vec3 b){ return acos(clamp(dot(a,b),-1.,1.)); }
 float cloudAt(vec3 n){ float a = textureCube(tCl,uClRot*n).r, b = textureCube(tCl,uClRot2*n).g; return mix(a,b,uClMix); }
+float crH(float d){ return exp(-pow((d-1.02)/.14,2.))+.5*exp(-d*d*55.)-.9*(1.-smoothstep(.70,.97,d))+.25*smoothstep(3.,1.1,d)*smoothstep(.70,.97,d); }   // crater profile: rim, central peak, floor, apron
 void main(){
   vec3 n = normalize(vObj), L = normalize(vL), V = normalize(vV);
   vec2 hs = textureCube(tH,n).rg; float h = hs.r, aux = hs.g;
@@ -177,13 +180,19 @@ void main(){
   float snow = uSnow*smoothstep(0.,.14,elev-(.78-lat*.95)+micro*.2)*land;
   /* water */
   vec3 sea = mix(uSeaCol*2.3+vec3(0.,.02,.02),uSeaCol,smoothstep(0.,.8,depth));
-  sea = mix(sea,vec3(.03,.11,.06),uBio*pow(1.-depth,3.)*.8);
+  sea = mix(sea,vec3(.03,.15,.075)*(.6+.6*d1.g),smoothstep(uBio*.4+.02,uBio*.4-.12,depth)*min(uBio*4.,1.)*.72);   // life spreads out from the shores: a green front that reaches deeper water as uBio rises
   col = mix(sea,col,land);
   float iceLine = mix(1.08,-.4,uIce);
   float ice = smoothstep(iceLine-.03,iceLine+.03,lat+.16*(aux-.5)+micro*.06+elev*.08*land)*step(.001,uIce);
   ice = max(ice,snow);
   col = mix(col,vec3(.72,.78,.86)*(.86+.2*d2.r),ice);
   float wet = (1.-land)*(1.-ice);
+  /* the events that show Earth as it is today: NASA's Blue Marble takes the place of the invented continents */
+  vec2 rdat = vec2(0.);
+  if(uReal>.5){ vec2 ruv = vec2(atan(n.z,-n.x)/6.2831853+uRealLon,asin(clamp(n.y,-1.,1.))/3.1415927+.5), ruvB = vec2(fract(ruv.x+.5),ruv.y);
+    vec2 dx = dFdx(ruv), dy = dFdy(ruv); if(abs(dx.x)>.25||abs(dy.x)>.25){ dx = dFdx(ruvB); dy = dFdy(ruvB); }   // no seam where the map wraps round
+    vec3 rc = textureGrad(tReal,ruv,dx,dy).rgb; rdat = textureGrad(tRealD,ruv,dx,dy).rg;
+    land = smoothstep(.35,.65,rdat.x); elev = 0.; col = rc*1.1; ice = 0.; wet = 1.-land; N = n; }
   /* molten rock: cracks first, then the whole surface */
   vec3 emis = vec3(0.);
   float front = uHeat.w>0. ? smoothstep(uHeat.w,uHeat.w-.3,ang(n,uHeat.xyz)) : 0.;
@@ -205,6 +214,20 @@ void main(){
     float core = exp(-pow(a/sz,2.)); float hot = core*exp(-age*.3);
     emis += vec3(1.,.42,.1)*hot*9.+vec3(1.,.8,.55)*ring*1.3+vec3(1.,.95,.9)*exp(-pow(a/(sz*.7),2.))*exp(-age*3.5)*60.;
     col *= 1.-.75*exp(-pow(a/(sz*1.8),2.)); }
+  /* one large impact seen close up: a crater that glows, cools and fills with water */
+  float crClear = 0.;
+  if(uCr.w>0.){ vec3 dv = n-uCr.xyz; float dc = length(dv)/uCr.w;
+    if(dc<3.4){ dc *= 1.+(tri(n,7.).r-.5)*.2; crClear = smoothstep(3.3,1.7,dc)*uCrK.x*.92;
+      float fl = 1.-smoothstep(.70,.97,dc), rim = exp(-pow((dc-1.02)/.14,2.)), apron = smoothstep(3.,1.1,dc)*(1.-fl);
+      vec3 rad = normalize(dv-n*dot(dv,n)+1e-5); float dh = (crH(dc+.04)-crH(dc-.04))/.08;
+      N = normalize(N-rad*dh*.5*uCrK.x);
+      col = mix(col,mix(uLandA,uLandB,.3)*(.45+.3*d2.r),fl*uCrK.x);
+      col = mix(col,uLandB*1.2*(.8+.4*d1.g),clamp(rim*.65+apron*.4*(.3+1.3*d2.g),0.,1.)*uCrK.x);
+      float lv = uCrK.y, pat = tri(n,38.).g;
+      emis += (vec3(1.,.30,.05)*(1.2+3.*smoothstep(.3,.7,pat))*fl+vec3(1.,.5,.15)*rim*.5+vec3(1.,.3,.06)*apron*smoothstep(.5,.8,tri(n,24.).r)*1.4)*lv*(.35+lv)*2.4;
+      col = mix(col,vec3(.02,.016,.014),fl*min(lv*1.6,1.));
+      float lake = (1.-smoothstep(uCrK.z*.88-.06,uCrK.z*.88,dc))*step(.01,uCrK.z);
+      col = mix(col,mix(uSeaCol*2.8+vec3(0.,.03,.035),uSeaCol*1.3,smoothstep(.1,.8,1.-dc)),lake); emis *= 1.-lake; wet = max(wet*(1.-fl*uCrK.x),lake); N = normalize(mix(N,n,lake)); } }
   /* light */
   vec3 Ts = sunT(n,L); vec3 sun = uSunE*Ts;
   float ndl = max(dot(N,L),0.), ndn = dot(n,L);
@@ -212,7 +235,7 @@ void main(){
   if(uCloud>.001){ vec3 Lt = normalize(L-n*ndn+1e-4);
     c = cloudAt(n)+(textureCube(tCl,uClRot*n).b-.5)*.22+(d2.a-.5)*.1; float cs = cloudAt(normalize(n+Lt*.018));
     float th = mix(.95,.30,uCloud); cov = smoothstep(th,th+.34,c); cov = cov*cov*(1.6-.6*cov);
-    float cir = smoothstep(.58,.95,textureCube(tCl,uClRot2*n).a+(d1.r-.5)*.2)*.34*smoothstep(.05,.5,uCloud); cov = max(cov,cir*(1.-cov)+cov*.999);
+    float cir = smoothstep(.58,.95,textureCube(tCl,uClRot2*n).a+(d1.r-.5)*.2)*.34*smoothstep(.05,.5,uCloud); cov = max(cov,cir*(1.-cov)+cov*.999); cov *= 1.-crClear;
     csh = smoothstep(th,th+.3,cs)*.5*smoothstep(-.05,.3,ndn); }
   vec3 amb = uSunE*(1.-exp(-uBeta*uAH*4.))*.05*smoothstep(-.25,.3,ndn)+uSunE*.0015;
   vec3 lit = col*(sun*ndl*(1.-csh)+amb);
@@ -228,7 +251,8 @@ void main(){
     float region = smoothstep(.0,.12,fbm(n*1.7+vec3(3.1,8.2,1.4),3,.5)), clump = smoothstep(-.04,.12,fbm(n*6.3+vec3(1.7,2.9,6.1),2,.5));
     float coast = 1.-smoothstep(.02,.2,elev);
     float pop = (region*mix(.1,1.,clump)+.07*coast*clump)*(1.-smoothstep(.2,.5,elev))*smoothstep(.76,.44,lat)*land*(1.-ice);
-    float city = lamp(n,44.,.2,pop*.8)+.4*lamp(n,83.,.16,pop);
+    if(uReal>.5) pop = smoothstep(.02,.2,rdat.y)*land;   // on the real map the lights sit where today's brightest regions are
+    float city = lamp(n,44.,.2,pop*.8)+.4*lamp(n,83.,.16,pop); if(uReal>.5) city = city*1.5+.5*lamp(n,131.,.16,pop);
     emis += vec3(1.,.54,.2)*city*uLights*(1.-cov*.8)*smoothstep(.02,-.12,ndn)*4.; }
   /* opaque cloud deck (Venus) and impact winter */
   if(uHaze>.001){ float band = textureCube(tCl,uClRot*vec3(n.x*.55,n.y*1.7,n.z*.55)).r;
