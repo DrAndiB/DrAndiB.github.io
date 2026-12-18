@@ -21,10 +21,12 @@ Every bar lasts 4 seconds in all five files, whatever the metre.
 | File | Events | Film time | Bars | State |
 |---|---|---|---|---|
 | `music/1-sun.mp3` | 1 to 3 | 0:00 to 1:36 | 24 | in the film; Andreas approved the direction |
-| `music/2-worlds.mp3` | 4 to 8 | 1:36 to 4:28 | 43 | in the film; Andreas let it stand |
-| `music/3-diverging.mp3` | 9 to 13 | 4:28 to 6:36 | 32 | draft in the film, waiting for Andreas's ear |
-| `music/4-rings.mp3` | 14 to 16 | 6:36 to 8:16 | 25 | draft in the film, waiting for Andreas's ear |
-| `music/5-future.mp3` | 17 to 21 | 8:16 to 11:00 | 41 | draft in the film, waiting for Andreas's ear |
+| `music/2-worlds.mp3` | 4 to 8 | 1:36 to 4:28 | 43 | second version, 18 December, waiting for Andreas's ear |
+| `music/3-diverging.mp3` | 9 to 13 | 4:28 to 6:36 | 32 | second version, 18 December, waiting for Andreas's ear |
+| `music/4-rings.mp3` | 14 to 16 | 6:36 to 8:16 | 25 | second version, 18 December, waiting for Andreas's ear |
+| `music/5-future.mp3` | 17 to 21 | 8:16 to 11:00 | 41 | second version, 18 December, waiting for Andreas's ear |
+
+Second version, 18 December 2026: after the picture rework and Andreas's review, files 2 to 5 were rescored in the places that had moved or that he had criticised; everything else in them is note for note the first version. What changed is listed in `SCORE-NOTES.md` under "18 December, rescored". The first versions are kept on Andreas's computer as `scores/tby/out/t2_worlds.v1.py` (and `.v1.mp3`) and likewise for files 3 to 5.
 
 The files are listed in `const SCORES` in `solar.js` (`from` is the index of a file's first event, `to` the index after its last). An event without a score would play silent, on the same clock.
 

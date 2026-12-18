@@ -4,6 +4,24 @@ Running notes from the chat that works on the picture, for the session that work
 
 The picture is being reworked after Andreas's review of 18 December. Timings will change, and he has said that rescoring afterwards is fine. So: collect notes here, do not rescore yet.
 
+## 18 December, rescored (from the scoring session)
+
+After round 3 of the picture, files 2 to 5 were rescored against the times in `CUES.md` and in these notes. File 1 is untouched. No timing changed: every file has its old length, `CUES.md` and `cues.json` are as the picture chat left them. Only the four MP3s in `music/` are new. Andreas has not heard them yet.
+
+| Event | What the picture does now | What the score does now |
+|---|---|---|
+| 4 Mercury | small impacts at 1:44.7, 1:48.1, 1:51.6 | the three hammer blows moved onto them; the large impact stays at 1:56 |
+| 5 Theia | no small impacts, the camera rides behind Theia | the small drum hits are gone; a slow drum that closes up carries the ride; Theia stays at 2:24 |
+| 6 Uranus | impact at 2:58.67, tips over until about 3:12 | the blow is at 2:58.67 (measured 2:58.64), five seconds earlier than before; the cold build before it is shorter, the sinking chords after it longer, one for each stage of the tipping |
+| 8 Bombardment | small impacts 3:57.7 to 4:06.4, large impact 4:10.08 | the glints follow the seven small impacts; new: a low blow with tam-tam and harp at 4:10.12, out of which the oceans' chorale goes on |
+| 13 Snowball | unchanged | Andreas: "abrupt transition". The ice is written louder and lower, so the mix lifts it by 11 dB at most instead of 17; the thaw starts with a low D at 6:26, the theme comes in one horn at 6:28 and passes to the violins at 6:32. Largest step from one half second to the next: 3 dB (before: 12 dB within a second) |
+| 15 to 16 | unchanged | Andreas: "not so great". The bar before Sputnik is A major over C sharp instead of F major, so the bass walks D, C sharp, B into Sputnik; clarinet and oboe are held over the join; the level drops 4 dB there instead of 11 |
+| 16 Sputnik | blinks at 7:41, 7:42, 7:43, lift-off 7:44 | three soft rising harp notes with celesta on the blinks; from lift-off on every note is the first version, which Andreas liked (beeps measured on the same seconds as before) |
+| 20 Red giant | Mercury 9:51.55, Venus 10:01.65, cut to Earth 10:04.2 | a glint with bass drum at 9:51.5; the build goes on into bar 27 and breaks off in one hard blow at 10:01.6 (kept below the theme at 10:08), then the soft low tremolo that used to stand at 10:00; the climb starts at 10:04 with the cut to Earth. The build before it grows 1 to 3 dB more than in the first version |
+| 21 White dwarf | planets glow at about 10:33.5, 10:41, 10:48, 10:55 | the four celesta notes of the ending were moved onto these seconds |
+
+Checked by measurement, not by ear: every written note is in the renders; the hits sound within 0.05 s of the picture times above; passages that were not rewritten are within 0.7 dB of the first version (file 2 is 0.5 dB louder throughout). In the film: all five files load and decode, each event plays its file, a jump lands in the right file. Not tested: film and music together in real time (the test browser was in the background, where it draws one frame a second), and a phone.
+
 The current film (picture, texts and the score as it stands) is the artifact https://claude.ai/artifact/SvMFz8JwsncvNvDWXxroSk. Since 18 December this branch holds the same files as the artifact: the scored film plus every picture change since, with one exception. `music/2-worlds.mp3` could not be copied over from the artifact (it is a few kilobytes over the size the copying tool allows) and has to be added from the scoring session's own folder. Text files are stored here with LF line endings; in the artifact `index.html` and `solar.js` have CRLF, otherwise they are identical.
 
 ## 18 December, review by Andreas
