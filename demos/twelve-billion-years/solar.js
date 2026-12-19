@@ -16,18 +16,20 @@ const QO = window.__TBY_Q || {};
 const TEXTS = JSON.parse($('texts').textContent);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('tby-texts') || '{}') || {}; } catch (e) { saved = {}; }
+const TOP0 = {hook:TEXTS.hook, coda:TEXTS.coda}; if (saved._top) Object.assign(TEXTS, saved._top);
 const EV = TEXTS.events.map(e => Object.assign({}, e, saved[e.id] || {}));
 const N = EV.length;
 /* The score is master: a bar lasts 4 seconds throughout, every event is a whole number of bars, and the hard impacts fall on a bar line. */
-const DUR = [28,36,32,32,44,28,36,32,28,28,24,24,24,32,32,36,24,28,28,44,40];
+const DUR0 = [28,36,32,32,44,28,36,32,28,28,24,24,24,32,32,36,24,28,28,44,40];   // the lengths the first score was written to
+const DUR = [18,32,30,30,40,24,32,32,24,20,18,18,22,26,32,30,18,22,26,44,44], SCORE_OK = false;   // new cut: shorter where nothing happens; the score no longer fits and stays off until it is rewritten
 const CUM = [0]; DUR.forEach(d => CUM.push(CUM[CUM.length-1] + d));
 const TOTAL = CUM[N];
 
 /* Inside an event everything is placed at a fraction p of the picture. BEATS pins some of those fractions to a time of the score:
    [p, seconds after the event begins]; between the pins the picture runs evenly. timeOf gives the time at which a fraction is reached. */
 const BEATS = { 1:[[.46,16]], 2:[[.30,9],[.66,20]], 3:[[.52,16],[.665,20]], 4:[[.30,13],[.37,16]], 5:[[.33,10],[.40,12]], 6:[[.46,16],[.76,28]],
-  13:[[.46,15]], 14:[[.36,12]], 19:[[.56,24],[.75,32]], 20:[[.165,8],[.45,18]] };
-const PINS = DUR.map((D,e) => [[0,0], ...(BEATS[e] || []).map(([p,t]) => [p,t/D]), [1,1]]);
+  14:[[.36,12]], 19:[[.56,24],[.75,32]], 20:[[.165,8],[.45,18]] };
+const PINS = DUR.map((D,e) => [[0,0], ...(BEATS[e] || []).map(([p,t]) => [p,t/DUR0[e]]), [1,1]]);
 const bend = (L, x, a, b) => { let i = 0; while (i < L.length-2 && x >= L[i+1][a]) i++; const A = L[i], B = L[i+1]; return A[b] + (x-A[a])/(B[a]-A[a])*(B[b]-A[b]); };
 const timeOf = (e, p) => CUM[e] + bend(PINS[e], p, 0, 1)*DUR[e];
 
@@ -125,7 +127,7 @@ function rockyMat(o){
   const s = SURF[o.surf];
   const u = { uTime:U.time, uSunE:U.sunE, tDetA:DET, tH:s.H, tG:s.G, tCl:CLOUD,
     uSea:{value:0}, uLava:{value:0}, uIce:{value:0}, uVeg:{value:0}, uCloud:{value:0}, uHaze:{value:0}, uDust:{value:0}, uLights:{value:0}, uBio:{value:0},
-    uBump:{value:o.bump ?? .05}, uGK:{value:s.gk}, uSnow:{value:0}, uDustK:{value:1}, uRef:{value:o.ref ?? 0}, uBasin:{value:0}, uMare:{value:o.mare||0}, uRays:{value:o.rays||0}, uElev:{value:o.elev||.4}, uClMix:{value:.5}, uHeatAmt:{value:0}, uGlint:{value:1}, uFlowK:{value:o.flow||0}, uCr:{value:new THREE.Vector4(0,1,0,0)}, uCrK:{value:new V3()}, tReal:REAL.c, tRealD:REAL.d, uReal:{value:0}, uRealLon:{value:0},
+    uBump:{value:o.bump ?? .05}, uGK:{value:s.gk}, uSnow:{value:0}, uDustK:{value:1}, uRef:{value:o.ref ?? 0}, uBasin:{value:0}, uMare:{value:o.mare||0}, uRays:{value:o.rays||0}, uElev:{value:o.elev||.4}, uClMix:{value:.5}, uHeatAmt:{value:0}, uGlint:{value:1}, uFlowK:{value:o.flow||0}, uCr:{value:new THREE.Vector4(0,1,0,0)}, uCrK:{value:new V3()}, uDef:{value:new THREE.Vector4(0,1,0,0)}, uDefK:{value:new THREE.Vector4()}, uDefT:{value:new THREE.Vector4(0,1,0,0)}, tReal:REAL.c, tRealD:REAL.d, uReal:{value:0}, uRealLon:{value:0},
     uLandA:col(...(o.a||[.4,.38,.36])), uLandB:col(...(o.b||[.6,.58,.55])), uSeaCol:col(.02,.09,.25), uHazeCol:col(.93,.82,.58), uVegA:col(.42,.47,.22), uVegB:col(.13,.26,.10),
     uBeta:{value:new V3()}, uAH:{value:o.ah||.012},
     uImp:{value:Array.from({length:8},()=>new THREE.Vector4(0,1,0,-1))}, uImpS:{value:new Float32Array(8).fill(.05)}, uHeat:{value:new THREE.Vector4(0,1,0,0)}, uDustF:{value:new THREE.Vector4(0,1,0,0)},
@@ -133,7 +135,7 @@ function rockyMat(o){
   return new THREE.ShaderMaterial({uniforms:u, vertexShader:G.BODY_VS, fragmentShader:G.ROCKY_FS});
 }
 function gasMat(o){
-  const u = { uTime:U.time, uSunE:U.sunE, tDetA:DET, uStorm:{value:o.storm||0}, uGlow:{value:0}, uRingOn:{value:0},
+  const u = { uTime:U.time, uSunE:U.sunE, tDetA:DET, uStorm:{value:o.storm||0}, uGlow:{value:0}, uScr:{value:0}, uDef:{value:new THREE.Vector4(0,1,0,0)}, uDefK:{value:new THREE.Vector4()}, uDefT:{value:new THREE.Vector4(0,1,0,0)}, uRingOn:{value:0},
     uC1:col(...o.c1), uC2:col(...o.c2), uC3:col(...o.c3), uPole:col(...o.pole), uHaze:col(...(o.haze||[.45,.65,1])), uRing:{value:new V3(1.24,2.3,.85)},
     uP:{value:new THREE.Vector4(o.bands,o.turb,o.spin||.002,o.gain||1.15)}, uShock:{value:new THREE.Vector4(0,1,0,0)} };
   return new THREE.ShaderMaterial({uniforms:u, vertexShader:G.BODY_VS, fragmentShader:G.GAS_FS});
@@ -392,6 +394,7 @@ const jdiskMat = ptsMat({uOpacity:{value:0}, uSpread:{value:1}, uHeat:{value:1}}
 const jdisk = (function(){ const n = small ? 2600 : 4200, a = new Float32Array(n*4); for (let i=0;i<n;i++) a.set([1.35+Math.pow(rnd(),1.3)*2.6, rnd()*6.283, gauss()*0.035, 0.3+rnd()], i*4);
   return points(n, {aP:[a,4]}, jdiskMat, JU.g); })();
 const jmoons = [1.9,2.45,3.05,3.75].map((r,i) => { const m = spriteMat(); m.uniforms.uCol.value.set(2.6,1.9,1.2); const o = new THREE.Mesh(quad, m); o.visible = false; scene.add(o); return {o, m, r, ph:i*2.1+.4}; });   // the four large moons condense out of Jupiter's own disk
+const vapM = spriteMat(), vap = new THREE.Mesh(quad, vapM); vap.visible = false; vap.renderOrder = 5; scene.add(vap);   // rock vapour round Earth after the giant impact
 const washes = ['earth','mars','jupiter','saturn','uranus'].map(nm => { const m = spriteMat(); m.uniforms.uCol.value.set(1.3,1.9,2.2); const o = new THREE.Mesh(quad, m); o.visible = false; scene.add(o); return {o, m, nm}; });   // the glow on each planet as the Sun's cast-off shell passes over it
 const streamMat = ptsMat({uOpacity:{value:0}, uRp:{value:1}}, `
 attribute vec4 aS; uniform float uTime,uPix,uOpacity,uRp; varying vec4 vCol;
@@ -472,11 +475,11 @@ const K = {
   beltA: tr([[2.6,0],[3.1,.85],[19.3,.85],[20.3,.5]]), sweep: tr([[3.0,0],[3.9,1]]), scatter: tr([[6.15,0],[6.9,1]]),
   uTilt: tr([[5.24,0],[5.70,1.08],[5.80,.97],[5.9,1]]), axisA: tr([[5.02,0],[5.1,.85],[5.95,.85],[6.1,0]]),
   moonVis: tr([[4.66,0],[4.97,1]]), moonR: tr([[4.6,2.1],[8,2.4],[17,3.0],[18,3.15],[19,3.8],[19.6,4.06]]),   // it recedes: by the red giant about 40% wider than in 1957
-  satRing: tr([[13.62,0],[13.82,1],[19.2,1],[19.7,0]]), satGrow: tr([[13.6,.25],[13.97,1]]),
+  satRing: tr([[13.40,0],[13.62,1],[19.2,1],[19.7,0]]), satGrow: tr([[13.38,.25],[13.8,1]]),
   marsRing: tr([[16.6,0],[16.8,1],[17.2,1],[17.6,0]]), marsGrow: tr([[16.6,.3],[16.95,1]]),
   galScale: tr([[0,80],[17.5,100],[18.05,130],[18.9,5600],[21,5600]]),
   galA: tr([[0,.9],[18,1.1],[18.9,2.2],[19.2,.5],[21,.4]]),
-  nebR: tr([[20.1,6],[20.6,85],[21,150]]), nebA: tr([[20.1,0],[20.26,.5],[20.7,.26],[21,.12]]),
+  nebR: tr([[20.1,6],[20.6,85],[21,150]]), nebA: tr([[20.1,0],[20.26,.5],[20.68,.26],[20.82,.06],[21,.015]]),   // the shell thins away as the last shot goes in: a planetary nebula lasts only some ten thousand years
   sput: tr([[15.1,0],[15.22,1],[15.96,1],[16.0,0]]),
   earth: {
     lava: tr([[3,1],[4.3,.75],[4.36,.5],[4.9,1.1],[5.5,.8],[6.6,.5],[7.0,.32],[7.5,0],[19.3,0],[19.75,.85],[20.3,.6],[21,.15]]),
@@ -495,9 +498,9 @@ const K = {
     landB: trc([[7,[.46,.43,.40]],[11.9,[.46,.43,.40]],[13.5,[.46,.40,.33]],[17.2,[.46,.40,.33]],[17.8,[.72,.56,.40]]]),
   },
   mars: {
-    lava: tr([[3,1],[5,.5],[6.5,0]]), sea: tr([[7.2,.2],[7.9,.45],[8.3,.45],[8.8,.2]]), cloud: tr([[7.2,0],[7.9,.4],[8.3,.4],[8.8,.03]]),
-    ice: tr([[7.5,0],[8,.08],[8.9,.11]]), beta: tr([[7,.1],[7.9,.8],[8.3,.8],[8.9,.16]]), impact: tr([[3.0,.8],[6.9,.5],[7.15,1],[7.95,.1],[8.1,0]]),
-    betaCol: trc([[8.2,[.2,.42,1]],[8.9,[.9,.55,.3]]]), landA: trc([[8.3,[.40,.34,.28]],[8.9,[.62,.28,.13]]]), landB: trc([[8.3,[.55,.5,.44]],[8.9,[.82,.50,.30]]]),
+    lava: tr([[3,1],[5,.5],[6.5,0]]), sea: tr([[7.2,.2],[7.9,.45],[8.5,.45],[8.93,.2]]), cloud: tr([[7.2,0],[7.9,.4],[8.5,.4],[8.93,.03]]),   // Mars comes on screen at 8.38, after Venus and Earth, and dries from there
+    ice: tr([[7.5,0],[8,.08],[8.9,.11]]), beta: tr([[7,.1],[7.9,.8],[8.5,.8],[8.95,.16]]), impact: tr([[3.0,.8],[6.9,.5],[7.15,1],[7.95,.1],[8.1,0]]),
+    betaCol: trc([[8.45,[.2,.42,1]],[8.95,[.9,.55,.3]]]), landA: trc([[8.5,[.40,.34,.28]],[8.95,[.62,.28,.13]]]), landB: trc([[8.5,[.55,.5,.44]],[8.95,[.82,.50,.30]]]),
   },
   venus: {
     lava: tr([[3,1],[5,.5],[6.5,0]]), sea: tr([[7.2,.2],[7.9,.5],[9.5,.5],[9.8,.2]]), cloud: tr([[7.2,0],[7.9,.42],[9.42,.42],[9.7,.95]]),
@@ -520,7 +523,9 @@ const tableAt = (tb, T) => { const x = clamp(T/STEP,0,NT-1.001), i = Math.floor(
 function posAt(name, T, out){ const a = semiMajor(name, locate(Math.min(T,TOTAL-.01)).s), th = tableAt(planets[name].table, T); return out.set(Math.cos(th)*a, 0, Math.sin(th)*a); }
 const _qz = new THREE.Quaternion(), _qy = new THREE.Quaternion(), ZAX = new V3(0,0,1), YAX = new V3(0,1,0);
 function tiltOf(name, T){ return name === 'uranus' ? K.uTilt(locate(Math.min(T,TOTAL-.01)).s)*97.8*DEG : planets[name].tiltDeg*DEG; }
-function quatAt(name, T, out){ _qz.setFromAxisAngle(ZAX, tiltOf(name,T)); _qy.setFromAxisAngle(YAX, planets[name].spin*T); return out.copy(_qz).multiply(_qy); }
+function quatAt(name, T, out){ _qz.setFromAxisAngle(ZAX, tiltOf(name,T)); _qy.setFromAxisAngle(YAX, spinAt(name,T)); return out.copy(_qz).multiply(_qy); }
+/* The giant impact leaves Earth turning fast; the extra turn dies away over the following minute of film. */
+let _tTh; function spinAt(name, T){ const a = name === 'earth' ? T-(_tTh === undefined ? _tTh = timeOf(4,.37) : _tTh) : 0; return planets[name].spin*T+(a > 0 ? .2*13*(1-Math.exp(-a/13)) : 0); }
 
 /* ---------- camera: each event is a list of shots; "cut" jumps, otherwise values run on from the previous shot ---------- */
 const SHOTS = [
@@ -532,22 +537,22 @@ const SHOTS = [
   [{p:0,k:'body',b:'uranus',abs:1,d:[24,12.5],az:[104,92],el:[10,6],pf:1.3},{p:.30,k:'body',b:'uranus',abs:1,d:[12.5,11],az:[92,88],el:[6,6],pf:1.3},{p:.78,k:'body',b:'uranus',abs:1,d:[11,30],az:[88,58],el:[6,24],pf:1.3,orbits:.5}],
   [{p:0,k:'wide',d:[150,215],az:[165,186],el:[64,50],orbits:.55,labels:1},{p:.46,cut:1,k:'body',b:'neptune',d:[15,9],az:[76,44],el:[9,5],pf:1.3,belt:1},{p:.76,cut:1,k:'wide',d:[255,300],az:[200,216],el:[36,32],orbits:.4,labels:1}],
   [{p:0,k:'body',b:'earth',d:[5.6,4.6],az:[64,54],el:[12,9]},{p:.36,cut:1,k:'body',b:'earth',site:'crater',d:[2.05,1.72],az:[-15,-8],el:[13,9]}],
-  [{p:0,k:'body',b:'mars',d:[3.6,2.9],az:[52,34],el:[10,14]}],
-  [{p:0,k:'body',b:'venus',d:[4.8,4.0],az:[54,38],el:[10,6]}],
-  [{p:0,k:'body',b:'earth',d:[4.2,3.5],az:[42,26],el:[4,10]}],
-  [{p:0,k:'body',b:'earth',d:[4.2,4.6],az:[98,60],el:[10,6]}],
-  [{p:0,k:'body',b:'earth',d:[4.8,4.2],az:[28,46],el:[26,18]}],
+  [{p:0,k:'body',b:'venus',d:[4.05,4.05],az:[40,38],el:[9,9],nm:'Venus'},{p:.27,cut:1,k:'body',b:'earth',d:[4.4,4.4],az:[40,38],el:[9,9],nm:'Earth'},{p:.38,cut:1,k:'body',b:'mars',d:[2.64,2.9],az:[40,30],el:[9,14]}],   // three worlds in one frame, each scaled to fill it alike, then the first of the two that were lost
+  [{p:0,k:'body',b:'venus',d:[4.45,4.0],az:[30,20],el:[14,10]}],   // opens on the frame Mars was left in
+  [{p:0,k:'body',b:'earth',d:[4.4,3.6],az:[40,30],el:[9,10]}],   // Earth's home frame: 4.4 radii out, 40 degrees off the Sun, 9 up. Life, oxygen and ice are one unbroken move that leaves it and comes back
+  [{p:0,k:'body',b:'earth',d:[3.6,4.4],az:[30,40],el:[10,9]}],
+  [{p:0,k:'body',b:'earth',d:[4.4,4.3],az:[40,50],el:[9,18]}],
   [{p:0,k:'body',b:'saturn',d:[24,18],az:[40,52],el:[24,20],pf:1.4,frame:'ring'},{p:.5,k:'body',b:'saturn',d:[18,13.5],az:[52,80],el:[20,13],pf:1.4,frame:'ring'}],
-  [{p:0,k:'body',b:'earth',d:[5.2,4.4],az:[34,38],el:[8,9]},{p:.45,k:'body',b:'earth',d:[4.4,5.4],az:[38,72],el:[9,16]}],
+  [{p:0,k:'body',b:'earth',d:[4.4,4.2],az:[40,38],el:[9,9]},{p:.45,k:'body',b:'earth',d:[4.2,5.4],az:[38,72],el:[9,16]}],
   [{p:0,k:'body',b:'earth',d:[4.2,3.3],az:[126,108],el:[14,8]}],
   [{p:0,k:'body',b:'mars',d:[4.0,3.2],az:[54,36],el:[22,16],frame:'ring'}],
-  [{p:0,k:'body',b:'earth',d:[4.6,4.0],az:[48,32],el:[8,12]}],
+  [{p:0,k:'body',b:'earth',d:[4.4,4.0],az:[40,30],el:[9,12]}],
   [{p:0,k:'sky'}],
   [{p:0,k:'wide',d:[70,108],az:[200,226],el:[17,22],orbits:.32,labels:1},{p:.40,cut:1,k:'body',b:'venus',d:[7.2,4.6],az:[204,172],el:[5,10],sunK:1},{p:.66,cut:1,k:'body',b:'earth',d:[7.0,5.2],az:[190,170],el:[6,9],sunK:1}],
-  [{p:0,k:'wide',d:[100,170],az:[235,256],el:[24,30],orbits:.25,labels:1},{p:.45,k:'wide',d:[170,440],az:[256,286],el:[30,36],orbits:.25,labels:1}],
+  [{p:0,k:'wide',d:[100,170],az:[235,256],el:[24,30],orbits:.25,labels:1},{p:.42,k:'wide',d:[170,330],az:[256,276],el:[30,36],orbits:.25,labels:1,cue:'pull back over the whole system'},{p:.70,cut:1,k:'wide',d:[30,6.5],az:[300,316],el:[10,6],cue:'the shell thins away; slow push in on the white dwarf, alone'},{p:.92,k:'wide',d:[6.5,6.2],az:[316,318],el:[6,6],cue:'the push in ends; the white dwarf is held to the end'}],   // the last shot goes in on what is left and stays there
 ];
 /* when each sentence of an event's text comes up in the tour, as a fraction of the event; without an entry the sentences share the time by length */
-const SYNC = { 0:[.16,.42], 1:[.13,.3934,.7085], 2:[.15,.34,.68], 3:[.15,.36,.625], 4:[.11,.406,.5842], 5:[.17,.46,.72], 6:[.13,.36,.66], 12:[.19,.56,.80], 14:[.15,.42,.76], 19:[.11,.36,.67], 20:[.10,.393,.70] };
+const SYNC = { 0:[.16,.42], 1:[.13,.50], 2:[.15,.45], 3:[.15,.56], 4:[.11,.406,.5842], 5:[.17,.46], 6:[.13,.42], 8:[.40,.66], 12:[.19,.62], 14:[.15,.39,.80], 19:[.11,.36,.67], 20:[.10,.72] };
 const UP = new V3(0,1,0), ORIGIN = new V3();
 const user = {yaw:0, pitch:0, zoom:1};
 let portrait = false;
@@ -609,8 +614,10 @@ function dirAround(name, T, azDeg, upK, out){ posAt(name, T, tmp); _a.copy(tmp).
 /* the surface point (in the body's own frame) that faces a given world direction at time T */
 function siteAt(name, T, azDeg, upK, out){ dirAround(name, T, azDeg, upK, out); quatAt(name, T, qA).invert(); return out.applyQuaternion(qA); }
 const SITE = { theia:new V3(), uranus:new V3(), chix:new V3() }, CR_AZ = (window.__TBY_Q && window.__TBY_Q.crAz) ?? -40, CR_UP = (window.__TBY_Q && window.__TBY_Q.crUp) ?? .3, CR_R = .1;
-const T_SUN = timeOf(1,.46), T_MERC = timeOf(3,.665), T_THEIA = timeOf(4,.37), T_UR = timeOf(5,.22), T_SAT = timeOf(13,.46), T_CHIX = timeOf(14,.36), T_PHO = timeOf(16,.5), T_SHED = timeOf(20,.165), T_CR = timeOf(7,.44);
-siteAt('earth', T_THEIA, -34, .12, SITE.theia); siteAt('uranus', T_UR, -40, .35, SITE.uranus); siteAt('earth', T_CHIX, 14, .32, SITE.chix);
+const T_SUN = timeOf(1,.46), T_MERC = timeOf(3,.665), T_THEIA = timeOf(4,.37), T_UR = timeOf(5,.22), T_SAT = timeOf(13,.24), T_CHIX = timeOf(14,.36), T_PHO = timeOf(16,.5), T_SHED = timeOf(20,.165), T_CR = timeOf(7,.44);
+siteAt('earth', T_THEIA, -34, .12, SITE.theia); siteAt('uranus', T_UR, -40, .35, SITE.uranus);
+const TONG = {};   // where each giant impact throws out a tongue of the planet: downrange of the glancing blow, in the body's own frame
+for (const [nm,Ti,st] of [['earth',T_THEIA,SITE.theia],['uranus',T_UR,SITE.uranus]]) { quatAt(nm, Ti, qA); const w = st.clone().applyQuaternion(qA), d = w.clone().addScaledVector(new V3().copy(UP).cross(w).normalize(), -.95).normalize(); TONG[nm] = d.applyQuaternion(qA.invert()); } siteAt('earth', T_CHIX, 14, .32, SITE.chix);
 SITE.merc = new V3(); siteAt('mercury', T_MERC, 104, .2, SITE.merc);
 /* On the real map the Chicxulub impact lands on Yucatan and Sputnik rises from Baikonur: each site keeps the place it had in the frame and takes its true latitude; the map is turned to fit. */
 /* when the swelling Sun reaches Mercury and Venus */
@@ -673,7 +680,7 @@ function applyState(T, t){
     if (name==='mercury' || name==='venus') v *= ss(rE*1.0, rE*1.12, semiMajor(name, sE));
     const far = 1, shown = wideS || shS.others || shS.b === name || (shS.k === 'sky' && name === 'earth');
     pl.vis = v; pl.g.visible = v > 0.002 && shown; pl.mesh.scale.setScalar(pl.R*Math.max(v,0.002)); pl.tilt.scale.setScalar(far);
-    pl.tilt.rotation.z = tiltOf(name, T); pl.mesh.rotation.y = pl.spin*T;
+    pl.tilt.rotation.z = tiltOf(name, T); pl.mesh.rotation.y = spinAt(name, T);
     pl.orbit.scale.setScalar(a); pl.orbit.material.opacity = orbitsA*Math.min(1,v); pl.orbit.visible = pl.orbit.material.opacity > 0.004;
     if (pl.atmoMesh) pl.atmoMesh.scale.setScalar(pl.R*pl.shell*Math.max(v,0.002)*far);
   }
@@ -767,6 +774,7 @@ function applyState(T, t){
       if (av > -.4) { const k = Math.max(av,0); fA = 6*ss(-.4,0,av)*Math.exp(-k*.9); fS = 4+k*4; flash.position.copy(vp); flashMat.uniforms.uCol.value.setRGB(1,.72,.42); flashAmt = .5*ss(-.4,0,av)*Math.exp(-k*2.2); shake = .9*Math.exp(-k*.6); } }
   }
   ue.uReal.value = REAL.n >= 2 && (e === 14 || e === 15) ? 1 : 0; ue.uRealLon.value = e === 14 ? REAL.off14 : REAL.off15;
+  ue.uDef.value.w = 0; UR.u.uDef.value.w = 0; ue.uDefT.value.w = 0; UR.u.uDefT.value.w = 0; UR.u.uScr.value = 0; vap.visible = false;
   ue.uCr.value.w = 0; ue.uGlint.value = shS.site ? .03 : 1;   // from this close the Sun's glint off the sea would be a white blob
   if (e === 7) {   // the bombardment, seen from close by: one large impact on land; its crater glows, cools and fills with water
     const age = T - T_CR; quatAt('earth', T, qA); const W = tmp2.copy(SITE.crater).applyQuaternion(qA);
@@ -780,21 +788,35 @@ function applyState(T, t){
   }
   if (e === 4) {
     const age = T - T_THEIA; quatAt('earth', T, qA); const W = tmp2.copy(SITE.theia).applyQuaternion(qA);
-    if (age < 0.25) { const u = clamp(-age/(T_THEIA-CUM[4]), 0, 1); theia.visible = true; theia.scale.setScalar(.52*(1-ss(0,.25,age)));
-      theiaAt(T, theia.position); theia.rotation.y = T*.1;
-      theia.material.uniforms.uLava.value = .35+.5*ss(-2.5,0,age); }
+    { const a0 = Math.max(age,0), f = a0*.55, fr = Math.PI-Math.abs((f % (2*Math.PI))-Math.PI);   // Earth takes the blow as a liquid: dent, a wave that runs round it and back, and a stretch that rings for a quarter of a minute
+      ue.uDef.value.set(SITE.theia.x, SITE.theia.y, SITE.theia.z, age > -.15 ? 1 : 0); ue.uDefK.value.set(fr, .11*ss(0,.4,age)*Math.exp(-a0*.2), .26*ss(-.15,.3,age)*Math.exp(-a0*.4), .17*ss(0,.5,age)*Math.exp(-a0*.18)*Math.cos(a0*1.5)); }
+    if (age < 1.2) { theia.visible = true; theiaAt(T, theia.position); const k = ss(-.3,.45,age), gone = 1-ss(.45,1.2,age);   // Theia does not vanish: it flattens against Earth, glowing, and sinks into it
+      tmp.copy(theia.position).sub(E.g.position).normalize(); theia.quaternion.setFromUnitVectors(ZAX, tmp); theia.scale.set(.52*(1+.55*k)*gone, .52*(1+.55*k)*gone, .52*(1-.6*k)*gone);
+      if (age > 0) theia.position.copy(E.g.position).addScaledVector(tmp, 1.3-.62*ss(0,.5,age));
+      theia.material.uniforms.uLava.value = .35+.5*ss(-2.5,0,age)+1.4*ss(-.25,.3,age); }
+    ue.uDefT.value.set(TONG.earth.x, TONG.earth.y, TONG.earth.z, .5*ss(.15,1.1,age)*(1-ss(1.6,4.6,age)));   // a molten tongue is thrown out downrange: the root of the arm that becomes the disk
+    if (age > .3 && age < 20) { vap.visible = true; vap.quaternion.copy(camera.quaternion); vap.position.copy(E.g.position); vap.scale.setScalar(5+age*.14); vapM.uniforms.uCol.value.setRGB(1,.52,.22); vapM.uniforms.uAlpha.value = .4*ss(.3,2.5,age)*(1-ss(9,20,age)); }
     if (age > 0) {
       ue.uHeat.value.set(SITE.theia.x, SITE.theia.y, SITE.theia.z, .15+age*.42); ue.uHeatAmt.value = 1.2*Math.exp(-Math.max(age-9,0)*.12);
       fA = 5*Math.exp(-age*.9); fS = 4+age*1.5; flash.position.copy(E.g.position).addScaledVector(W,1.0); flashMat.uniforms.uCol.value.setRGB(1,.82,.55);
       flashAmt = .95*Math.exp(-age*2.6); shake = 1.6*Math.exp(-age*.55);
       ejecta.position.copy(E.g.position); ejecta.quaternion.setFromUnitVectors(ZAX, W); ejMat.uniforms.uAge.value = age; ejMat.uniforms.uScale.value = 1; ejMat.uniforms.uSpeed.value = 1.5;
       ejMat.uniforms.uOpacity.value = .6*(1-ss(10,20,age)); ejMat.uniforms.uColA.value.setRGB(1,.72,.4); ejMat.uniforms.uColB.value.setRGB(.6,.1,.02);
+      for (const [tc,ax,ay] of [[3.0,.95,.3],[4.7,-.55,.6],[6.6,.35,-.8]]) { const a = age-tc; if (a < -1.6 || a > 1.4) continue;   // parts of the arm fall back and strike again
+        _a.copy(YAX).cross(SITE.theia).normalize(); _b.copy(SITE.theia).cross(_a); _c.copy(SITE.theia).addScaledVector(_a, ax).addScaledVector(_b, ay).normalize().applyQuaternion(qA);
+        if (a < 0) { theia.visible = true; theia.quaternion.identity(); theia.scale.setScalar(.15); theia.material.uniforms.uLava.value = 1.7; theia.position.copy(E.g.position).addScaledVector(_c, 1.08-a*1.5).addScaledVector(_a.applyQuaternion(qA), a*a*.5); }
+        else { const f = 3.4*Math.exp(-a*2.4); if (f > fA) { fA = f; fS = 1.8+a*1.6; flash.position.copy(E.g.position).addScaledVector(_c, 1.02); } flashAmt += .22*Math.exp(-a*5); shake = Math.max(shake, .55*Math.exp(-a*2.2)); } }
       debrisMat.uniforms.uOpacity.value = ss(1.5,6,age)*(1-ss(.74,.99,p))*.55; debrisMat.uniforms.uSpread.value = ss(1.5,12,age); debrisMat.uniforms.uHeat.value = Math.exp(-age*.07);
     }
   } else if (e === 5) {
     const age = T - T_UR; quatAt('uranus', T_UR, qA); const W = tmp2.copy(SITE.uranus).applyQuaternion(qA);
-    if (age < 0.2) { const u = clamp(-age/(T_UR-CUM[5]), 0, 1); striker.visible = true; striker.scale.setScalar(.8*(1-ss(0,.2,age)));
-      striker.position.copy(UR.g.position).addScaledVector(W, 2.3+u*u*40+u*4).addScaledVector(_b.copy(UP).cross(W).normalize(), u*u*12); striker.rotation.y = T*.1; }
+    { const a0 = Math.max(age,0), f = a0*.42, fr = Math.PI-Math.abs((f % (2*Math.PI))-Math.PI);   // Uranus is gas and ice: a deep dent, a slow wave, and sloshing that outlasts the tipping
+      UR.u.uDef.value.set(SITE.uranus.x, SITE.uranus.y, SITE.uranus.z, age > -.15 ? 1 : 0); UR.u.uDefK.value.set(fr, .13*ss(0,.5,age)*Math.exp(-a0*.16), .34*ss(-.15,.35,age)*Math.exp(-a0*.3), .2*ss(0,.6,age)*Math.exp(-a0*.13)*Math.cos(a0*1.15)); }
+    if (age < 1.2) { const u = clamp(-age/(T_UR-CUM[5]), 0, 1), k = ss(-.3,.45,age), gone = 1-ss(.45,1.2,age); striker.visible = true;
+      striker.position.copy(UR.g.position).addScaledVector(W, 2.3+u*u*40+u*4-1.1*ss(0,.6,age)).addScaledVector(_b.copy(UP).cross(W).normalize(), u*u*12);
+      tmp.copy(striker.position).sub(UR.g.position).normalize(); striker.quaternion.setFromUnitVectors(ZAX, tmp); striker.scale.set(.8*(1+.5*k)*gone, .8*(1+.5*k)*gone, .8*(1-.6*k)*gone); }
+    UR.u.uDefT.value.set(TONG.uranus.x, TONG.uranus.y, TONG.uranus.z, .7*ss(.25,1.5,age)*(1-ss(2.4,7,age)));   // a tongue of gas is thrown out and falls back
+    UR.u.uScr.value = .9*ss(.3,2.5,age)*(1-ss(9,18,age));
     if (age > 0) {
       UR.u.uShock.value.set(SITE.uranus.x, SITE.uranus.y, SITE.uranus.z, .05+age*.5);
       fA = 5*Math.exp(-age*.9); fS = 7+age*2; flash.position.copy(UR.g.position).addScaledVector(W,1.9); flashMat.uniforms.uCol.value.setRGB(.75,.9,1);
@@ -807,10 +829,10 @@ function applyState(T, t){
     fA = 2.2*Math.exp(-a*5); fS = 1.1+a*1.5; flash.position.copy(NE.g.position).addScaledVector(tmp, NE.R*1.02); flashMat.uniforms.uCol.value.setRGB(.8,.92,1);
   } else if (e === 13) {
     const age = T - T_SAT, r0 = 3.0*1.78, th = T*.22;
-    const q = ss(0.02,0.46,p), r = lerp(3.0*3.4, r0, q), a = th + q*5;
+    const q = ss(0.02,0.24,p), r = lerp(3.0*3.4, r0, q), a = th + q*5;
     if (age < .4) { moonlet.visible = true; moonlet.scale.setScalar(0.3*(1-ss(-.2,.4,age))); tmp.set(Math.cos(a)*r, 0, Math.sin(a)*r); SA.tilt.localToWorld(tmp); moonlet.position.copy(tmp); flash.position.copy(tmp); }
     if (age > 0) { const fu = satFrag.m.uniforms; fu.uR0.value = r0; fu.uW.value = 3.0*.5; fu.uAge.value = age; fu.uTheta.value = th+5; fu.uShear.value = .9; fu.uPt.value = .12;
-      fu.uOpacity.value = .9*(1-ss(.62,.86,p)); fA = 7*Math.exp(-age*1.6); fS = 5; tmp.set(Math.cos(th+5)*r0, 0, Math.sin(th+5)*r0); SA.tilt.localToWorld(tmp); flash.position.copy(tmp); flashMat.uniforms.uCol.value.setRGB(.9,.95,1); shake = .3*Math.exp(-age*1.2); }
+      fu.uOpacity.value = .9*(1-ss(.42,.68,p)); fA = 7*Math.exp(-age*1.6); fS = 5; tmp.set(Math.cos(th+5)*r0, 0, Math.sin(th+5)*r0); SA.tilt.localToWorld(tmp); flash.position.copy(tmp); flashMat.uniforms.uCol.value.setRGB(.9,.95,1); shake = .3*Math.exp(-age*1.2); }
   } else if (e === 14 || (e === 15 && p < .08)) {
     const age = T - T_CHIX; quatAt('earth', T, qA); const W = tmp2.copy(SITE.chix).applyQuaternion(qA);
     if (age < 0) { const u = clamp(-age/6, 0, 1.4); rock.visible = u < 1.4; rock.scale.setScalar(0.03);
@@ -865,9 +887,10 @@ function applyState(T, t){
     padMat.uniforms.uAlpha.value = a; pad.scale.setScalar(ig > 0 ? .055+.07*Math.exp(-ig*1.4) : .055); }
 
   // fade through black between events; white-out on the big impacts
-  const fin = ss(0,.9,tEv), fout = e < N-1 ? ss(0,.7,DUR[e]-tEv) : 1;
+  const fin = chapStart(e) ? ss(0,.9,tEv) : .25+.75*ss(0,.22,tEv), fout = e === N-1 ? (cine ? ss(0,1.6,DUR[e]-tEv) : 1) : chapStart(e+1) ? ss(0,.7,DUR[e]-tEv) : .25+.75*ss(0,.22,DUR[e]-tEv);   // through black only between chapters; inside a chapter, a cut
   let cutDip = 1; for (const sh of SHOTS[e]) if (sh.cut) cutDip = Math.min(cutDip, ss(0,.22,Math.abs(T-timeOf(e,sh.p))));
-  grade.uniforms.uFade.value = fin*fout*(.25+.75*cutDip); grade.uniforms.uFlash.value = flashAmt;
+  const dark = e === 14 ? 1-.9*ss(19.4,20.6,tEv)*(1-ss(24.4,25.8,tEv)) : 1;   // five seconds of darkness after the impact, before anything is said about what comes next
+  grade.uniforms.uFade.value = fin*fout*dark*(.25+.75*cutDip); grade.uniforms.uFlash.value = flashAmt;
 }
 
 /* ---------- labels ---------- */
@@ -888,6 +911,8 @@ function updateLabels(){
 }
 
 /* ---------- timeline state ---------- */
+const POST = 15; let postOn = false, postT = 0;   // the coda: after the white dwarf, a cloud like the first one
+const PRE = 21; let preOn = false, preT = 0;   // the cold open: Sputnik's launch as a preview, then the clock runs back 4.6 billion years
 let playT = 0, playing = false, simT = 0, curE = -1, started = false, editing = false, cine = false, barTimer = 0, heldByInfo = false;
 const fmt = x => { x = Math.max(0,Math.floor(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); };
 const esc = x => String(x).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -904,23 +929,44 @@ function capSet(el, html){
 const capNow = (el, html) => { el._want = html; clearTimeout(el._t); el.innerHTML = html; el.classList.toggle('in', !!html); };
 const sentences = x => x.replace(/([.!?])\s+(?=[A-Z0-9“"‘(−+])/g, '$1\n').split('\n').filter(Boolean);
 const T_TITLE = 4.3, T_CAP = 4.9;
+/* Five chapters. Only a chapter opens with a title card and a fade through black; the events inside it are joined by cuts and named by a small line. */
+const CHAP = [0,0,0,0, 1,1,1,1, 2,2, 3,3,3,3,3,3, 4,4,4,4,4], CHN = TEXTS.chapters || ['I','II','III','IV','V'];
+const chapStart = e => e === 0 || CHAP[e] !== CHAP[e-1], tCap = e => chapStart(e) ? T_CAP : 1.2;
+/* The running clock: where each event stands, in years from 1957 (Venus has no date; its number is only used to run the clock on). It crawls within an event, races to the next one at its end, and stands still in 1957. */
+const YR = [-4.6e9,-4.6e9,-4.598e9,-4.595e9,-4.5e9,-4.48e9,-4.45e9,-4.4e9,-3.8e9,-3.6e9,-3.5e9,-2.4e9,-7e8,-2e8,-6.6e7,0,3e7,1e9,4.5e9,5e9,8e9], YR_NONE = 9, CLOCK_RACE = 1.8;
+const YR_END = {1:-4.598e9, 2:-4.595e9, 3:-4.5e9, 6:-4.4e9, 7:-3.8e9, 8:-3.5e9, 11:-2.1e9, 12:-6.4e8, 19:7.6e9};   // events that last long enough for the clock to run visibly
+let clockOn = true; try { clockOn = localStorage.getItem('tby-clock') !== '0'; } catch (e) {}
+const runYears = (x0, x1, u) => x0*x1 > 0 ? Math.sign(x0)*Math.exp(lerp(Math.log(Math.abs(x0)), Math.log(Math.abs(x1)), u)) : x0 === 0 ? x1*Math.pow(u,5) : x0*Math.pow(1-u,5)+x1*u;   // on one side of 1957 it runs through the orders of magnitude
+function clockYears(e, tEv){ const a = YR[e], b2 = e < N-1 ? YR[e+1] : a, D = DUR[e], x0 = YR_END[e] !== undefined ? YR_END[e] : a === 0 ? 0 : a+(b2-a)*.02;
+  if (tEv < D-CLOCK_RACE) return a+(x0-a)*clamp(tEv/(D-CLOCK_RACE),0,1);
+  return runYears(x0, b2, ss(0,1,(tEv-(D-CLOCK_RACE))/CLOCK_RACE)); }
+function clockText(v){ const y = Math.abs(v); if (y < .5) return '<b>4 October 1957</b>';
+  const n = y >= 1e9 ? (y/1e9).toFixed(2)+' billion' : y >= 1e8 ? Math.round(y/1e6)+' million' : y >= 1e6 ? (y/1e6).toFixed(1)+' million' : y >= 1e3 ? Math.round(y/1e3)+' thousand' : String(Math.round(y));
+  return v < 0 ? '<b>'+n+'</b> years ago' : 'in <b>'+n+'</b> years'; }
 let sched = null;
 function schedule(e){
-  const ss_ = sentences(EV[e].body), D = DUR[e], t1 = D-1.6; let starts;
-  if (SYNC[e] && SYNC[e].length === ss_.length) starts = SYNC[e].map(q => Math.max(timeOf(e,q)-CUM[e], T_CAP));
-  else { const w = ss_.map(x => 2+x.length/16), tot = w.reduce((a,b) => a+b, 0); let acc = T_CAP; starts = w.map(x => { const r = acc; acc += x/tot*(t1-T_CAP); return r; }); }
-  return {e, ss:ss_, starts, end:t1};
+  const ss_ = sentences(EV[e].body), D = DUR[e], t1 = D-1.6, c0 = tCap(e); let starts;
+  if (SYNC[e] && SYNC[e].length === ss_.length) starts = SYNC[e].map(q => Math.max(timeOf(e,q)-CUM[e], c0));
+  else { const w = ss_.map(x => 2+x.length/16), tot = w.reduce((a,b) => a+b, 0); let acc = c0; starts = w.map(x => { const r = acc; acc += x/tot*(t1-c0); return r; }); }
+  return {e, ss:ss_, starts, end:t1, hold:ss_.map(x => clamp(2.6+x.length/15, 4, 8))};   // a caption leaves once it has been read; the picture then stands alone
 }
 function cineText(e, tEv, jump){
   if (!sched || sched.e !== e) sched = schedule(e);
   const ev = EV[e], set = jump ? capNow : capSet;
-  const titleOn = tEv > .45 && tEv < T_TITLE;
-  cEl.title.classList.toggle('in', titleOn);
-  cEl.tag.classList.toggle('in', tEv >= T_CAP);
-  let i = -1; if (tEv >= T_CAP && tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
-  const on = i >= 0;
-  set(cEl.k, on ? esc(ev.date) : ''); set(cEl.b, on ? esc(sched.ss[i]) : '');
+  const cs = chapStart(e), t0 = cs ? T_CAP : .6;
+  cEl.title.classList.toggle('in', cs && tEv > .45 && tEv < T_TITLE);
+  cEl.tag.classList.toggle('in', tEv >= t0);
+  let i = -1; if (tEv >= tCap(e) && tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
+  if (i >= 0 && tEv > sched.starts[i]+sched.hold[i]) i = -1;
+  const nmS = shotAt(e, clamp(tEv/DUR[e],0,1)).sh.nm; set(cEl.k, tEv >= t0 && tEv < sched.end ? (nmS ? esc(nmS) : esc(ev.title)+' · '+esc(ev.date)) : ''); set(cEl.b, i >= 0 ? esc(sched.ss[i]) : '');
+  const ck = $('cClock'), show = clockOn && tEv >= t0; ck.classList.toggle('in', show);
+  if (show) { const txt = (e === YR_NONE && tEv < DUR[e]-CLOCK_RACE ? esc(ev.date) : clockText(clockYears(e, tEv)))+(ev.span && tEv < DUR[e]-CLOCK_RACE ? '<small>'+esc(ev.span)+'</small>' : ''); if (ck._t !== txt) { ck._t = txt; ck.innerHTML = txt; } }
 }
+/* the words and the clock of the cold open */
+function postText(){ cEl.title.classList.remove('in'); capSet(cEl.k, ''); capSet(cEl.b, postT > 4.5 && postT < 11.5 ? esc(TEXTS.coda || '') : ''); $('cClock').classList.remove('in'); }
+function preText(){ cEl.title.classList.remove('in'); capSet(cEl.k, preT > 3.2 && preT < 15.5 ? esc(EV[15].date) : ''); capSet(cEl.b, preT > 7 && preT < 14.5 ? esc(TEXTS.hook || '') : '');
+  const ck = $('cClock'), show = clockOn && preT > 2.2 && preT < PRE-.3; ck.classList.toggle('in', show);
+  if (show) { const txt = clockText(preT < 15.5 ? 0 : runYears(0, YR[0], ss(15.5, 20, preT))); if (ck._t !== txt) { ck._t = txt; ck.innerHTML = txt; } } }
 const progEls = [];
 (function(){ const P = $('cProg'); EV.forEach((ev,i) => { const el = document.createElement('i'); el.innerHTML = '<b></b>'; el.title = ev.title; if (i && ev.group !== EV[i-1].group) el.className = 'gap';
   el.addEventListener('click', () => { cineBar(); jump(i); }); P.appendChild(el); progEls.push(el); }); })();
@@ -941,10 +987,11 @@ function fitTitle(){ const nm = $('cName'); if (!cine || !nm.offsetParent) retur
 function showEvent(e, first){
   const ev = EV[e];
   if (first || editing) fillLog(e); else { document.body.classList.add('swap'); clearTimeout(swapT); swapT = setTimeout(() => { fillLog(curE); document.body.classList.remove('swap'); }, 380); }
-  $('cIdx').textContent = num(e); const nm = $('cName'); nm.textContent = ev.title;
+  if (editing) $('xSpan').value = ev.span || '';
+  const cs = chapStart(e); $('cIdx').textContent = cs ? (CHAP[e]+1)+' / '+CHN.length : num(e); const nm = $('cName'); nm.textContent = cs ? CHN[CHAP[e]] : ev.title;
   fitTitle();
-  $('cKind').textContent = ev.date;
-  cEl.tag.innerHTML = `<b>${num(e)}</b> · ${esc(ev.title)}`;
+  $('cKind').textContent = cs ? '' : ev.date;
+  cEl.tag.innerHTML = `<b>${CHAP[e]+1} / ${CHN.length}</b> · ${esc(CHN[CHAP[e]])}`;
   for (const k of ['k','b']) capNow(cEl[k], ''); cEl.title.classList.remove('in'); cEl.tag.classList.remove('in'); sched = null;
   ticks.forEach((tk,i) => { tk.classList.toggle('on', i===e); tk.classList.toggle('past', i<e); });
   progEls.forEach((el,i) => { el.classList.toggle('done', i<e); if (i !== e) el.firstChild.style.transform = 'scaleX(0)'; });
@@ -967,10 +1014,10 @@ function setCine(on){
   cine = on; document.body.classList.toggle('cine', on); if (!on) { document.body.classList.remove('cbar'); clearTimeout(barTimer); }
   $('panel').classList.remove('open'); heldByInfo = false; resize(); fitTitle(); if (curE >= 0) { sched = null; cineText(curE, locate(Math.min(playT,TOTAL-.002)).t, true); }
 }
-function startTour(){ if (playT >= TOTAL-0.01) goTo(0); $('outro').hidden = true; setCine(true); setPlaying(true); cineBar(4000); }
-function leaveTour(ring){ setPlaying(false, ring === true); setCine(false); }
-const goTo = t => { playT = t; if (AC) musStop(.12); };   // every jump in time goes through here, so the score starts again from the new place
-function jump(i){ i = clamp(i,0,N-1); goTo(CUM[i]+0.001); $('outro').hidden = true; }
+function startTour(){ if (playT >= TOTAL-0.01) goTo(0); if (playT < 0.01) { preOn = true; preT = 0; } $('outro').hidden = true; setCine(true); setPlaying(true); cineBar(4000); }
+function leaveTour(ring){ preOn = postOn = false; setPlaying(false, ring === true); setCine(false); }
+const goTo = t => { preOn = postOn = false; playT = t; if (AC) musStop(.12); };   // every jump in time goes through here, so the score starts again from the new place
+function jump(i){ preOn = postOn = false; i = clamp(i,0,N-1); goTo(CUM[i]+0.001); $('outro').hidden = true; }
 function begin(play){ started = true; document.body.classList.remove('pre'); $('intro').classList.add('out'); setTimeout(() => $('intro').hidden = true, 900); if (play) { setSound(true); startTour(); } else { setCine(false); setPlaying(false); } }
 $('btnStart').onclick = () => begin(true);
 $('btnExplore').onclick = () => begin(false);
@@ -1002,7 +1049,7 @@ window.addEventListener('keydown', ev => {
   if (ev.code === 'Space') { ev.preventDefault(); if (!started) begin(true); else if (cine) setPlaying(!playing); else startTour(); }
   else if (ev.key === 'ArrowRight') jump(curE+1); else if (ev.key === 'ArrowLeft') jump(curE-1);
   else if (ev.key === 'Escape') { if ($('panel').classList.contains('open')) setInfo(false); else if (cine) leaveTour(); }
-  else if (k === 'f') toggleFull(); else if (k === 'm') setSound(!sndOn); else if (k === 'i' && started) setInfo(!$('panel').classList.contains('open'));
+  else if (k === 'f') toggleFull(); else if (k === 'm') setSound(!sndOn); else if (k === 'i' && started) setInfo(!$('panel').classList.contains('open')); else if (k === 'c') setClock(!clockOn);
   if (cine) cineBar();
 });
 
@@ -1022,17 +1069,24 @@ function setInfo(open){ const p = $('panel'); if (open === p.classList.contains(
 $('btnInfo').onclick = () => setInfo(!$('panel').classList.contains('open'));
 $('cInfo').onclick = () => { cineBar(); setInfo(!$('panel').classList.contains('open')); };
 $('btnClose').onclick = () => setInfo(false);
-function payload(){ return JSON.stringify({groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,body,note}) => ({id,group,conf,title,date,body,note}))}, null, 2); }
+function setClock(on){ clockOn = on; $('optClock').checked = on; try { localStorage.setItem('tby-clock', on ? '1' : '0'); } catch (e) {} }
+$('optClock').checked = clockOn; $('optClock').onchange = ev => setClock(ev.target.checked);
+function payload(){ return JSON.stringify({chapters:TEXTS.chapters, hook:TEXTS.hook, coda:TEXTS.coda, groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,span,body,note}) => ({id,group,conf,title,date,span:span||'',body,note}))}, null, 2); }
+const xF = {span:$('xSpan'), hook:$('xHook'), coda:$('xCoda')};   // the three lines that have no place in the log block
+function fillX(){ xF.span.value = (EV[Math.max(curE,0)].span || ''); xF.hook.value = TEXTS.hook || ''; xF.coda.value = TEXTS.coda || ''; }
+function keep(){ try { localStorage.setItem('tby-texts', JSON.stringify(saved)); } catch (e) {} refreshJson(); }
+xF.span.addEventListener('input', () => { const ev = EV[curE]; ev.span = xF.span.value.trim(); saved[ev.id] = Object.assign(saved[ev.id]||{}, {span:ev.span}); keep(); });
+for (const k of ['hook','coda']) xF[k].addEventListener('input', () => { TEXTS[k] = xF[k].value.trim(); saved._top = Object.assign(saved._top||{}, {[k]:TEXTS[k]}); keep(); });
 function refreshJson(){ $('jsonOut').value = payload(); }
 function setEditing(v){ editing = v; document.body.classList.toggle('editing', v); $('btnEdit').setAttribute('aria-pressed', v); $('editBox').hidden = !v;
   for (const k in fields) { if (v) fields[k].setAttribute('contenteditable','plaintext-only'); else fields[k].removeAttribute('contenteditable'); }
-  if (v) { setPlaying(false); refreshJson(); $('panel').classList.add('open'); } }
+  if (v) { setPlaying(false); refreshJson(); fillX(); $('panel').classList.add('open'); } }
 $('btnEdit').onclick = () => setEditing(!editing);
 for (const k in fields) fields[k].addEventListener('input', () => { const ev = EV[curE]; ev[k] = fields[k].textContent.trim(); saved[ev.id] = Object.assign(saved[ev.id]||{}, {[k]:ev[k]}); sched = null;
   try { localStorage.setItem('tby-texts', JSON.stringify(saved)); } catch (e) {} refreshJson(); });
 $('btnCopy').onclick = () => { refreshJson(); const b = $('btnCopy'); const done = ok => { b.textContent = ok ? 'Copied' : 'Select the text below'; setTimeout(() => b.textContent = 'Copy all texts', 1800); };
   try { navigator.clipboard.writeText(payload()).then(() => done(true), () => { $('jsonOut').select(); done(false); }); } catch (e) { $('jsonOut').select(); done(false); } };
-$('btnReset').onclick = () => { saved = {}; try { localStorage.removeItem('tby-texts'); } catch (e) {} TEXTS.events.forEach((o,i) => Object.assign(EV[i], o)); showEvent(curE, true); refreshJson(); };
+$('btnReset').onclick = () => { saved = {}; try { localStorage.removeItem('tby-texts'); } catch (e) {} TEXTS.events.forEach((o,i) => Object.assign(EV[i], {span:''}, o)); Object.assign(TEXTS, TOP0); fillX(); showEvent(curE, true); refreshJson(); };
 
 /* ---------- resize ---------- */
 function resize(){
@@ -1090,19 +1144,28 @@ function musClock(dt){
   return Math.abs(err) > 1.5 ? Math.max(0, heard-playT) : dt*(1+clamp(err*.5,-.25,.25));
 }
 function setSound(on){
+  if (!SCORE_OK) { sndOn = false; return; }
   try { if (on && !AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (on) AC.resume(); else if (AC) musStop(); sndOn = on; } catch (e) { sndOn = false; }
   $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
 }
 $('cSnd').onclick = () => { cineBar(); setSound(!sndOn); };
 document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn) AC.resume(); } });
-musBytes(SCORES[0]).catch(() => {});   // the first score comes in while the opening screen stands
+if (SCORE_OK) musBytes(SCORES[0]).catch(() => {});   // the first score comes in while the opening screen stands
 
 /* ---------- main loop ---------- */
 let last = performance.now(), looping = true, acc = 0, frames = 0, jobsDone = 0;
 function step(dt){
   if (jobs.length) { const n = QO.bakeAll ? jobs.length : 1; for (let i=0;i<n && jobs.length;i++) { jobs.shift()(); jobsDone++; } $('prep').style.opacity = jobs.length ? 1 : 0; if (jobs.length) $('prep').firstElementChild.style.width = (jobsDone/jobsTotal*100)+'%'; }
   simT += dt; U.time.value = simT; grade.uniforms.uTime.value = simT;
-  if (playing) { playT += musClock(dt); if (playT >= TOTAL) { playT = TOTAL; showEnd(); } }
+  if (preOn && cine) {   // cold open
+    if (playing) preT += dt; if (preT >= PRE) { preOn = false; playT = 0; curE = -1; } else {
+      const Ts = CUM[15]+clamp(preT-.5, .2, 17.5), Ls = locate(Ts); applyState(Ts, simT); updateCamera(Ls.e, Ls.p, simT); applyState(Ts, simT);
+      grade.uniforms.uFade.value = ss(1,2.6,preT)*(1-ss(16.2,18.2,preT)); composer.render(dt); updateLabels(); updateBar(); preText(); return; } }
+  if (postOn && cine) {   // coda
+    if (playing) postT += dt; if (postT >= POST) { postOn = false; showEnd(); } else {
+      const Ts = CUM[0]+1.5+postT*.35, Ls = locate(Ts); applyState(Ts, simT); updateCamera(Ls.e, Ls.p, simT); applyState(Ts, simT);
+      grade.uniforms.uFade.value = ss(.6,3.5,postT)*(1-ss(POST-3.2,POST-.6,postT)); grade.uniforms.uFlash.value = 0; composer.render(dt); updateLabels(); updateBar(); postText(); return; } }
+  if (playing) { playT += musClock(dt); if (playT >= TOTAL) { playT = TOTAL; if (cine) { postOn = true; postT = 0; } else showEnd(); } }
   const T = Math.min(playT, TOTAL-0.002), L = locate(T);
   let jumped = false;
   if (L.e !== curE) { const first = curE < 0; curE = L.e; showEvent(curE, first); user.yaw = user.pitch = 0; user.zoom = 1; jumped = true; }
@@ -1126,30 +1189,37 @@ if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 $('nogl').style.display = 'none';
 /* Every timed moment of the film, in seconds from the start: for scoring and sound. Call __tby.cues() in the console. */
-function cues(){ const out = [], add = (t, kind, label, e) => out.push({t:+t.toFixed(2), kind, event:e+1, label});
-  EV.forEach((ev,e) => { const t0 = CUM[e], D = DUR[e]; add(t0,'event',ev.title+' ('+ev.date+')',e); add(t0+.45,'title-in',ev.title,e); add(t0+T_TITLE,'title-out','',e);
-    const sc = schedule(e); sc.ss.forEach((x,i) => add(t0+sc.starts[i],'text',x,e)); add(t0+sc.end,'text-out','',e);
-    SHOTS[e].forEach((sh,i) => { if (i) add(timeOf(e,sh.p), sh.cut ? 'cut' : 'camera', sh.k === 'wide' ? 'whole system' : 'close on '+sh.b, e); });
-    if (e < N-1) add(t0+D-.7,'fade-out','',e); });
+function cues(){ const out = [], add = (t, kind, label, e) => out.push({t:+t.toFixed(2), kind, event:e+1, label});   // times are film time: 0 is the first frame of event 1, PRE seconds after the tour starts
+  [[-PRE,'pre','cold open begins in black'],[-PRE+1,'pre','fade in on the night side of Earth, 1957 (full by 2.6 s)'],[-PRE+1.5,'pre','the launch site blinks, again at 2.5 and 3.5 s; the first blink is still inside the fade-in'],[-PRE+3.2,'pre','date line: '+EV[15].date],[-PRE+4.5,'hit','cold open: Sputnik lifts off; from here its light pulses once a second, at 5.5, 6.5 and so on'],
+   [-PRE+7,'text',TEXTS.hook],[-PRE+14.5,'text-out',''],[-PRE+15.5,'pre','the clock starts to run back from 1957 to 4.6 billion years ago; it arrives at 20 s'],[-PRE+16.2,'fade-out','the cold open fades to black, black from 18.2 s']].forEach(([t,k,l]) => add(t,k,l,-1));
+  EV.forEach((ev,e) => { const t0 = CUM[e], D = DUR[e], cs = chapStart(e); add(t0,'event',ev.title+' ('+ev.date+')',e);
+    if (cs) { add(t0,'chapter','chapter '+(CHAP[e]+1)+' of '+CHN.length+': '+CHN[CHAP[e]]+'; fade in from black over 0.9 s',e); add(t0+.45,'title-in',CHN[CHAP[e]],e); add(t0+T_TITLE,'title-out','',e); }
+    const sc = schedule(e); sc.ss.forEach((x,i) => { add(t0+sc.starts[i],'text',x,e); add(Math.min(t0+sc.starts[i]+sc.hold[i], t0+sc.end),'text-out','',e); });
+    SHOTS[e].forEach((sh,i) => { if (i) add(timeOf(e,sh.p), sh.cut ? 'cut' : 'camera', sh.cue || (sh.k === 'wide' ? 'whole system' : 'close on '+sh.b), e); });
+    if (e < N-1) add(t0+D-(chapStart(e+1) ? .7 : .22), chapStart(e+1) ? 'fade-out' : 'join', chapStart(e+1) ? 'through black: the chapter ends' : 'a short dip into the next event, no black, no title', e); });
   const at = (e,p,label,kind) => add(timeOf(e,p), kind||'moment', label, e), hit = (T,label) => add(T,'hit',label,locate(T).e);
   add(CUM[0]+2.6,'hit','supernova flash in the background; its blast crosses the cloud over the next 11 s',0);
   hit(T_SUN,'the young Sun lights up: white-out, shake, shockwave through the disk'); at(1,.30,'jets begin to rise from the poles');
   at(2,.30,'gas starts pouring onto Jupiter along two spiral streams; the planet swells until 0.64'); at(2,.47,'four moons begin to glow in the disk around Jupiter'); at(2,.66,'view from above: the dark gap along the orbit');
   at(3,.02,'a swarm of dust and rock gathers into Mercury, which grows until 0.5'); hit(T_MERC,'large impact on Mercury: flash, shake; its outer layers leave as a spreading ring of debris');
-  hit(T_THEIA,'Theia strikes Earth: white-out, strongest shake, molten front races round the globe'); at(4,.0,'the camera rides behind Theia towards Earth until the cut at 0.31'); at(4,.50,'pull back: glowing debris disk'); at(4,.66,'the Moon gathers from the debris, complete by 0.97');
-  hit(T_UR,'impact on Uranus: flash, shake, shock ring, icy plume'); at(5,.24,'Uranus begins to tip, seen side on; over on its side by 0.70, settled by 0.9'); at(5,.78,'pull back: Uranus rolling along its orbit');
+  hit(T_THEIA,'Theia strikes Earth: white-out, strongest shake. Theia flattens and sinks in; Earth dents, a wave runs round it, and the globe rings for about 15 s inside a glowing halo'); at(4,.0,'the camera rides behind Theia towards Earth until the cut at 0.31');
+  [3.0,4.7,6.6].forEach((a,i) => add(T_THEIA+a,'small-hit','a clump of the debris falls back on Earth ('+(i+1)+' of 3): flash, small shake',4));
+  at(4,.50,'pull back: glowing debris disk'); at(4,.66,'the Moon gathers from the debris, complete by 0.97; no text from about 0.77 to the end');
+  hit(T_UR,'impact on Uranus: flash, shake. The planet dents and sloshes, a tongue of gas rises and falls back within 7 s, its bands stay stirred for about 18 s'); at(5,.24,'Uranus begins to tip, seen side on; over on its side by 0.70, settled by 0.9'); at(5,.78,'pull back: Uranus rolling along its orbit');
   at(6,.15,'orbits begin to shift, the giants start packed close; Neptune overtakes Uranus by about 0.4; scattering until 0.9'); at(7,.20,'first oceans visible'); hit(T_CR,'one large impact on land, seen from close by: flash, shake'); at(7,.58,'the crater cools; dark by 0.74'); at(7,.70,'water rises in the crater; a lake by 0.95');
-  at(8,.45,'the sea on Mars shrinks; dry and red by 0.9'); at(9,.50,'the oceans of Venus go; cloud deck closes by 0.93');
-  at(10,.15,'green tinge appears in the shallows'); at(11,.20,'air and sea turn from orange and green to blue, done by 0.85');
+  at(8,0,'three worlds in the same frame: Venus with oceans under the chapter title, then Earth, then Mars'); at(8,.52,'the sea on Mars shrinks; dry and red by 0.94'); at(9,0,'Venus, in the frame Mars was left in'); at(9,.50,'the oceans of Venus go; cloud deck closes by 0.93');
+  at(10,0,'Earth in its home frame; life, oxygen and Snowball are one unbroken camera move'); at(10,.15,'green tinge appears in the shallows'); at(11,.20,'air and sea turn from orange and green to blue, done by 0.85');
   at(12,.08,'ice advances from the poles; planet white from 0.42'); at(12,.64,'thaw; ice back at the poles by 0.93');
-  hit(T_SAT,'the moon of Saturn breaks up; fragments shear into a ring, complete by 0.97');
-  hit(T_CHIX,'Chicxulub impact: flash, shake, dust front spreads over the globe in about 9 s'); at(14,.72,'the dust thins; clear by 0.97');
-  add(CUM[15]+4,'hit','Sputnik lifts off; in orbit about 7 s later',15); at(15,.02,'city lights come on across the night side');
+  hit(T_SAT,'the moon of Saturn breaks up; fragments shear into a ring, complete by 0.62; the rest of the event is the finished ring');
+  hit(T_CHIX,'Chicxulub impact: flash, shake, dust front spreads over the globe in about 9 s'); add(CUM[14]+19.4,'moment','the picture goes dark: black from 20.6 to 24.4 s into the event, back by 25.8 s. No text. Meant as five seconds of near silence',14); at(14,.80,'the dust thins; clear by 0.97');
+  add(CUM[15]+1,'moment','the launch site blinks at 1, 2 and 3 s into the event',15); add(CUM[15]+4,'hit','Sputnik lifts off; in orbit about 7 s later; its light pulses on every whole second from here',15); at(15,.02,'city lights come on across the night side');
   hit(T_PHO,'Phobos breaks up; ring complete by 0.95');
   at(17,.15,'clouds thicken, oceans shrink; gone by 0.8'); at(18,.05,'Andromeda starts to grow; fills the sky by 0.9');
-  at(19,.05,'the Sun starts to swell'); at(19,.40,'cut to Venus, glowing in front of the red giant; its outer layers stream away','cut'); hit(T_SWM,'Mercury is swallowed: a flash at the edge of the Sun'); hit(T_SWV,'Venus is swallowed: flash and shake'); at(19,.66,'cut to scorched Earth in front of the red giant','cut'); at(19,.75,'the Sun at full size');
-  hit(T_SHED,'the Sun throws off its outer layers: it blooms white over about a second and a half; shake'); at(20,.32,'the white dwarf is revealed; the nebula keeps expanding'); at(20,.45,'long pull back to the end');
+  at(19,.05,'the Sun starts to swell'); at(19,.40,'Venus glows in front of the red giant; its outer layers stream away'); hit(T_SWM,'Mercury is swallowed: a flash at the edge of the Sun'); hit(T_SWV,'Venus is swallowed: flash and shake'); at(19,.66,'scorched Earth in front of the red giant'); at(19,.75,'the Sun at full size');
+  hit(T_SHED,'the Sun throws off its outer layers: it blooms white over about a second and a half; shake'); at(20,.32,'the white dwarf is revealed; the shell keeps expanding and each planet glows as it passes');
+  add(TOTAL-1.6,'fade-out','the last image fades to black',N-1);
   for (const k in HITS) HITS[k].forEach(h => add(h.T,'small-hit','small impact on '+(k === 'core' ? "Jupiter's core" : k), locate(h.T).e));
-  add(TOTAL,'end','end card',N-1);
+  add(TOTAL,'coda','film time ends; the coda begins in black',N); add(TOTAL+.6,'coda','fade in on a cloud like the first one (full by 3.5 s)',N); add(TOTAL+4.5,'text',TEXTS.coda,N); add(TOTAL+11.5,'text-out','',N); add(TOTAL+POST-3.2,'fade-out','the cloud fades to black, black from '+(POST-.6)+' s',N);
+  add(TOTAL+POST,'end','end card',N);
   return out.sort((x,y) => x.t-y.t); }
-window.__tby = { cues, total: TOTAL, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, user, events: EV, sentences, SYNC };
+window.__tby = { pre(t){ preOn = true; preT = t; }, post(t){ playT = TOTAL; postOn = true; postT = t; }, cues, total: TOTAL, pre_s: PRE, coda_s: POST, chap: CHAP, chapters: CHN, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, user, events: EV, sentences, SYNC };

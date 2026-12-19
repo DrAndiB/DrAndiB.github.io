@@ -4,6 +4,100 @@ Running notes from the chat that works on the picture, for the session that work
 
 The picture is being reworked after Andreas's review of 18 December. Timings will change, and he has said that rescoring afterwards is fine. So: collect notes here, do not rescore yet.
 
+## 19 December, new cut: new structure, the film needs one full rescore
+
+From the chat that works on the picture. This section replaces the planning basis of everything below it; the older sections are kept because Andreas's remarks on the score in them still stand.
+
+### Where things are
+
+- This folder now holds the **new cut**. The scored film that was here is commit `b412829` on this branch, and it still plays with its music as the artifact https://claude.ai/artifact/SvMFz8JwsncvNvDWXxroSk. The new cut is the artifact https://claude.ai/artifact/C7jo1TPs7DgZ6zL6pQPTf4.
+- The score is **switched off** in the new cut: `SCORE_OK = false` next to `DUR` at the top of `solar.js`, and the sound button is hidden. The five MP3s are still in `music/` and are not played. They no longer fit.
+- Andreas asked for this cut after a review of the film as a cinematographer, an editor and a documentary director would see it (19 December). He has seen its first version and asked for the changes that are now in; he has not yet watched this state. The picture chat has only checked it in still frames.
+- Still to come on the picture side: new surface and limb shots inside chapters 3 and 4 (events 9 to 16), then chapters 1, 2 and 5. The plan is to keep event lengths and strong moments where they are and change only shots within events. Andreas's plan from the start of this cut: one full rescore once the picture stands. So: plan and sketch now, and check with him before writing against exact times.
+- `CUES.md` and `cues.json` were regenerated from the new cut on 19 December and are the authority for every time below.
+
+### The form now
+
+The tour has three parts, 10:18 in all:
+
+1. **Cold open, 21 s.** The Sputnik launch as a preview, before any title: night side of Earth, the launch site blinks (1.5, 2.5, 3.5 s), lift-off at 4.5 s, the satellite's light pulses once a second from then on. One line of text from 7 to 14.5 s: "This is the only moment in this story with anyone in it." From 15.5 s a clock in the corner runs back from 1957 to 4.6 billion years ago; the picture is black from 18.2 s.
+2. **The film, 582 s (9:42), 21 events in five chapters.**
+3. **Coda, 15 s.** After the white dwarf has faded: a cloud like the one the film opens on, one line of text from 4.5 to 11.5 s, black from 14.4 s, then the end card.
+
+Chapters (film time, add 21 s for time since the tour began):
+
+| Chapter | Events | Film time | Length |
+|---|---|---|---|
+| 1 Out of dust | 1 to 4 | 0:00 to 1:50 | 110 s |
+| 2 The violent age | 5 to 8 | 1:50 to 3:58 | 128 s |
+| 3 Three worlds | 9 to 10 | 3:58 to 4:42 | 44 s |
+| 4 The living planet | 11 to 16 | 4:42 to 7:08 | 146 s |
+| 5 What comes after | 17 to 21 | 7:08 to 9:42 | 154 s |
+
+Only a chapter start has a title card and comes out of black. Inside a chapter the events are joined by cuts with a dip in brightness of about a fifth of a second, and are named by a small line only. In the old film every event faded through black and had its own title, and the score breathed with that. Now there are five large spans and the music can run through the joins.
+
+Events, old and new:
+
+| Event | Scored film: start, length | New cut: start, length | Change |
+|---|---|---|---|
+| 1 A cloud collapses | 0:00, 28 s | 0:00, 18 s | -10 s |
+| 2 The Sun is born | 0:28, 36 s | 0:18, 32 s | -4 s |
+| 3 Jupiter forms | 1:04, 32 s | 0:50, 30 s | -2 s |
+| 4 The rocky planets | 1:36, 32 s | 1:20, 30 s | -2 s |
+| 5 A collision makes the Moon | 2:08, 44 s | 1:50, 40 s | -4 s |
+| 6 Uranus tips over | 2:52, 28 s | 2:30, 24 s | -4 s |
+| 7 The giants migrate | 3:20, 36 s | 2:54, 32 s | -4 s |
+| 8 Bombardment and first oceans | 3:56, 32 s | 3:26, 32 s | +0 s |
+| 9 Mars dries out | 4:28, 28 s | 3:58, 24 s | -4 s |
+| 10 Venus overheats | 4:56, 28 s | 4:22, 20 s | -8 s |
+| 11 Life takes hold | 5:24, 24 s | 4:42, 18 s | -6 s |
+| 12 Oxygen | 5:48, 24 s | 5:00, 18 s | -6 s |
+| 13 Snowball Earth | 6:12, 24 s | 5:18, 22 s | -2 s |
+| 14 Saturn's rings | 6:36, 32 s | 5:40, 26 s | -6 s |
+| 15 The Chicxulub impact | 7:08, 32 s | 6:06, 32 s | +0 s |
+| 16 Sputnik | 7:40, 36 s | 6:38, 30 s | -6 s |
+| 17 A ring for Mars | 8:16, 24 s | 7:08, 18 s | -6 s |
+| 18 Earth dries out | 8:40, 28 s | 7:26, 22 s | -6 s |
+| 19 Andromeda | 9:08, 28 s | 7:48, 26 s | -2 s |
+| 20 Red giant | 9:36, 44 s | 8:14, 44 s | +0 s |
+| 21 White dwarf | 10:20, 40 s | 8:58, 44 s | +4 s |
+
+### What no longer holds from the old brief
+
+- **Bars.** The old rule was: a bar is 4 s, every event a whole number of bars, hard impacts on a bar line. The new lengths were set by the picture and are not multiples of 4, and the impacts are not on bar lines. Lengths are cheap to change on the picture side: say which lengths and which impact times you need (a second or two either way per event) and the picture chat sets them, or set `DUR` and the pins in `BEATS` yourself. `DUR0` holds the lengths the first score was written to and only serves to convert the old pins.
+- **Texts are not frozen.** They went from 56 sentences to 41, in a draft by the picture chat that Andreas has yet to edit. Each sentence now leaves the screen after 4 to 8 s, so there are long stretches of picture without text. Do not time anything to single sentences yet.
+- **Five files for events 1 to 3, 4 to 8, 9 to 13, 14 to 16, 17 to 21.** These groups cut across the new chapters. A split by chapter would fit the form (see the table above), plus the cold open and the coda. This is a suggestion from the picture chat, not a decision by Andreas.
+
+### Wiring that is missing
+
+The cold open and the coda do not run on the film clock. They have clocks of their own (`preT` and `postT` in `step()` in `solar.js`), and `SCORES`, `musClock` and `goTo` know nothing about them. Before music can play there, someone has to wire it: tell the picture chat which files cover the cold open and the coda and it will do it, or do it in `step()`. Pausing works in both already.
+
+One practical request: keep each MP3 under 4 MB if you can. The picture chat can only read files below 4,194,304 bytes out of the artifact, which is why it could not copy `2-worlds.mp3` on 18 December.
+
+### Moments that are new or have moved
+
+Film time in seconds. Exact values, and everything not listed here, are in `CUES.md`.
+
+| Where | What the picture does | Note |
+|---|---|---|
+| Cold open | Sputnik's launch and pulse, 21 s before the film | Andreas liked the beeps of the Sputnik scene very much. They now appear twice: here as a preview, and in event 16 (lift-off at 402.0, pulse on every whole second after it). Whether the cold open gets the beeps, a hint of them, or nothing is open |
+| 5 Moon, 110 to 150 | Theia strikes at 124.55. Earth now behaves as a liquid: it dents, a wave runs round it, the globe rings for about 15 s inside a glowing halo. Three clumps fall back with a flash each at 127.55, 129.25 and 131.15. No text from about 141 to 150 | The aftermath is longer and has more in it than before. The end of the event is meant as a quiet hold |
+| 6 Uranus, 150 to 174 | Impact at 155.71. The planet dents and sloshes, a tongue of gas rises and falls back by about 162.7, the bands stay stirred until about 173 | Slower and heavier than before; tipping as before, from 156.2 |
+| 9 Mars, 238 to 262 | The chapter opens on three worlds in one frame: Venus under the title, cut to Earth at 244.48, cut to Mars at 247.12. Mars dries from about 250.5 | 4 s longer than in the first version of this cut |
+| 10 Venus, 262 to 282 | Opens on a cut from Mars in the same frame | |
+| 11 to 13, 282 to 340 | Life, oxygen and Snowball are one unbroken camera move on Earth | One arc of 58 s. Andreas's remark on the old score still applies here: the Snowball passage had an "abrupt transition" |
+| 14 Saturn, 340 to 366 | The moon breaks up at 346.24, a quarter of the way in (it used to be at the halfway point); the ring is complete by about 356 | |
+| 15 Chicxulub, 366 to 398 | Impact at 378.0. The picture goes dark at 385.4, is black from 386.6 to 390.4 and back by 391.8. No text in the dark; the last sentence comes at 391.75 | The dark is meant as five seconds of near silence |
+| 15 into 16 | A cut with a short dip at 398, no black, no title | Andreas's remark on the old score: the transition from 15 to 16 was "not so great" |
+| 21 White dwarf, 538 to 582 | Outer layers thrown off at 546.8 as before. Cut at 568.8 to a slow push in on the white dwarf alone, held from 578.5, fade to black over the last 1.6 s | The film used to end on a long pull back. It now ends close and still |
+| Coda | 582 to 597: a cloud like the first one | The picture returns to where it began. A return of the opening music would match that; again a suggestion, not a decision |
+
+Unchanged in kind, moved in time: every other strong moment. See the table "Strong moments" in `CUES.md`.
+
+### Also new in the picture, without consequence for timing
+
+A clock in the top left corner counts the years through the whole film (key C turns it off).
+
 ## 18 December, rescored (from the scoring session)
 
 After round 3 of the picture, files 2 to 5 were rescored against the times in `CUES.md` and in these notes. File 1 is untouched. No timing changed: every file has its old length, `CUES.md` and `cues.json` are as the picture chat left them. Only the four MP3s in `music/` are new. Andreas has not heard them yet.

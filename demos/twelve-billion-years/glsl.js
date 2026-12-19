@@ -119,9 +119,18 @@ void main(){ vec3 n = faceDir(); vec3 z = vec3(n.x*2.5,n.y*11.,n.z*2.5);
 
 /* ---------- runtime: shared pieces ---------- */
 /* Object-space lighting: vL points at the Sun (world origin), vV at the camera. */
+/* A giant impact deforms the whole body, as a liquid: a dent at the site, a wave that runs round the globe, and a stretch along the impact axis that rings and dies away. */
+const G_DEF = /* glsl */`
+uniform vec4 uDef, uDefK, uDefT;   // site and strength; front angle, wave height, dent depth, stretch; a tongue thrown out downrange (direction, height)
+uniform float uScr;
+float defT(vec3 n){ return uDefT.w*exp(-pow(acos(clamp(dot(n,uDefT.xyz),-1.,1.))/.21,2.)); }
+float defH(float a){ return uDefK.y*exp(-pow((a-uDefK.x)/.17,2.))-uDefK.z*exp(-pow(a/.45,2.))+uDefK.w*(1.5*cos(a)*cos(a)-.5); }`;
 export const BODY_VS = /* glsl */`
 varying vec3 vObj, vL, vV;
-void main(){ vObj = position; vec4 wp = modelMatrix*vec4(position,1.); mat3 M = mat3(modelMatrix);
+${G_DEF}
+void main(){ vObj = position; vec3 pos = position;
+  if(uDef.w>0.){ float a = acos(clamp(dot(normalize(position),uDef.xyz),-1.,1.)); pos *= 1.+uDef.w*(defH(a)+defT(normalize(position))); }
+  vec4 wp = modelMatrix*vec4(pos,1.); mat3 M = mat3(modelMatrix);
   vL = normalize(-modelMatrix[3].xyz)*M; vV = (cameraPosition-wp.xyz)*M;
   gl_Position = projectionMatrix*viewMatrix*wp; }`;
 const G_TRI = /* glsl */`
@@ -152,6 +161,7 @@ varying vec3 vObj, vL, vV;
 ${G_HASH}${G_LAMP}${G_TRI}${G_ATMO}
 float ang(vec3 a,vec3 b){ return acos(clamp(dot(a,b),-1.,1.)); }
 float cloudAt(vec3 n){ float a = textureCube(tCl,uClRot*n).r, b = textureCube(tCl,uClRot2*n).g; return mix(a,b,uClMix); }
+${G_DEF}
 float crH(float d){ return exp(-pow((d-1.02)/.14,2.))+.5*exp(-d*d*55.)-.9*(1.-smoothstep(.70,.97,d))+.25*smoothstep(3.,1.1,d)*smoothstep(.70,.97,d); }   // crater profile: rim, central peak, floor, apron
 void main(){
   vec3 n = normalize(vObj), L = normalize(vL), V = normalize(vV);
@@ -165,6 +175,7 @@ void main(){
   float depth = clamp((uSea-h)/.11,0.,1.);
   float lat = abs(n.y);
   vec3 N = normalize(n-uBump*G*mix(.04,1.,land));
+  if(uDef.w>0.){ float da = acos(clamp(dot(n,uDef.xyz),-1.,1.)), dd = (defH(da+.03)-defH(da-.03))/.06*uDef.w; vec3 tw = normalize(uDef.xyz-n*dot(uDef.xyz,n)+1e-5); N = normalize(N+tw*dd*1.3); }   // the light follows the wave
   /* rock and regolith */
   vec3 col = mix(uLandA,uLandB,smoothstep(0.,1.,elev*1.2+micro*.5))*(.78+.44*d1.r)*(.86+.28*d2.g);
   col *= mix(1.,.45,uMare*smoothstep(.35,.75,aux)); col *= 1.+uRays*aux2*1.6;
@@ -295,7 +306,9 @@ uniform sampler2D tDetA; uniform float uTime,uStorm,uGlow,uRingOn; uniform vec3 
 varying vec3 vObj, vL, vV;
 ${G_RING}
 vec4 tg(vec2 uv,vec3 n,vec2 k){ float rr = max(dot(n.xz,n.xz),1e-4); vec2 gx = vec2((n.x*dFdx(n.z)-n.z*dFdx(n.x))/rr*.15915*k.x,dFdx(n.y)*k.y), gy = vec2((n.x*dFdy(n.z)-n.z*dFdy(n.x))/rr*.15915*k.x,dFdy(n.y)*k.y); return textureGrad(tDetA,uv,gx,gy); }
-void main(){ vec3 n = normalize(vObj), L = normalize(vL), V = normalize(vV); float lat = asin(clamp(n.y,-1.,1.)), lon = atan(n.z,n.x)*.15915494;
+${G_DEF}
+void main(){ vec3 n = normalize(vObj), L = normalize(vL), V = normalize(vV); float lon = atan(n.z,n.x)*.15915494, lat = asin(clamp(n.y+uScr*.3*sin(lon*18.85+n.y*8.+uTime*.25)*(1.-n.y*n.y),-1.,1.));   // after the blow the bands are stirred
+  if(uDef.w>0.){ float da = acos(clamp(dot(n,uDef.xyz),-1.,1.)), dd = (defH(da+.03)-defH(da-.03))/.06*uDef.w; vec3 tw = normalize(uDef.xyz-n*dot(uDef.xyz,n)+1e-5); n = normalize(n+tw*dd*1.3); }   // the light follows the wave
   float jet = sin(lat*uP.x*1.1)*.6; float tm = uTime*uP.z;
   vec4 t1 = tg(vec2(lon*3.+tm*(1.+jet),n.y*1.6),n,vec2(3.,1.6));
   vec4 t2 = tg(vec2(lon*11.-tm*2.*(1.-jet)+t1.r*.12,n.y*6.+t1.a*.05),n,vec2(11.,6.));
