@@ -1,5 +1,6 @@
 """Twelve billion years: shared pieces for the five scores. Writes through rockorch/rx.py (MusicXML -> MuseScore 4 + Muse Sounds).
-Every bar lasts 4 seconds. T(bar, beat) gives the position in quarter notes."""
+T(bar, beat) gives the position in quarter notes. In the first score (t1 to t5) every bar lasted 4 seconds; since the new cut of
+19 December 2026 a piece has a tempo plan, [(bars, quarter notes a minute), ...], and sec(bar, beat) gives the time."""
 import sys, re
 from pathlib import Path
 ROCK = Path(__file__).resolve().parents[3] / 'rockorch'
@@ -48,6 +49,8 @@ RANGE = {'fl': (60, 96), 'ob': (58, 91), 'cl': (50, 91), 'bcl': (34, 77), 'bn': 
          'vn1': (55, 100), 'vn2': (55, 96), 'va': (48, 86), 'vc': (36, 76), 'svc': (36, 81), 'cb': (24, 60)}
 
 NOISE = [60]                                                   # any pitch, for the unpitched parts
+# what the mastering of the first score added to each of its files, in dB: with these a passage keeps the level it had there
+GAINS = {'t1': -3.6, 't2': -1.2, 't3': 0.1, 't4': 1.4, 't5': -2.9}
 END = dict(wedge_end=True)
 
 
@@ -66,9 +69,44 @@ def up(chord):
 
 
 class Piece:
-    def __init__(self, title, bars, bpm=60, beats=4, flats=False):
-        self.title, self.bars, self.bpm, self.beats, self.flats = title, bars, bpm, beats, flats
+    def __init__(self, title, bars=None, bpm=60, beats=4, flats=False, plan=None, last=None):
+        """plan: [(bars, bpm), ...]; last: the number of beats of the last bar, if it is shorter than the others."""
+        self.plan = plan or [(bars, bpm)]
+        bars = sum(b for b, _ in self.plan)
+        self.title, self.bars, self.bpm, self.beats, self.flats, self.last = title, bars, self.plan[0][1], beats, flats, last
+        self.bpms = [round(t, 3) for b, t in self.plan for _ in range(b)]
         self.P = {k: Part(k) for k in ORDER}
+
+    def total(self):
+        return self.bars * self.beats - (self.beats - self.last if self.last else 0)
+
+    def sec_at(self, q):
+        """Seconds at the quarter-note position q."""
+        q, t, b = float(q), 0.0, 0
+        while b < self.bars - 1 and q >= (b + 1) * self.beats:
+            t += self.beats * 60 / self.bpms[b]; b += 1
+        return t + (q - b * self.beats) * 60 / self.bpms[b]
+
+    def sec(self, bar, beat=1):
+        return self.sec_at(self.T(bar, beat))
+
+    def seconds(self):
+        return self.sec_at(self.total())
+
+    def cut(self, kinds, bar, beat, bar2, beat2=1):
+        """Take out what begins from (bar, beat) up to, not including, (bar2, beat2)."""
+        a, b = self.T(bar, beat), self.T(bar2, beat2)
+        for k in kinds.split():
+            p = self.P[k]; d = getattr(p, 'd', 0); real = getattr(p, 'part', p)
+            real.events[:] = [e for e in real.events if not a + d <= e.start < b + d]
+
+    def ride(self, old, bars, shift=0, gain=0.0):
+        """Level points [(second, dB)] of a passage of the first score (60 to the minute, 4 s a bar), for its bars (first, last), moved to where they are now."""
+        a, b = (bars[0] - 1) * 4.0, bars[1] * 4.0
+        ts, vs = zip(*old)
+        lev = lambda t: vs[0] if t <= ts[0] else vs[-1] if t >= ts[-1] else next(v0 + (v1 - v0) * (t - t0) / (t1 - t0) for (t0, v0), (t1, v1) in zip(old, old[1:]) if t0 <= t <= t1)
+        pts = [(a, lev(a))] + [(t, v) for t, v in old if a < t < b] + [(b - .01, lev(b - .01))]
+        return [(round(self.sec_at(t + shift * 4), 3), round(v + gain, 2)) for t, v in pts]
 
     def T(self, bar, beat=1):
         return (bar - 1) * self.beats + (beat - 1)
@@ -136,10 +174,13 @@ class Piece:
                     a.attrs['wedge_end'] = True; close = None; self.closed = getattr(self, 'closed', 0) + 1
                 if e.attrs.get('wedge') in ('<', '>'): close = e
                 if e.attrs.get('wedge_end'): close = None
-        return Score(self.title, [(self.beats, 4)] * self.bars, [(0, self.bpm)], parts, self.flats)
+        bars = [(self.beats, 4)] * self.bars
+        if self.last: bars[-1] = (self.last, 4)
+        tempi = [(b * self.beats, t) for b, t in enumerate(self.bpms) if b == 0 or t != self.bpms[b - 1]]
+        return Score(self.title, bars, tempi, parts, self.flats)
 
     def problems(self):
-        total, bad = self.bars * self.beats, []
+        total, bad = self.total(), []
         bar = lambda q: round(float(q) / self.beats + 1, 3)
         for k, p in self.P.items():
             evs = sorted(p.events, key=lambda e: e.start)
@@ -153,3 +194,18 @@ class Piece:
                     if k in RANGE and not RANGE[k][0] <= x <= RANGE[k][1]:
                         bad.append((k, 'range', x, bar(e.start)))
         return bad
+
+
+class _Shifted:
+    def __init__(self, part, d): self.part, self.d = part, d
+    def add(self, start, dur, pitches=(), **a): self.part.add(start + self.d, dur, pitches, **a); return self
+    @property
+    def events(self): return self.part.events
+
+
+class View(Piece):
+    """A passage written with the bar numbers of another score: its bar b is bar b + shift of the piece S.
+    Everything a passage does goes through P[...].add, so only that is moved; books that are keyed by bar keep their own numbers."""
+    def __init__(self, S, shift):
+        self.S, self.beats, self.shift = S, S.beats, shift
+        self.P = {k: _Shifted(p, shift * S.beats) for k, p in S.P.items()}

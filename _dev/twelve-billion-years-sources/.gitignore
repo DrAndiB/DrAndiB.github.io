@@ -7,3 +7,8 @@ out/
 *.musicxml
 *.log
 __pycache__/
+sheet/build/
+sheet/pages/
+sheet/audio/
+sheet/pdf/
+sheet/score.json

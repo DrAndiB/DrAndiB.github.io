@@ -32,27 +32,28 @@ def played(mid):
 
 def missing(piece, mid):
     """Notes of the score with no note of that pitch within 30 ms in MuseScore's MIDI export."""
-    got, miss, sec = {}, [], 60 / piece.bpm
+    got, miss = {}, []
     for t, x in played(mid): got.setdefault(x, []).append(t)
     for k, p in piece.P.items():
         for e in p.events:
             if e.attrs.get('trem'): continue
             for x in e.pitches:
-                x = rx.PERC.get(k, x); t = float(e.start) * sec
+                x = rx.PERC.get(k, x); t = piece.sec_at(e.start)
                 near = min(got.get(x, []), key=lambda u: abs(u - t), default=None)
                 if near is not None and abs(near - t) <= .03: got[x].remove(near)
                 else: miss.append((k, round(t, 2), x))
     return miss
 
 
-def mastering(name, secs, ride, target=TARGET):
+def mastering(name, secs, ride, target=TARGET, gain=None):
+    """gain: a fixed level change in dB instead of a loudness target, so that passages keep the level they had in the first score."""
     raw, mp3, wav, mix = OUT / f'{name}-raw.wav', OUT / f'{name}.mp3', OUT / f'{name}.wav', OUT / f'{name}-mix.wav'
     y, sr = sf.read(raw); t = np.arange(len(y)) / sr
     y = y * (10 ** (np.interp(t, *zip(*ride)) / 20))[:, None]; sf.write(mix, y.astype(np.float32), sr, subtype='FLOAT')
     d = len(y) / sr; end = min(secs + TAIL, d)
     pre = f'atrim=0:{end:.3f},afade=t=out:st={end - 2:.3f}:d=2,{TONE},{COMP}'
     i0, lra, pk = M.measure(mix, pre)
-    chain = f'{pre},volume={target - i0:.2f}dB,alimiter=limit={10 ** (CEIL / 20):.4f}:attack=5:release=120:level=false'
+    chain = f'{pre},volume={(target - i0) if gain is None else gain:.2f}dB,alimiter=limit={10 ** (CEIL / 20):.4f}:attack=5:release=120:level=false'
     M.run(['-i', str(mix), '-af', chain, '-ar', '48000', '-c:a', 'pcm_s24le', str(wav)])
     M.run(['-i', str(wav), '-c:a', 'libmp3lame', '-b:a', '192k', str(mp3)])
     i1, lra1, pk1 = M.measure(mp3)
@@ -61,20 +62,21 @@ def mastering(name, secs, ride, target=TARGET):
 
 def levels(name, piece):
     y, sr = sf.read(OUT / f'{name}.wav'); y = y.mean(1) if y.ndim > 1 else y
-    bar = piece.beats * 60 / piece.bpm
     for b in range(piece.bars + 1):
+        t0 = piece.sec_at(b * piece.beats); bar = piece.beats * 60 / piece.bpms[min(b, piece.bars - 1)]
         row = []
         for q in range(4):
-            s = y[int((b + q / 4) * bar * sr):int((b + (q + 1) / 4) * bar * sr)]
+            s = y[int((t0 + q / 4 * bar) * sr):int((t0 + (q + 1) / 4 * bar) * sr)]
             row.append(20 * np.log10(np.sqrt((s ** 2).mean()) + 1e-9) if len(s) else -120)
-        print(f'bar {b + 1:>2}  {b * bar:6.1f} s  ' + ' '.join(f'{v:6.1f}' for v in row))
+        print(f'bar {b + 1:>2}  {t0:6.1f} s  ' + ' '.join(f'{v:6.1f}' for v in row))
 
 
 if __name__ == '__main__':
-    name = sys.argv[1]; mod = importlib.import_module(name); S = mod.build(); secs = S.bars * S.beats * 60 / S.bpm
+    name = sys.argv[1]; mod = importlib.import_module(name); S = mod.build(); secs = S.seconds()
     bad = S.problems(); assert not bad, bad
     if '--levels' in sys.argv: levels(name, S); raise SystemExit
     if '--master' not in sys.argv:
         print('playing techniques:', rx.render(S.score(), str(OUT), name))
         m = missing(S, OUT / f'{name}.mid'); print('notes missing from the render:', len(m), m[:12])
-    mastering(name, secs, getattr(mod, 'RIDE', [(0, 0)]), getattr(mod, 'LOUD', TARGET)); levels(name, S)
+    ride = mod.ride(S) if hasattr(mod, 'ride') else getattr(mod, 'RIDE', [(0, 0)])
+    mastering(name, secs, ride, getattr(mod, 'LOUD', TARGET), getattr(mod, 'GAIN', None)); levels(name, S)

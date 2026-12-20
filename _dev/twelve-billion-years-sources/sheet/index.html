@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twelve billion years, the score</title>
+<meta name="claude:search" content="The full orchestral score of Twelve billion years, a piece in seven parts written for a film about the solar system. Press play and the page of sheet music follows the recording bar by bar; tap a bar to jump there, switch between the seven parts, zoom in on the staves. A dark page with white score paper, a score-following music player.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* One visual world, the film's: night sky, amber, white score paper. Layout: text column left, score right, player pinned to the bottom. */
+:root{
+  color-scheme:dark;
+  --bg:#0a0c11; --surface:#131722; --line:#272d3b; --ink:#eef0f5; --muted:#a2abbb; --faint:#6f7889;
+  --accent:#ffb454; --accent-soft:rgba(255,180,84,.14); --paper:#fdfcf8;
+  --display:'Syncopate',system-ui,sans-serif; --body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.55 var(--body);-webkit-text-size-adjust:100%}
+.wrap{max-width:96rem;margin:0 auto;padding:0 clamp(16px,3vw,40px)}
+header{padding:clamp(1.5rem,4vw,3rem) 0 1.25rem}
+.kicker{font:500 .72rem/1.2 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0 0 .9rem}
+h1{font:700 clamp(1.35rem,3.4vw,2.4rem)/1.15 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 .8rem;text-wrap:balance}
+.lede{max-width:44rem;color:var(--muted);margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* the seven parts */
+.tabs{display:flex;gap:.4rem;overflow-x:auto;padding:.2rem 0 .9rem;margin:0 0 .6rem;scrollbar-width:thin}
+.tabs button{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;min-width:7.2rem;padding:.55rem .8rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;cursor:pointer;text-align:left}
+.tabs button b{font:500 .68rem/1 var(--mono);letter-spacing:.12em;color:var(--faint)}
+.tabs button span{font-size:.92rem;white-space:nowrap;color:var(--muted)}
+.tabs button small{font:400 .7rem/1 var(--mono);color:var(--faint);font-variant-numeric:tabular-nums}
+.tabs button:hover span{color:var(--ink)}
+.tabs button[aria-current]{border-color:var(--accent);background:var(--accent-soft)}
+.tabs button[aria-current] b{color:var(--accent)}
+.tabs button[aria-current] span{color:var(--ink)}
+
+.layout{display:grid;grid-template-columns:minmax(0,22rem) minmax(0,1fr);gap:2rem;align-items:start}
+.text h2{font:700 1.05rem/1.3 var(--display);letter-spacing:.05em;text-transform:uppercase;margin:0 0 .35rem;text-wrap:balance}
+.text .where{font:400 .78rem/1.4 var(--mono);color:var(--faint);margin:0 0 1rem}
+.text p{font-size:.97rem;margin:0 0 .9rem;max-width:36rem}
+.text h3{font:500 .7rem/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:1.3rem 0 .3rem}
+.cues{list-style:none;margin:0;padding:0}
+.cues li{display:grid;grid-template-columns:3.4rem 1fr;gap:.7rem;align-items:baseline;padding:.45rem 0;border-bottom:1px solid var(--line);font-size:.92rem;line-height:1.45}
+.cues li:last-child{border-bottom:0}
+.cue{font:500 .8rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--accent);background:var(--accent-soft);border:1px solid transparent;border-radius:6px;padding:.38rem .2rem;cursor:pointer;text-align:center}
+.cue:hover{border-color:var(--accent)}
+.facts{font-size:.9rem;color:var(--muted);margin:1.2rem 0 0}
+
+/* the page of the score */
+.score{min-width:0;position:sticky;top:.6rem}
+.tools{display:flex;align-items:center;gap:.35rem;margin:0 0 .5rem;font-size:.88rem}
+.tools button{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:2.5rem;height:2.5rem;padding:0 .7rem;cursor:pointer;white-space:nowrap}
+.tools button:hover:not(:disabled){border-color:var(--accent)}
+.tools button:disabled{opacity:.35;cursor:default}
+.tools .pageno{font:400 .8rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);padding:0 .3rem;white-space:nowrap}
+.tools .gap{flex:1}
+.tools [aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.view{position:relative;overflow:auto;height:min(76vh,64rem);background:#1b1f2a;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.page{position:relative;width:calc(var(--zoom,1) * 100%);background:var(--paper);cursor:pointer}
+.page img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.mark{position:absolute;display:none;background:rgba(255,160,40,.2);border-left:2px solid #d97a00;border-radius:2px;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){.mark{transition:left .15s linear,width .15s linear}}
+.hint{font-size:.82rem;color:var(--faint);margin:.5rem 0 0}
+
+/* player */
+.player{position:sticky;bottom:.5rem;z-index:5;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:.8rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.5rem .9rem .5rem .5rem;margin:1.25rem 0 0;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.play{display:grid;place-items:center;width:3rem;height:3rem;border-radius:50%;border:0;background:var(--accent);color:#1a1205;cursor:pointer}
+.play svg{fill:currentColor}
+.play .i-pause,.play[data-playing] .i-play{display:none}
+.play[data-playing] .i-pause{display:inline}
+.play[data-loading]{opacity:.6}
+.time,.barno{font:400 .8rem/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.barno{min-width:5.2rem;text-align:right}
+#seek{width:100%;accent-color:var(--accent);height:1.8rem;margin:0}
+.status{grid-column:1/-1;font-size:.82rem;color:var(--muted);margin:0}
+.status:empty{display:none}
+
+footer{padding:2.2rem 0 3rem;color:var(--muted);font-size:.9rem}
+footer h2{font:500 .7rem/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 .5rem}
+footer p{max-width:44rem;margin:0 0 .7rem}
+
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:1.2rem}
+  .score{position:static;order:-1}
+  .view{height:60vh}
+}
+@media (max-width:560px){
+  .player{grid-template-columns:auto minmax(0,1fr) auto;gap:.6rem}
+  .barno{display:none}
+  .time{order:3}
+  .tools{gap:.25rem;font-size:.8rem}
+  .tools button{padding:0 .5rem}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">Full score · orchestra and wordless choir · 10 minutes</p>
+    <h1>Twelve billion years</h1>
+    <p class="lede">A piece in seven parts, written for a film about the solar system from its birth to the white dwarf. Press play and the page follows the music. It plays on from one part into the next, as in the film.</p>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="The seven parts"></nav>
+
+  <div class="layout">
+    <article class="text" id="text" aria-live="polite"></article>
+    <section class="score" aria-label="Score">
+      <div class="tools">
+        <button type="button" id="prev" aria-label="Previous page">‹</button>
+        <span class="pageno">page <span id="pageNo">1</span> / <span id="pageCount">1</span></span>
+        <button type="button" id="next" aria-label="Next page">›</button>
+        <span class="gap"></span>
+        <button type="button" id="follow" aria-pressed="true">Follow</button>
+        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+      </div>
+      <div class="view" id="view" tabindex="0" aria-label="Score page">
+        <div class="page" id="page">
+          <img id="img" alt="" width="1000" height="1414" decoding="async">
+          <div class="mark" id="mark"></div>
+        </div>
+      </div>
+      <p class="hint">Tap a bar to jump there. Staves that rest are not printed, so the page grows and thins out with the orchestra.</p>
+    </section>
+  </div>
+
+  <div class="player">
+    <button type="button" id="play" class="play" aria-label="Play">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i-play" d="M7 4.5v15l13-7.5z"/><path class="i-pause" d="M6 4.5h4.5v15H6zm7.5 0H18v15h-4.5z"/></svg>
+    </button>
+    <span class="time"><span id="now">0:00</span> / <span id="dur">0:00</span></span>
+    <input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Position in this part">
+    <span class="barno" id="barNo"></span>
+    <p class="status" id="status" role="status"></p>
+  </div>
+
+  <footer>
+    <h2>How this was made</h2>
+    <p>Andreas Braun asked for the score and directed it. Claude, Anthropic's AI model, composed it as code, note by note. MuseScore 4 engraved these pages from that code and played it with the Muse Sounds orchestra and choir; every written note was checked against what was played.</p>
+    <p>One theme holds the seven parts together: A D E, F sharp E D B, C B A G, A. The single high A that Sputnik repeats is the note the theme begins on.</p>
+  </footer>
+</div>
+
+<script type="module">
+/* score.json: { parts: [ { id, no, tab, title, where, text:[...], cues:[[bar, text]...], facts, pages, ratio, duration, bars:[[seconds, page, x0, y0, x1, y1]...] } ] }
+   Bar boxes are fractions of the page. The sound goes through Web Audio, decoded in full: an audio element that is started without a tap stays silent in some
+   browsers, and the next part has to begin by itself while the last chord of this one still rings. */
+const $ = id => document.getElementById(id);
+const ZOOMS = [1, 1.5, 2.25, 3.25, 4.5];
+const view = $('view'), pageEl = $('page'), img = $('img'), mark = $('mark'), seek = $('seek');
+const smooth = matchMedia('(prefers-reduced-motion: no-preference)').matches ? 'smooth' : 'auto';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = t => { t = Math.max(0, Math.floor(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+const DATA = await (await fetch('score.json')).json(), PARTS = DATA.parts;
+const st = { i: 0, page: 0, zoom: innerWidth < 720 ? 2 : innerWidth < 1100 ? 1 : 0, follow: true, bar: -1, system: '', dragging: false, pos: 0, playing: false };
+let AC = null, live = null, tails = [], want = 0;
+const bufs = new Map();                              /* part index -> promise of an AudioBuffer; only this part and the next are kept */
+const part = () => PARTS[st.i];
+const pageUrl = (p, n) => `pages/${p.id}-${String(n).padStart(2, '0')}.svg`;
+
+/* ---------- sound ---------- */
+function buffer(i) {
+  if (!bufs.has(i)) bufs.set(i, fetch(`audio/${PARTS[i].id}.mp3`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(b => new Promise((ok, no) => { const r = AC.decodeAudioData(b, ok, no); if (r && r.catch) r.catch(() => {}); })));
+  for (const k of [...bufs.keys()]) if (k !== st.i && k !== st.i + 1 && k !== i) bufs.delete(k);
+  return bufs.get(i);
+}
+function source(buf, when, offset) {
+  const g = AC.createGain(), src = AC.createBufferSource(); src.buffer = buf; src.connect(g); g.connect(AC.destination);
+  if (offset > .02) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + .06); }
+  src.start(when, offset); return { src, g, at: when - offset };
+}
+function hush(p, fade = .15) { if (!p) return; const t = AC.currentTime; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0, t + fade); try { p.src.stop(t + fade + .05); } catch (e) {} }
+function stopAll() { hush(live); live = null; tails.forEach(p => hush(p)); tails = []; }
+const now = () => st.playing && live ? clamp(AC.currentTime - live.at, 0, 1e9) : st.pos;
+
+function setPlaying(on) { st.playing = on; const b = $('play'); if (on) b.dataset.playing = ''; else delete b.dataset.playing; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); if (on) requestAnimationFrame(loop); }
+async function play(from = st.pos) {
+  const my = ++want, i = st.i;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    AC.resume(); $('status').textContent = ''; $('play').dataset.loading = '';
+    const buf = await buffer(i);
+    if (my !== want || i !== st.i) return;
+    stopAll(); if (from >= buf.duration - .05) from = 0;
+    live = source(buf, AC.currentTime + .03, from); st.pos = from; setPlaying(true);
+    if (i + 1 < PARTS.length) buffer(i + 1).catch(() => {});
+  } catch (e) { if (my === want) { $('status').textContent = 'The recording of this part could not be loaded. Check the connection and press play again.'; setPlaying(false); } }
+  finally { if (my === want) delete $('play').dataset.loading; }
+}
+function pause() { want++; st.pos = now(); if (AC) stopAll(); setPlaying(false); delete $('play').dataset.loading; }
+function seekTo(t, go = st.playing) { st.pos = clamp(t, 0, part().duration + 3.5); if (go) play(st.pos); else { tick(); } }
+
+/* the next part begins exactly where this one's last bar ends, while its last chord rings on */
+async function onward() {
+  const i = st.i + 1;
+  if (i >= PARTS.length) { if (now() >= live.src.buffer.duration - .05) { st.pos = 0; live = null; setPlaying(false); tick(); } return; }
+  const old = live, when = old.at + part().duration, my = ++want;
+  select(i, false);
+  try {
+    const buf = await buffer(i);
+    if (my !== want) return;
+    tails.push(old); live = source(buf, Math.max(when, AC.currentTime + .02), Math.max(0, AC.currentTime + .02 - when)); st.pos = 0; setPlaying(true);
+    if (i + 1 < PARTS.length) buffer(i + 1).catch(() => {});
+  } catch (e) { if (my === want) { hush(old, 2); setPlaying(false); $('status').textContent = 'The next part could not be loaded. Press play to try again.'; } }
+}
+
+/* ---------- the page ---------- */
+function barAt(t) { const bars = part().bars; let lo = 0, hi = bars.length - 1, ans = -1; while (lo <= hi) { const mid = (lo + hi) >> 1; if (bars[mid][0] <= t + .02) { ans = mid; lo = mid + 1; } else hi = mid - 1; } return ans; }
+function drawMark() {
+  const b = part().bars[st.bar];
+  if (!b || b[1] !== st.page) { mark.style.display = 'none'; return; }
+  mark.style.display = 'block'; mark.style.left = b[2] * 100 + '%'; mark.style.top = b[3] * 100 + '%'; mark.style.width = (b[4] - b[2]) * 100 + '%'; mark.style.height = (b[5] - b[3]) * 100 + '%';
+}
+function showPage(n, resetScroll = true) {
+  const d = part(); n = clamp(n, 1, d.pages);
+  if (n !== st.page || img.dataset.part !== d.id) {
+    st.page = n; img.dataset.part = d.id; img.src = pageUrl(d, n); img.alt = `${d.title}, score page ${n} of ${d.pages}`;
+    if (n < d.pages) { const pre = new Image(); pre.src = pageUrl(d, n + 1); }
+    if (resetScroll) view.scrollTo({ top: 0, left: 0 });
+  }
+  $('pageNo').textContent = n; $('pageCount').textContent = d.pages; $('prev').disabled = n <= 1; $('next').disabled = n >= d.pages; drawMark();
+}
+/* keep the current bar in view: turn the page, scroll sideways with the music, scroll down only when the system changes */
+function reveal(force) {
+  const b = part().bars[st.bar]; if (!st.follow || !b) return;
+  const turned = b[1] !== st.page; if (turned) showPage(b[1], false);
+  const W = pageEl.offsetWidth, H = W * part().ratio, vw = view.clientWidth, vh = view.clientHeight;
+  const left = clamp(b[2] * W - vw * .2, 0, Math.max(0, W - vw)); let top = view.scrollTop; const system = b[1] + ':' + b[3];
+  if (system !== st.system || force || turned) { st.system = system; const y0 = b[3] * H, h = (b[5] - b[3]) * H; top = clamp(h <= vh ? y0 - (vh - h) / 2 : y0 - 10, 0, Math.max(0, H - vh)); }
+  view.scrollTo({ left, top, behavior: turned ? 'auto' : smooth });
+}
+function setFollow(on) { st.follow = on; $('follow').setAttribute('aria-pressed', on); if (on) { if (st.bar < 0) st.bar = Math.max(0, barAt(now())); reveal(true); drawMark(); } }
+function setZoom(z) {
+  const cx = (view.scrollLeft + view.clientWidth / 2) / pageEl.offsetWidth, cy = (view.scrollTop + view.clientHeight / 2) / pageEl.offsetHeight;
+  st.zoom = clamp(z, 0, ZOOMS.length - 1); pageEl.style.setProperty('--zoom', ZOOMS[st.zoom]);
+  $('zoomOut').disabled = st.zoom === 0; $('zoomIn').disabled = st.zoom === ZOOMS.length - 1;
+  const W = pageEl.offsetWidth, H = W * part().ratio; view.scrollTo({ left: cx * W - view.clientWidth / 2, top: cy * H - view.clientHeight / 2 });
+  if (st.follow && st.bar >= 0) reveal(true);
+}
+function tick() {
+  const t = now(), d = part();
+  if (!st.dragging) seek.value = Math.min(t, d.duration);
+  $('now').textContent = fmt(Math.min(t, d.duration));
+  const i = barAt(Math.min(t, d.duration - .01));
+  if (i !== st.bar) { st.bar = i; $('barNo').textContent = i >= 0 ? `bar ${i + 1} of ${d.bars.length}` : ''; reveal(); drawMark(); }
+}
+function loop() { if (!st.playing) return; if (live && now() >= part().duration && want >= 0) { if (st.i + 1 < PARTS.length || now() >= live.src.buffer.duration - .05) { onward(); } } tick(); if (st.playing) requestAnimationFrame(loop); }
+
+function select(i, stop = true) {
+  if (stop) { want++; if (AC) stopAll(); setPlaying(false); }
+  st.i = clamp(i, 0, PARTS.length - 1); st.bar = -1; st.system = ''; st.pos = 0; const d = part();
+  [...$('tabs').children].forEach((b, k) => k === st.i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+  $('tabs').children[st.i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('text').innerHTML = `<h2>${esc(d.title)}</h2><p class="where">${esc(d.where)}</p>` + d.text.map(p => `<p>${esc(p)}</p>`).join('') +
+    `<h3>Listen for</h3><ul class="cues">` + d.cues.map(([b, t]) => `<li><button type="button" class="cue" data-bar="${b}" title="Bar ${b}">${fmt(d.bars[b - 1][0])}</button><span>${esc(t)}</span></li>`).join('') + `</ul><p class="facts">${esc(d.facts)}</p>`;
+  seek.max = d.duration; seek.value = 0; $('now').textContent = '0:00'; $('dur').textContent = fmt(d.duration); $('barNo').textContent = '';
+  img.width = 1000; img.height = Math.round(1000 * d.ratio);
+  st.page = 0; showPage(d.bars[0][1]); setFollow(true); tick();
+  try { history.replaceState(null, '', '#' + d.id); } catch (e) {}
+}
+
+/* ---------- wiring ---------- */
+$('tabs').innerHTML = PARTS.map(p => `<button type="button"><b>${esc(p.no)}</b><span>${esc(p.tab)}</span><small>${fmt(p.duration)}</small></button>`).join('');
+[...$('tabs').children].forEach((b, k) => b.addEventListener('click', () => select(k)));
+$('play').addEventListener('click', () => st.playing || $('play').dataset.loading !== undefined ? pause() : play());
+seek.addEventListener('input', () => { st.dragging = true; $('now').textContent = fmt(+seek.value); });
+seek.addEventListener('change', () => { st.dragging = false; seekTo(+seek.value); });
+$('prev').addEventListener('click', () => { setFollow(false); showPage(st.page - 1); });
+$('next').addEventListener('click', () => { setFollow(false); showPage(st.page + 1); });
+$('zoomOut').addEventListener('click', () => setZoom(st.zoom - 1));
+$('zoomIn').addEventListener('click', () => setZoom(st.zoom + 1));
+$('follow').addEventListener('click', () => setFollow(!st.follow));
+/* looking around by hand switches following off, so the page does not fight the reader */
+['wheel', 'touchmove'].forEach(ev => view.addEventListener(ev, () => { if (st.follow && st.playing) setFollow(false); }, { passive: true }));
+pageEl.addEventListener('click', e => {
+  const r = pageEl.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  const i = part().bars.findIndex(b => b[1] === st.page && fx >= b[2] && fx < b[4] && fy >= b[3] && fy <= b[5]);
+  if (i >= 0) { st.bar = -2; if (!st.follow) setFollow(true); seekTo(part().bars[i][0] + .03); }
+});
+$('text').addEventListener('click', e => { const c = e.target.closest('.cue'); if (c) { st.bar = -2; setFollow(true); st.pos = part().bars[c.dataset.bar - 1][0] + .03; play(st.pos); view.scrollIntoView({ block: 'nearest', behavior: smooth }); } });
+document.addEventListener('keydown', e => { if (e.code !== 'Space' || (e.target.closest && e.target.closest('button, a, input'))) return; e.preventDefault(); $('play').click(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && st.playing) pause(); });
+addEventListener('hashchange', () => { const k = PARTS.findIndex(p => '#' + p.id === location.hash); if (k >= 0 && k !== st.i) select(k); });
+
+pageEl.style.setProperty('--zoom', ZOOMS[st.zoom]);
+select(Math.max(0, PARTS.findIndex(p => '#' + p.id === location.hash)));
+setZoom(st.zoom);
+window.__score = { state: st, now, parts: PARTS, live: () => live && { at: live.at }, ctx: () => AC && AC.state };
+</script>
+</body>
+</html>
