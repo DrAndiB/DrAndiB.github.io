@@ -28,6 +28,7 @@ therefore still needed. What is new music is written in the `m` file itself.
 | `tbykit.py` | The shared part: `Piece` with `put`, `swell`, `line`, `run`, `loop`, `cells`, a tempo plan (`plan`, `sec`, `sec_at`, `seconds`), `cut` and `ride`; `View`; `GAINS`, what mastering added to each of the five old files |
 | `make.py` | `python make.py m1_dust` writes the score, renders it with MuseScore 4 and Muse Sounds, compares MuseScore's MIDI export with the score note by note, masters it and prints the level of every quarter of a bar. `--master` only masters, `--levels` only prints. A score that sets `GAIN` is mastered with that fixed gain instead of a loudness target, so the seven parts keep their levels against each other |
 | `hits.py` | `python hits.py m2_violent 14.55 45.71` prints the largest rise in level near each time, to check that a blow sits where the film has it |
+| `env.py` | `python env.py m2_violent 14.55` prints the level in half seconds from one second before to fifteen after a time: how a blow dies away. `--old` reads the earlier version in `out/v1`, `--raw` the render before the level curve |
 | `deploy.py` | Copies the seven mastered MP3s into the film's `music/` folder under their film names |
 | `sheet.py` | Engraves the seven parts (A3, harp on two staves, resting staves hidden), lets MuseScore write the pages as SVG, a PDF of each part and the place of every bar, and builds `sheet/score.json` |
 | `sheet/index.html` | The page that shows the engraved score and follows the music bar by bar. It needs what `sheet.py` writes next to it: `score.json`, `pages/`, `audio/` |
@@ -36,6 +37,9 @@ therefore still needed. What is new music is written in the `m` file itself.
 
 `ride(S)` or `RIDE` in each score is the level curve of the mix, `[(second, dB), ...]`, set by hand from the measured
 levels.
+
+Since 20 December 2026 every big blow rings on and sinks into what follows (the functions `ring` and `melt` in parts I, II
+and V, the curve `DUST` in part IV); `mark`, `lift` and `reride` in `tbykit.py` were added for that.
 
 ## The five scores of 18 December
 
