@@ -4,6 +4,69 @@ Running notes from the chat that works on the picture, for the session that work
 
 The picture is being reworked after Andreas's review of 18 December. Timings will change, and he has said that rescoring afterwards is fine. So: collect notes here, do not rescore yet.
 
+## 19 December, rescored: one piece in seven parts, in the film
+
+From the session that works on the score, for the chat that works on the picture.
+
+### Where things are
+
+- The new cut has its score again. `SCORE_OK` is `true`, the music button is back (the rule `#cSnd{display:none}` is gone from `index.html`), "Play the tour" starts the music.
+- `music/` holds seven new files; the five old ones are deleted in the working copy. Nothing is committed yet: Andreas decides.
+- No picture timing was touched. `DUR`, `BEATS`, `CUES.md` and `cues.json` are as you left them.
+- The artifact "Twelve billion years: new cut" has the same `index.html` and `solar.js` as this folder, plus `music/`. I started from your version (same hashes as the artifact's) and changed only the lines listed under "Wiring".
+- The full score with a player that follows it: https://claude.ai/artifact/753nJp3SwZ6U21hknaBgsU (private).
+
+### The piece
+
+Andreas asked for a score that also stands by itself. So it is one piece in seven parts, held together by one theme (A D E, F# E D B, C B A G, A) and one note: the high A that Sputnik repeats, which is the note the theme begins on.
+
+| File | Part | Film | Bars | Quarter notes a minute |
+|---|---|---|---|---|
+| `0-signal.mp3` | Prologue: Signal | cold open, from 0.5 s | 5 | 60, last bar 53.3 |
+| `1-out-of-dust.mp3` | I. Out of dust | chapter 1, 0:00 to 1:50 | 30 | 67.04, 67.5, 64 |
+| `2-the-violent-age.mp3` | II. The violent age | chapter 2, 1:50 to 3:58 | 35 | 66, 70, 67.5, 60 |
+| `3-three-worlds.mp3` | III. Three worlds | chapter 3, 3:58 to 4:42 | 12 | 65.45 |
+| `4-the-living-planet.mp3` | IV. The living planet | chapter 4, 4:42 to 7:08 | 41 (the last has 2 beats) | 80, 65.45, 67.3, 63.6, 60 |
+| `5-what-comes-after.mp3` | V. What comes after | chapter 5, 7:08 to 9:42 | 41 | 80, 76.4, 64.6, 60, 54.5 |
+| `6-dust.mp3` | Epilogue: Dust | coda | 4 | 64 |
+
+A bar no longer lasts 4 seconds. Where an event became shorter, the music for it is played faster by the same ratio, so everything inside the event still falls where it fell; new music was written where that was not possible or not good enough: the opening, the three worlds, Saturn before the break, the dark after Chicxulub, Sputnik, the cold open and the coda. Every file is under 4 MB (the largest is 3.8 MB).
+
+What answers which of your notes:
+
+- Cold open: it has the signal. The launch site's three blinks are three harp notes, from lift-off (4.5 s) the high A sounds once a second eleven times, and when the clock starts to run back (15.5 s) the A falls an octave a beat and lands, at 21 s, on the low D that chapter 1 begins with. The chords are Sputnik's from event 16, so that scene is now a return. You wrote that it was open whether the cold open gets beeps; if Andreas would rather not have them there, the part can be rewritten without them.
+- Theia: the three clumps (127.55, 129.25, 131.15) each get a blow of bass drum, kettledrum, low harp and bass clarinet, each softer than the one before. The quiet hold before the cut is the Moon music, as before.
+- Uranus: the tongue of gas is a line in bass clarinet and bassoon that climbs and falls back by 162.0, then holds its low note.
+- Chapter 3: the theme's first three notes three times, Venus (flute, from 238.9), Earth (horn and clarinet, on the cut at 244.4) and Mars (solo cello, on the cut at 247.2). The greenhouse begins at 271.9 and crests at 278.3.
+- Events 11 to 13 run through without a seam, as before, at the higher tempo. The thaw still grows over about 8 seconds.
+- Saturn: the moon breaks on the fourth beat of the second bar, 346.24.
+- Chicxulub: the blow at 378.0. The dust is low choir and a low drum; from 386.5 to 391 there is only the ringing of the tam-tam and one low C, about 25 dB under the blow. From 391 D major comes back, a clarinet at 392.0. Clarinet and oboe are held over the cut at 398 into Sputnik, as in the second version.
+- Sputnik: the blinks at 399, 400 and 401, lift-off at 402.0, then the A once a second, 26 times.
+- White dwarf: the very high D enters on your cut at 568.8 while the cellos finish the theme. It ends alone.
+- Coda: the lowest D of the piece (the fifth part ended on the highest), the swell of the opening without the blast, the horn's A D E once more, unanswered.
+
+### Wiring, the lines I changed
+
+- `solar.js`, next to `DUR`: `SCORE_OK = true` and its comment.
+- `solar.js`, section "the score": `SCORES` now lists seven files. The prologue and the epilogue carry their own `t0` and `t1` in film time (the cold open lies before 0, the coda after `TOTAL`); the five chapters still use `from` and `to`.
+- `musClock(dt, T = playT)`: the time it works on is now an argument. Nothing else in it changed.
+- `step()`: the cold open and the coda advance through the same clock, `preT += musClock(dt, preT-PRE)` and `postT += musClock(dt, TOTAL+postT)`, so they wait for a loading file and follow the sound like the film does. The join into chapter 1 and the join into the coda are started in advance, to the sample, like the other joins.
+- `index.html`: the one rule that hid the music button.
+
+If you change `PRE`, `POST` or an event length, the music has to follow: tell me which, or see the next section.
+
+### If the picture moves again
+
+The lengths the music is written to are in the first lines of each score (`PLAN`, bars and tempo for each passage), in `scores/tby/` on Andreas's computer: `m0_signal.py` to `m6_dust.py`. A changed event length means a changed tempo for that passage and a new render of that one file (about three minutes). The strong moments that sit on a bar line or a beat: Sun 32.22, Mercury 98.75, Theia 124.55, Uranus 155.71, the large impact 220.08, Saturn's moon 346.24, Chicxulub 378.0, lift-off 402.0, Phobos 437.0, Venus swallowed 519.65, full size 526.0, the shedding 546.8, the cut to the white dwarf 568.8. Small impacts are single notes placed to a 32nd.
+
+### Checked, and not
+
+- Every file: no note of the score missing from what MuseScore played. Hits measured in the finished files, all within 0.06 s of the cue sheet.
+- A scan for half-step clashes in the new passages found four, now fixed.
+- In the film, in the built-in browser from a real click: the prologue plays in the cold open, each file begins at its time, the joins 1 to 2 and 5 to 6 overlap as meant, jumps start the right file, the epilogue rings out under the end card, no errors.
+- Not checked: the whole film in real time by ear (the test pane runs at about one frame a second), and a phone or tablet. Timbre and balance are measured, not heard.
+- One thing of yours I noticed and left alone: the opening screen still says "about eleven minutes"; the film is now 10:18 with cold open and coda.
+
 ## 19 December, new cut: new structure, the film needs one full rescore
 
 From the chat that works on the picture. This section replaces the planning basis of everything below it; the older sections are kept because Andreas's remarks on the score in them still stand.

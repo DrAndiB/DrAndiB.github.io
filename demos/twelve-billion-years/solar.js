@@ -21,7 +21,7 @@ const EV = TEXTS.events.map(e => Object.assign({}, e, saved[e.id] || {}));
 const N = EV.length;
 /* The score is master: a bar lasts 4 seconds throughout, every event is a whole number of bars, and the hard impacts fall on a bar line. */
 const DUR0 = [28,36,32,32,44,28,36,32,28,28,24,24,24,32,32,36,24,28,28,44,40];   // the lengths the first score was written to
-const DUR = [18,32,30,30,40,24,32,32,24,20,18,18,22,26,32,30,18,22,26,44,44], SCORE_OK = false;   // new cut: shorter where nothing happens; the score no longer fits and stays off until it is rewritten
+const DUR = [18,32,30,30,40,24,32,32,24,20,18,18,22,26,32,30,18,22,26,44,44], SCORE_OK = true;   // new cut: shorter where nothing happens; the score was rewritten to these lengths on 19 December 2026 (music/, SCORING.md)
 const CUM = [0]; DUR.forEach(d => CUM.push(CUM[CUM.length-1] + d));
 const TOTAL = CUM[N];
 
@@ -1102,12 +1102,13 @@ function resize(){
 }
 window.addEventListener('resize', () => { resize(); fitTitle(); }); resize();
 
-/* ---------- the score: one file per group of events, written to the film's own times ----------
-   Each file begins with the first bar of its first event and rings on for 4 seconds after its last, under the beginning of the next one.
+/* ---------- the score: a piece in seven parts, one file each: the cold open, the five chapters, the coda ----------
+   Its times are film times: the cold open lies before 0 (its music begins half a second into it), the coda after TOTAL.
+   Each file begins with the first bar of its part and rings on for 4 seconds after its last, under the beginning of the next one.
    They play through Web Audio, decoded in full (about 23 MB of memory a minute), so the film can start them at any moment; only the one that sounds and the next are kept.
    While a score plays, the film's clock follows it. While one loads, the film waits, for up to 20 seconds. With sound off, or for events without a score, the clock runs by itself. */
-const SCORES = [ {file:'1-sun', from:0, to:3}, {file:'2-worlds', from:3, to:8}, {file:'3-diverging', from:8, to:13},
-  {file:'4-rings', from:13, to:16}, {file:'5-future', from:16, to:21} ].map(x => ({...x, t0:CUM[x.from], t1:CUM[x.to]}));
+const SCORES = [ {file:'0-signal', t0:.5-PRE, t1:0}, {file:'1-out-of-dust', from:0, to:4}, {file:'2-the-violent-age', from:4, to:8}, {file:'3-three-worlds', from:8, to:10},
+  {file:'4-the-living-planet', from:10, to:16}, {file:'5-what-comes-after', from:16, to:21}, {file:'6-dust', t0:TOTAL, t1:TOTAL+POST} ].map(x => ({t0:CUM[x.from], t1:CUM[x.to], ...x}));
 let AC = null, sndOn = false, musWait = 0;
 const musBufs = new Map(), musLive = new Map();   // score -> {buf, failed}; score -> {src, g, at}, at the context time of its beginning
 const musBytes = sc => sc.bytes || (sc.bytes = fetch('music/'+sc.file+'.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }));
@@ -1126,22 +1127,22 @@ function musStart(sc, when, offset){
   musLive.set(sc, p); return p;
 }
 function musStop(fade = .25){ for (const p of musLive.values()) { const t = AC.currentTime; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0, t+fade); try { p.src.stop(t+fade+.05); } catch (e) {} } musLive.clear(); musWait = 0; }
-/* how far the film may move on in this frame */
-function musClock(dt){
+/* how far the film may move on in this frame; T is the film time, which the cold open and the coda count on from before 0 and after TOTAL */
+function musClock(dt, T = playT){
   if (!sndOn || !AC || AC.state !== 'running') return dt;
-  const i = SCORES.findIndex(x => playT >= x.t0 && playT < x.t1), sc = SCORES[i], nx = SCORES.find(x => x.t0 > playT);
-  const near = nx && nx.t0-playT < 45 ? nx : null;
+  const i = SCORES.findIndex(x => T >= x.t0 && T < x.t1), sc = SCORES[i], nx = SCORES.find(x => x.t0 > T);
+  const near = nx && nx.t0-T < 45 ? nx : null;
   for (const k of [...musBufs.keys()]) if (k !== sc && k !== near && !musLive.has(k)) musBufs.delete(k);
   if (near) musLoad(near);
   if (!sc) return dt;
   const e = musLoad(sc); if (e.failed) return dt;
   if (!e.buf) { musWait += dt; return musWait < 20 ? 0 : dt; }
   musWait = 0;
-  if (playT-sc.t0 >= e.buf.duration) return dt;
-  const p = musLive.get(sc) || musStart(sc, AC.currentTime+.02, playT-sc.t0);
-  if (near && near.t0 === sc.t1 && near.t0-playT < 1.5 && !musLive.has(near) && musBufs.get(near).buf) musStart(near, p.at+near.t0-sc.t0, 0);
-  const heard = sc.t0+AC.currentTime-clamp(AC.outputLatency || 0,0,.4)-p.at, err = heard-(playT+dt);
-  return Math.abs(err) > 1.5 ? Math.max(0, heard-playT) : dt*(1+clamp(err*.5,-.25,.25));
+  if (T-sc.t0 >= e.buf.duration) return dt;
+  const p = musLive.get(sc) || musStart(sc, AC.currentTime+.02, T-sc.t0);
+  if (near && near.t0 === sc.t1 && near.t0-T < 1.5 && !musLive.has(near) && musBufs.get(near).buf) musStart(near, p.at+near.t0-sc.t0, 0);
+  const heard = sc.t0+AC.currentTime-clamp(AC.outputLatency || 0,0,.4)-p.at, err = heard-(T+dt);
+  return Math.abs(err) > 1.5 ? Math.max(0, heard-T) : dt*(1+clamp(err*.5,-.25,.25));
 }
 function setSound(on){
   if (!SCORE_OK) { sndOn = false; return; }
@@ -1158,11 +1159,11 @@ function step(dt){
   if (jobs.length) { const n = QO.bakeAll ? jobs.length : 1; for (let i=0;i<n && jobs.length;i++) { jobs.shift()(); jobsDone++; } $('prep').style.opacity = jobs.length ? 1 : 0; if (jobs.length) $('prep').firstElementChild.style.width = (jobsDone/jobsTotal*100)+'%'; }
   simT += dt; U.time.value = simT; grade.uniforms.uTime.value = simT;
   if (preOn && cine) {   // cold open
-    if (playing) preT += dt; if (preT >= PRE) { preOn = false; playT = 0; curE = -1; } else {
+    if (playing) preT += musClock(dt, preT-PRE); if (preT >= PRE) { preOn = false; playT = 0; curE = -1; } else {
       const Ts = CUM[15]+clamp(preT-.5, .2, 17.5), Ls = locate(Ts); applyState(Ts, simT); updateCamera(Ls.e, Ls.p, simT); applyState(Ts, simT);
       grade.uniforms.uFade.value = ss(1,2.6,preT)*(1-ss(16.2,18.2,preT)); composer.render(dt); updateLabels(); updateBar(); preText(); return; } }
   if (postOn && cine) {   // coda
-    if (playing) postT += dt; if (postT >= POST) { postOn = false; showEnd(); } else {
+    if (playing) postT += musClock(dt, TOTAL+postT); if (postT >= POST) { postOn = false; showEnd(); } else {
       const Ts = CUM[0]+1.5+postT*.35, Ls = locate(Ts); applyState(Ts, simT); updateCamera(Ls.e, Ls.p, simT); applyState(Ts, simT);
       grade.uniforms.uFade.value = ss(.6,3.5,postT)*(1-ss(POST-3.2,POST-.6,postT)); grade.uniforms.uFlash.value = 0; composer.render(dt); updateLabels(); updateBar(); postText(); return; } }
   if (playing) { playT += musClock(dt); if (playT >= TOTAL) { playT = TOTAL; if (cine) { postOn = true; postT = 0; } else showEnd(); } }

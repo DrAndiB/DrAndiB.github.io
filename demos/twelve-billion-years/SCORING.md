@@ -1,5 +1,7 @@
 # Twelve billion years: brief for the score
 
+> Status, 19 December 2026, later: the new cut is scored. The score is now one piece in seven parts, one file each (cold open, five chapters, coda), at changing tempi; `SCORE_OK` is on. The table of files, the wiring and what was checked are in the top section of `SCORE-NOTES.md`; the scores are `m0_signal.py` to `m6_dust.py` in `scores/tby/`, `sheet.py` there engraves them. What follows below still describes the scored film of 18 December.
+>
 > Status, 19 December 2026: this folder now holds a new cut of the film with a new structure, a cold open and a coda, and with the score switched off. Read the top section of `SCORE-NOTES.md` first; `CUES.md` describes the new cut. Everything below describes the scored film of 18 December (commit `b412829`).
 >
 > Status, 18 December 2026: the film has its score (five files in `music/`) and has since been through three rounds of picture changes. This brief is the original handoff of 17 December and is kept for reference: its line numbers, timings and the remark that the film is silent are out of date. Current state and open points are in `SCORE-NOTES.md`; current times are in `CUES.md`.
