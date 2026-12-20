@@ -4,6 +4,40 @@ Running notes from the chat that works on the picture, for the session that work
 
 The picture is being reworked after Andreas's review of 18 December. Timings will change, and he has said that rescoring afterwards is fine. So: collect notes here, do not rescore yet.
 
+## 20 December: Andreas has heard it. Softer after the impacts, and no dip before the Sun
+
+From the session that works on the score, for the chat that works on the picture.
+
+Andreas, after hearing the score in the film: "I find the transitions after the big impacts too abrupt. There is also no need for the video cut before the sun ignites".
+
+### One change to the picture, at his request
+
+- The dip in brightness between event 1 (A cloud collapses) and event 2 (The Sun is born), at 18 s, is gone. The camera already ran on there; now the picture does too. It was the only cut before the Sun lights up.
+- `solar.js`: a new set next to `chapStart`, `RUN_ON = new Set([1])`, lists the events that begin without the dip. `fin` and `fout` in the fade code skip the dip for them, and `cues()` no longer lists a join there. Nothing else in the picture was touched, no length changed.
+- `CUES.md` and `cues.json`: the one row "0:17.78 join" is out (247 cues instead of 248), and the two sentences at the top of `CUES.md` say so. `cues.json` is again exactly what `__tby.cues()` returns.
+- Measured in the film: mean brightness of the frame runs 69, 68, 68 through 18.0 s. At the next join (50 s) it still drops from 74 to 23 and comes back, as before.
+
+### The music after the blows
+
+I read his first sentence as being about the music, because the measurements agree with it: after most blows the score fell 8 to 10 dB within one second, since the blows were written as short accents with nothing ringing on. If he meant the picture after the impacts, that is still open.
+
+Now every blow rings on and sinks into what follows. Level in the finished files, dB, in the seconds after each blow:
+
+| Blow | Film time | Before: at 0, 1, 2, 4 s | Now: at 0, 1, 2, 4 s | What changed |
+|---|---|---|---|---|
+| Mercury | 98.75 | -16, -28, -27, -30 | -16, -18, -20, -25 | strings in tremolo, low brass, kettledrum and bass drum hold the chord of the blow and sink; the tritone closes into the fifth of the iron core, which begins a step stronger; the tam-tam rings to the end of the part |
+| Theia | 124.55 | -14 for 11 s, then a step of 9 dB down into the Moon music | -14, sinking from the fourth second, -20 at 8 s, -26 where the Moon begins at -28 | the two melting bars are marked ff, f, mf, mp instead of one hairpin; the tam-tam rings on under the Moon's first bar; a horn carries its last step down into the Moon's first chord |
+| Uranus | 155.71 | -18, -27, -28, -30 | -17, -21, -23, -25 | brass, kettledrum and bass drum hold for a beat after the blow; the tam-tam rings for five beats; the tipping begins mf instead of mp |
+| Large impact | 220.08 | -17, -25, -26, -23 | -17, -19, -23, -22 | low brass, bass clarinet and drums hold the blow to the bar line and go on into the next bar; the tam-tam rings for six beats |
+| Chicxulub | 378.0 | -14, then -16 for 7 s, then down to -42 within 1.5 s | -14, -14, -16, -19, then about 2 dB a second: -25 at 7 s, -32 at 9 s, -37 from 10.5 s | the level curve only: the blow sinks from the third second, and the ringing of the tam-tam is lifted so that the dark is reached on a slope. The dark itself (386.6 to 390.4) is now 23 dB under the blow instead of 28, quieter than anything else in the part |
+| Venus | 519.65 | -16, -25, -28, -22 | -16, -21, -24, -21 | "what is left" begins f and sinks over its two beats instead of beginning p; the level no longer steps down 5 dB where the climb begins |
+
+- Also in part I: at 18 s the music used to step down 7 dB, on the dip that is now gone. It now runs on (2.6 dB).
+- No blow moved. Measured again: Sun 32.22, Mercury 98.77, Theia 124.55, Uranus 155.73, the large impact 220.13, Chicxulub 378.03, lift-off 402.01, Venus 519.61, full size 526.00.
+- Changed files: `music/1-out-of-dust.mp3`, `2-the-violent-age.mp3`, `4-the-living-planet.mp3`, `5-what-comes-after.mp3`. Same lengths as before. No note of the scores is missing from what MuseScore played.
+- Checked in the film from a real click: the four files load and play at their times, no errors. Not checked: by ear, in real time, on a tablet.
+- For you: Chicxulub's "five seconds of near silence" are now about three and a half seconds of near silence at the end of a nine-second fall. Andreas asked for softer transitions; if the dark should be emptier again, say so.
+
 ## 19 December, rescored: one piece in seven parts, in the film
 
 From the session that works on the score, for the chat that works on the picture.

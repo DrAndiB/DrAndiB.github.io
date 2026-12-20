@@ -4,7 +4,7 @@ Twelve billion years, new cut. The tour runs 10:18.00: a cold open of 21 s, the 
 
 Times are film time: seconds from the first frame of event 1. Add 21 s for the time since the tour began. The cold open and the coda have clocks of their own and are listed separately.
 
-Generated on 19 December 2026 from the film itself with `__tby.cues()`. `cues.json` holds the same list for programs. The score is switched off in this cut; nothing here has been timed to music.
+Generated on 19 December 2026 from the film itself with `__tby.cues()`, and again on 20 December after the dip before event 2 was taken out. `cues.json` holds the same list for programs. The score in `music/` is written to these times.
 
 A phrase like "complete by 0.97" means 97% of the way through that event.
 
@@ -36,7 +36,7 @@ A phrase like "complete by 0.97" means 97% of the way through that event.
 
 The film ends at 9:42.00 (582 s); the coda runs to 9:57.00, tour time 10:18.00.
 
-Only the five chapter starts have a title card and come out of black. Every other event begins on a cut with a short dip in brightness.
+Only the five chapter starts have a title card and come out of black. Every other event begins on a cut with a short dip in brightness, except event 2, The Sun is born: the picture runs on from the cloud without a dip (since 20 December).
 
 ## Cold open
 
@@ -90,7 +90,6 @@ Under the clock: "takes about 100,000 years".
 | 0:07.56 | 7.56 | 7.56 | text | The blast of a nearby supernova may have given the push. |
 | 0:12.70 | 12.7 | 12.7 | text-out |  |
 | 0:13.89 | 13.89 | 13.89 | text-out |  |
-| 0:17.78 | 17.78 | 17.78 | join | a short dip into the next event, no black, no title |
 
 ### 2. The Sun is born · 0:18.00 to 0:50.00 (32 s)
 

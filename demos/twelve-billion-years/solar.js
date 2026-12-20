@@ -887,7 +887,7 @@ function applyState(T, t){
     padMat.uniforms.uAlpha.value = a; pad.scale.setScalar(ig > 0 ? .055+.07*Math.exp(-ig*1.4) : .055); }
 
   // fade through black between events; white-out on the big impacts
-  const fin = chapStart(e) ? ss(0,.9,tEv) : .25+.75*ss(0,.22,tEv), fout = e === N-1 ? (cine ? ss(0,1.6,DUR[e]-tEv) : 1) : chapStart(e+1) ? ss(0,.7,DUR[e]-tEv) : .25+.75*ss(0,.22,DUR[e]-tEv);   // through black only between chapters; inside a chapter, a cut
+  const fin = chapStart(e) ? ss(0,.9,tEv) : RUN_ON.has(e) ? 1 : .25+.75*ss(0,.22,tEv), fout = e === N-1 ? (cine ? ss(0,1.6,DUR[e]-tEv) : 1) : chapStart(e+1) ? ss(0,.7,DUR[e]-tEv) : RUN_ON.has(e+1) ? 1 : .25+.75*ss(0,.22,DUR[e]-tEv);   // through black only between chapters; inside a chapter, a cut
   let cutDip = 1; for (const sh of SHOTS[e]) if (sh.cut) cutDip = Math.min(cutDip, ss(0,.22,Math.abs(T-timeOf(e,sh.p))));
   const dark = e === 14 ? 1-.9*ss(19.4,20.6,tEv)*(1-ss(24.4,25.8,tEv)) : 1;   // five seconds of darkness after the impact, before anything is said about what comes next
   grade.uniforms.uFade.value = fin*fout*dark*(.25+.75*cutDip); grade.uniforms.uFlash.value = flashAmt;
@@ -932,6 +932,7 @@ const T_TITLE = 4.3, T_CAP = 4.9;
 /* Five chapters. Only a chapter opens with a title card and a fade through black; the events inside it are joined by cuts and named by a small line. */
 const CHAP = [0,0,0,0, 1,1,1,1, 2,2, 3,3,3,3,3,3, 4,4,4,4,4], CHN = TEXTS.chapters || ['I','II','III','IV','V'];
 const chapStart = e => e === 0 || CHAP[e] !== CHAP[e-1], tCap = e => chapStart(e) ? T_CAP : 1.2;
+const RUN_ON = new Set([1]);   // events that begin without the dip in brightness, because the camera and the picture run on from the event before: the cloud into the birth of the Sun (Andreas, 20 December 2026)
 /* The running clock: where each event stands, in years from 1957 (Venus has no date; its number is only used to run the clock on). It crawls within an event, races to the next one at its end, and stands still in 1957. */
 const YR = [-4.6e9,-4.6e9,-4.598e9,-4.595e9,-4.5e9,-4.48e9,-4.45e9,-4.4e9,-3.8e9,-3.6e9,-3.5e9,-2.4e9,-7e8,-2e8,-6.6e7,0,3e7,1e9,4.5e9,5e9,8e9], YR_NONE = 9, CLOCK_RACE = 1.8;
 const YR_END = {1:-4.598e9, 2:-4.595e9, 3:-4.5e9, 6:-4.4e9, 7:-3.8e9, 8:-3.5e9, 11:-2.1e9, 12:-6.4e8, 19:7.6e9};   // events that last long enough for the clock to run visibly
@@ -1197,7 +1198,7 @@ function cues(){ const out = [], add = (t, kind, label, e) => out.push({t:+t.toF
     if (cs) { add(t0,'chapter','chapter '+(CHAP[e]+1)+' of '+CHN.length+': '+CHN[CHAP[e]]+'; fade in from black over 0.9 s',e); add(t0+.45,'title-in',CHN[CHAP[e]],e); add(t0+T_TITLE,'title-out','',e); }
     const sc = schedule(e); sc.ss.forEach((x,i) => { add(t0+sc.starts[i],'text',x,e); add(Math.min(t0+sc.starts[i]+sc.hold[i], t0+sc.end),'text-out','',e); });
     SHOTS[e].forEach((sh,i) => { if (i) add(timeOf(e,sh.p), sh.cut ? 'cut' : 'camera', sh.cue || (sh.k === 'wide' ? 'whole system' : 'close on '+sh.b), e); });
-    if (e < N-1) add(t0+D-(chapStart(e+1) ? .7 : .22), chapStart(e+1) ? 'fade-out' : 'join', chapStart(e+1) ? 'through black: the chapter ends' : 'a short dip into the next event, no black, no title', e); });
+    if (e < N-1 && !RUN_ON.has(e+1)) add(t0+D-(chapStart(e+1) ? .7 : .22), chapStart(e+1) ? 'fade-out' : 'join', chapStart(e+1) ? 'through black: the chapter ends' : 'a short dip into the next event, no black, no title', e); });
   const at = (e,p,label,kind) => add(timeOf(e,p), kind||'moment', label, e), hit = (T,label) => add(T,'hit',label,locate(T).e);
   add(CUM[0]+2.6,'hit','supernova flash in the background; its blast crosses the cloud over the next 11 s',0);
   hit(T_SUN,'the young Sun lights up: white-out, shake, shockwave through the disk'); at(1,.30,'jets begin to rise from the poles');
