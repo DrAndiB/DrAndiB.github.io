@@ -59,6 +59,19 @@ def fade(d): return dict(dyn=d, wedge='>', wedge_end=True)
 def sink(d): return dict(dyn=d, wedge='>')
 
 
+def reride(pts, t0, t1, new):
+    """Level points with those from second t0 to second t1 replaced by new ones."""
+    return sorted([p for p in pts if not t0 <= p[0] <= t1] + [(round(t, 3), round(v, 2)) for t, v in new])
+
+
+def lift(pts, t0, deltas):
+    """Level points with the stretch covered by deltas, [(seconds after t0, dB), ...], raised or lowered by those amounts. The first and the last
+    of them should be 0, so that the curve joins what is around it."""
+    pts = sorted(pts); ts, vs = zip(*pts)
+    lev = lambda t: vs[0] if t <= ts[0] else vs[-1] if t >= ts[-1] else next(v0 + (v1 - v0) * (t - a) / (b - a) for (a, v0), (b, v1) in zip(pts, pts[1:]) if a <= t <= b)
+    return reride(pts, t0 + deltas[0][0], t0 + deltas[-1][0], [(t0 + dt, lev(t0 + dt) + d) for dt, d in deltas])
+
+
 def n(s):
     m = re.fullmatch(r'([A-G])([#b]*)(-?\d)', s)
     return PC[m[1]] + m[2].count('#') - m[2].count('b') + 12 * (int(m[3]) + 1)
@@ -99,6 +112,15 @@ class Piece:
         for k in kinds.split():
             p = self.P[k]; d = getattr(p, 'd', 0); real = getattr(p, 'part', p)
             real.events[:] = [e for e in real.events if not a + d <= e.start < b + d]
+
+    def mark(self, kinds, bar, beat, **a):
+        """Change the marks of the note that begins at (bar, beat): mark('vc', 27, 3, dyn='f', wedge='>')."""
+        t = self.T(bar, beat)
+        for k in kinds.split():
+            p = self.P[k]; d = getattr(p, 'd', 0); real = getattr(p, 'part', p)
+            hit = [e for e in real.events if abs(e.start - (t + d)) < 1e-6]
+            assert hit, ('no note there', k, bar, beat)
+            for e in hit: e.attrs.update(a)
 
     def ride(self, old, bars, shift=0, gain=0.0):
         """Level points [(second, dB)] of a passage of the first score (60 to the minute, 4 s a bar), for its bars (first, last), moved to where they are now."""

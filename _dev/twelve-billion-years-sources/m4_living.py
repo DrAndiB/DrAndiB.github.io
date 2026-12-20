@@ -20,7 +20,7 @@ New cut of 19 December 2026. Life, oxygen and snowball are the first score's fil
 (two bars instead of four: the moon now breaks a quarter of the way into the event); the ring is file 4's. Chicxulub has a new dark passage for the five seconds of black.
 Sputnik is file 4's from the lift-off on, which Andreas liked, one chord shorter.
 """
-from tbykit import Piece, View, GAINS, n, up, grow, fade, sink, END, NOISE
+from tbykit import Piece, View, GAINS, reride, n, up, grow, fade, sink, END, NOISE
 import t3_diverge as C, t4_rings as D
 
 BREAK = 6.24                                                   # the moon of Saturn breaks up, seconds into its event
@@ -121,10 +121,10 @@ def chicxulub(S):
     run('vn2', 12, 2.5, .25, 'Ab5 G5 F5 Eb5 C5 B4 Ab4 G4', dyn='ff', wedge='>')
     run('va', 12, 3, .25, 'Eb5 C5 B4 Ab4 G4 F4 Eb4 C4', dyn='f', wedge='>')
     # 13: the dust spreads: low choir, low drum; they are gone when the screen goes black (20.6 s into the event)
-    swell('bas', 13, 1, 2, 'C3', '<', dyn='pp')
-    swell('bas', 13, 3, 2.5, 'B2', '>', dyn='mp')
-    swell('ten', 13, 2, 1, 'G3', '<', dyn='pp')
-    swell('ten', 13, 3, 2.5, 'F#3', '>', dyn='mp')
+    swell('bas', 13, 1, 2, 'C3', '<', dyn='p')
+    swell('bas', 13, 3, 2.5, 'B2', '>', dyn='mf')
+    swell('ten', 13, 2, 1, 'G3', '<', dyn='p')
+    swell('ten', 13, 3, 2.5, 'F#3', '>', dyn='mf')
     swell('bd', 13, 3, 2.5, NOISE, '>', dyn='p', trem=3)
     # 14: black. The tam-tam of the blow rings out, one low C is hardly there
     put('cb', 14, 1.5, 4.5, 'C1', dyn='pp')
@@ -173,7 +173,17 @@ def build():
     return S
 
 
+# After Chicxulub (20 December): the blow no longer stands at one level for seven seconds and then drops into the dark within one; it sinks from the
+# third second on, about 2 dB a second, and the tam-tam's ringing is lifted so that the dark is reached on a slope. (seconds after the blow, dB)
+DUST = [(2.25, -.6), (3.25, -1.6), (4.25, -3.1), (5.25, -3.6), (6.25, -4.1), (6.75, -4.6), (7.25, -2.6), (7.75, -1.6), (8.25, 2.4), (8.75, 10.9), (9.25, 10), (9.75, 9), (10.25, 4),
+        (11.25, 2), (12.25, 2), (12.9, 3)]
+
+
 def ride(S):
+    return reride(ride0(S), S.sec(29) + .5, S.sec(32, 1.95), [(S.sec(29) + t, v) for t, v in DUST])
+
+
+def ride0(S):
     g = GAINS['t4']; s = S.sec
     return (S.ride(C.RIDE, (15, 32), -14, GAINS['t3']) + [(s(19), -1 + g), (s(20, 3.9), -2 + g), (s(20, 4), 1 + g)] + S.ride(D.RIDE, (5, 8), 16, g)
             + [(s(25), 5 + g), (s(26) - .01, 5 + g)] + S.ride(D.RIDE, (9, 12), 17, g)
