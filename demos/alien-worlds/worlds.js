@@ -681,7 +681,8 @@ class World {
     const sun = path ? { u0: path.u0, get u() { return path.u; }, elev: () => Math.asin(clamp(this.sun.y, -1, 1)) / RAD,
       elevAt: u => { const p = path.pm + path.span * clamp(u, 0, 1), v = path.a.clone().multiplyScalar(Math.cos(p)).addScaledVector(path.b, Math.sin(p)).normalize(); return Math.asin(clamp(v.y, -1, 1)) / RAD; }, am: () => path.pm + path.span * path.u < Math.PI / 2 } : { lock: 1 };
     const gnd = o.ground || this.ground, pois = (o.pois || []).filter(Boolean).map(q => ({ ...q, pos: q.f || (q.p ? () => _p.set(q.p[0], gnd(q.p[0], q.p[1]) + (q.p[2] ?? 1.2), q.p[1]) : null) }));
-    return { ground: this.ground, clearance: 1.7, ...o, pois, setLife, setSun, setAge, refresh, sun, expo: () => this.expoRel() * this.expoAge, update: (t, dt) => { far.position.copy(cam.position); for (const f of ups) f(t, dt); } };
+    const lift = (x, z) => this.altFn ? this.altFn(x, z, Math.hypot(x, z)) * this.U.uAlt.value : 0;
+    return { ground: this.ground, clearance: 1.7, ...o, lift, pois, setLife, setSun, setAge, refresh, sun, expo: () => this.expoRel() * this.expoAge, update: (t, dt) => { far.position.copy(cam.position); for (const f of ups) f(t, dt); } };
   }
 }
 /* Position of the instanced rock nearest to (x, z) but at least minD away from it: [x, z, height above ground for a marker]. */
@@ -1006,7 +1007,8 @@ function buildThalassa(ctx) {
   const AG = [{ ice: 1, hot: 0, cov: .74, dens: .016, bM: 1.1e-6, hM: 1300, sk: .93, w: [.006, .034, .062], rg: [1.2, 1.5, 1.5, 0], mr: .031 }, { ice: 0, hot: 0, cov: .5, dens: .02, bM: 5e-6, hM: 1300, sk: 1, w: [.006, .034, .062], rg: [1.28, 1.07, 1, 0], mr: .021 }, { ice: 0, hot: 1, cov: .42, dens: .022, bM: 2.2e-5, hM: 2600, sk: 1.1, w: [.016, .04, .04], rg: [1.5, .62, .5, .85], mr: .0155 }];
   W.onAge(a => {
     const p = ageMix(AG, a); W.setAtmo({ bM: [p.bM, p.bM, p.bM], bMa: [p.bM * .1, p.bM * .1, p.bM * .1], hM: p.hM }); W.sunE.setRGB(10 * p.sk, 9.8 * p.sk, 9.5 * p.sk);
-    CU.uCov.value = p.cov; CU.uDens.value = p.dens; ihU.value.set(p.ice, p.hot); rgU.value.set(...p.rg); mrU.value = p.mr;   // young, broad rings and a closer moon behind; thinned rings and a receding moon ahead ocean.material.uniforms.uWater.value.setRGB(...p.w);
+    CU.uCov.value = p.cov; CU.uDens.value = p.dens; ihU.value.set(p.ice, p.hot); rgU.value.set(...p.rg); mrU.value = p.mr;   // young, broad rings and a closer moon behind; thinned rings and a receding moon ahead
+    ocean.material.uniforms.uWater.value.setRGB(...p.w);
   });
   const pois = [
     { k: 'ringArc', d: ringDir(AXIS, W.R, 1.28, 2.35, dir(-.9, .42, -.45)), fov: 55, ta: 1 },
@@ -1837,7 +1839,8 @@ function buildErebus(ctx) {
   const AG = [{ tf: .38, sk: [1, 1, 0], dk: 1, lv: 2.1, sd: 150, li: 10, lc: [1, .95, .85], deep: [.02, .075, .07], ab: .7, rip: .22, ex: .55, fog: 1.4, rad: 2 }, { tf: 1, sk: [1, 1, 0], dk: 1, lv: 0, sd: 0, li: 6.5, lc: [1, .72, .46], deep: [.03, .034, .036], ab: 9, rip: .012, ex: 1, fog: 0, rad: 5 }, { tf: 1, sk: [.4, .15, 1], dk: .012, lv: 0, sd: 0, li: .1, lc: [1, .72, .46], deep: [.03, .034, .036], ab: 9, rip: .004, ex: 5.5, fog: 0, rad: 5 }];
   const wu = W.water.material.uniforms, tA = [tu.uRockA.value.clone(), tu.uRockB.value.clone(), tu.uDust.value.clone()], tL = [rgb(.13, .15, .08), rgb(.34, .34, .2), rgb(.2, .24, .1)];
   W.onAge(a => {
-    const p = ageMix(AG, a), aS = clamp(1 - a, 0, 1); dkU.value = p.dk; tfU.value = p.tf; skU.value.set(...p.sk);   // towers still growing; a galaxy long past its last star formation W.setLevel(p.lv); W.sunDisc = p.sd; W.domeU.uSunAng.value = lerp(.0047, .0048, aS); SL.userData.L.base = p.li; SL.color.setRGB(...p.lc); SL.shadow.radius = p.rad;
+    const p = ageMix(AG, a), aS = clamp(1 - a, 0, 1); dkU.value = p.dk; tfU.value = p.tf; skU.value.set(...p.sk);   // towers still growing; a galaxy long past its last star formation
+    W.setLevel(p.lv); W.sunDisc = p.sd; W.domeU.uSunAng.value = lerp(.0047, .0048, aS); SL.userData.L.base = p.li; SL.color.setRGB(...p.lc); SL.shadow.radius = p.rad;
     wu.uDeep.value.setRGB(...p.deep); wu.uWP.value.x = p.ab; wu.uWP.value.y = p.rip; W.expoAge = p.ex; W.U.uFogB.value.set(5.8e-6, 13.5e-6, 33.1e-6).multiplyScalar(p.fog);
     [tu.uRockA, tu.uRockB, tu.uDust].forEach((u, i) => u.value.copy(tA[i]).lerp(tL[i], aS * .7));
   });
@@ -1890,8 +1893,10 @@ function buildGemina(ctx) {
   { const d = hf.d; let k = 0; for (let j = 0; j < 1024; j++) for (let i = 0; i < 1024; i++, k++) { const x = hf.wx(i), z = hf.wz(j), hh = d[k] - L; if (hh > 1) d[k] += (70 * N.ridge(x / 1100 + 1, z / 1100, 5, .55) - 30) * smooth(30, 500, hh) + (24 * N.ridge(x / 300 + 6, z / 300, 4) - 9) * smooth(1, 300, hh) + 4 * N.fbm(x / 150, z / 150, 3) * smooth(1, 40, hh); } }
   const toLake = Math.atan2(LCZ - vz, LCX - vx), az = toLake + .3, SUN = dir(Math.cos(az), .3, Math.sin(az)), SUN2 = dir(Math.cos(az - .15), .39, Math.sin(az - .15));
   const W = new World(ctx, { planetR: 1e12, sunDir: SUN, level: L });
-  const h2 = halfHF(hf), shadow = bakeShadow(h2, SUN.x, SUN.y, SUN.z, 1e12, .02), ao = bakeAO(h2, 2500, 9), flow = new Float32Array(512 * 512), mask = new Float32Array(512 * 512);
-  for (let j = 0, k = 0; j < 512; j++) for (let i = 0; i < 512; i++, k++) { flow[k] = clamp(Math.log(area[k]) / 9, 0, 1); let m = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) m = Math.max(m, lake[clamp(j + b, 0, 511) * 512 + clamp(i + a, 0, 511)]); mask[k] = m; }
+  const h2 = halfHF(hf), shadow = bakeShadow(h2, SUN.x, SUN.y, SUN.z, 1e12, .02), ao = bakeAO(h2, 2500, 9), flow = new Float32Array(512 * 512); for (let k = 0; k < flow.length; k++) flow[k] = clamp(Math.log(area[k]) / 9, 0, 1);
+  // where the water plane may be seen: today's lake and one cell of its shore; in the warm age (0.9 m higher) three cells, but not down the outlet, through which it would run off
+  const lkB = new Uint8Array(512 * 512 * 4); { let cu = lake; for (let s = 0; s < 3; s++) { const nx = cu.slice(); for (let j = 1, k; j < 511; j++) for (let i = 1; i < 511; i++) { k = j * 512 + i; if (cu[k] || (s && h0.d[k] < L + .9)) continue; for (let b = -1; b <= 1 && !nx[k]; b++) for (let a = -1; a <= 1; a++) if (cu[k + b * 512 + a]) nx[k] = 1; } cu = nx; for (let k = 0; k < cu.length; k++) { if (!s) lkB[k * 4] = cu[k] * 255; lkB[k * 4 + 1] = cu[k] * 255; } } }
+  const lkT = ctx.track(new THREE.DataTexture(lkB, 512, 512)); lkT.minFilter = lkT.magFilter = THREE.LinearFilter; lkT.needsUpdate = true;
   const detail = (x, z, r) => N.fbm(x / 42, z / 42, 4) * .9 + (r < 500 ? N.fbm(x / 5, z / 5, 3) * .1 : 0) + (r < 3000 ? 1.6 * Math.pow(N.ridge(x / 23 + 3, z / 23, 3), 2) : 0);
 
   const sunE = rgb(10, 9.3, 8.3), sun2E = rgb(4.4, 2.4, 1.3), clU = { value: 0 }, gmU = { value: V3(0, 1, 0) }, vgU = { value: 1 };
@@ -1924,7 +1929,7 @@ function buildGemina(ctx) {
   W.U.uFogB.value.set(5.8e-6, 13.5e-6, 33.1e-6); W.U.uFogH.value = 8000;
 
   W.terrain({
-    hf, detail, Rmax: 20000 - Math.max(Math.abs(vx), Math.abs(vz)) - 300, s0: .55, NR: 450, NS: 512, shadow, ao, flow, mask, level: L, nearBlend: 1600, key: 'gem', uniforms: { uGm: gmU }, alt: glac,
+    hf, detail, Rmax: 20000 - Math.max(Math.abs(vx), Math.abs(vz)) - 300, s0: .55, NR: 450, NS: 512, shadow, ao, flow, level: L, nearBlend: 1600, key: 'gem', uniforms: { uGm: gmU }, alt: glac,
     surf: /* glsl */`uniform vec3 uGm;
       void surface(vec3 P,vec3 N){
         float r=length(P.xz),cd=length(P-cameraPosition);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float gl=smoothstep(.3,2.5,vAlt),wf=smoothstep(uHF.w*.4,uHF.w,r)*(1.-gl);vec3 Nb=normalize(mix(N,nf,wf));
@@ -1954,7 +1959,7 @@ function buildGemina(ctx) {
         sNrm=slopeN(Nn,s);sAlb=alb;sRgh=rgh;sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.9);}`,
   });
   const y0 = W.ground(0, 0);
-  W.mirror({ level: L, radius: 9000, deep: rgb(.006, .02, .028), absorb: .5, ripple: .32, rippleScale: .8, speed: .8, F0: .02, res: Math.round(1280 * Math.max(window.__q || 1, .5)), extra: `void waterExtra(inout vec3 col,inout float alpha,vec3 P,vec3 Nn,float depth){if(hfBake(P.xz).a<.5)discard;}` });
+  W.mirror({ level: L, radius: 9000, deep: rgb(.006, .02, .028), absorb: .5, ripple: .32, rippleScale: .8, speed: .8, F0: .02, res: Math.round(1280 * Math.max(window.__q || 1, .5)), uniforms: { tLk: { value: lkT } }, extra: `uniform sampler2D tLk;void waterExtra(inout vec3 col,inout float alpha,vec3 P,vec3 Nn,float depth){vec4 m=texture2D(tLk,hfG(P.xz)*uHB.x+uHB.y);if(mix(m.r,m.g,step(1.,uAge-1e-4))<.5)discard;}` });
   const ru = k => ({ uRockA: { value: rgb(.1, .095, .09) }, uRockB: { value: rgb(.27, .25, .22) }, uDust: { value: rgb(.12, .13, .06) }, uRk: { value: new THREE.Vector4(k, .6, .35, .9) } });
   const small = [rockGeo(71, 4, { cuts: 7 }), rockGeo(72, 4, { cuts: 5, rough: .32 }), rockGeo(73, 4, { cuts: 8, flat: .15 })], big = [rockGeo(74, 9, { cuts: 8 }), rockGeo(75, 9, { cuts: 6, rough: .32 })];
   W.rocks({ geos: small, count: 3600, smin: .06, smax: .8, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: ru(1.4), key: 'rk', seed: 3, sink: .33 });
@@ -1979,7 +1984,7 @@ function buildGemina(ctx) {
   const cx = -Math.cos(toLake - .1) * 20, cz = -Math.sin(toLake - .1) * 20;
   W.nightL = .04; W.nightLight(dir(.2, 1, .3), 0x93a8ff, .2, .09); W.starSpin = .1;
   // deep time: a glacier in the valley at the cold end of the orbital cycle; a warmer, hazier valley as the stars brighten
-  const AG = [{ ice: 1, snow: -430, lv: 0, veg: 0, hz: .5, cl: -.12, mist: .4 }, { ice: 0, snow: 0, lv: 0, veg: 1, hz: 1, cl: 0, mist: 1 }, { ice: 0, snow: 1700, lv: 2.4, veg: 1.5, hz: 2.6, cl: .16, mist: 1.8 }];
+  const AG = [{ ice: 1, snow: -430, lv: 0, veg: 0, hz: .5, cl: -.12, mist: .4 }, { ice: 0, snow: 0, lv: 0, veg: 1, hz: 1, cl: 0, mist: 1 }, { ice: 0, snow: 1700, lv: .9, veg: 1.5, hz: 2.6, cl: .16, mist: 1.8 }];
   W.ageVis([...veg1, ...veg2], a => a > .5);
   W.onAge(a => {
     const p = ageMix(AG, a); W.U.uAlt.value = p.ice; gmU.value.set(p.snow, p.veg, (p.veg - 1) * 1500); vgU.value = Math.max(p.veg, .05); clU.value = p.cl; W.setLevel(L + p.lv); W.water.visible = p.ice < .5;
@@ -2028,6 +2033,14 @@ const grade = new ShaderPass({
     void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 q=vUv-.5;c*=1.-uVig*dot(q,q)*2.2;
       float n=h(gl_FragCoord.xy+fract(uTime)*97.)-.5;c+=n*uGrain*(.4+.6*(1.-dot(c,vec3(.333))));c+=(h(gl_FragCoord.yx+11.)-.5)/255.;gl_FragColor=vec4(c,1.);}`,
 });
+/* The stock blur cuts its bell curve off at one sigma, which turns the glow of a very bright sun into a square. Same number of texture reads here, but each lies between two
+   texels, so the curve runs out to more than three sigma. Undefined and overflowing pixels are stopped before they can spread through the blur. */
+[3, 5, 7, 9, 11].forEach((n, i) => {
+  const m = bloom.separableBlurMaterials[i], sg = n * .62, g = x => Math.exp(-.5 * x * x / (sg * sg)), w = [1], o = [0]; for (let k = 1; k < n; k++) { const a = 2 * k - 1, ga = g(a), gb = g(a + 1); w.push(ga + gb); o.push(a + gb / (ga + gb)); }
+  m.uniforms.gaussianCoefficients.value = w; m.uniforms.uOff = { value: o };
+  m.fragmentShader = m.fragmentShader.replace('uniform float gaussianCoefficients[KERNEL_RADIUS];', 'uniform float gaussianCoefficients[KERNEL_RADIUS];uniform float uOff[KERNEL_RADIUS];').replace(/float x = float\(\s*i\s*\);/, 'float x = uOff[i];');
+});
+bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, 'vec4 texel = texture2D( tDiffuse, vUv ); for (int i = 0; i < 3; i++) texel[i] = texel[i] >= 0. && texel[i] <= 60000. ? min(texel[i], 220.) : 0.;');
 composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(grade);
 
 const T = { value: 0 }, input = { dx: 0, dy: 0, down: false }, fovK = { value: 500 };
@@ -2073,6 +2086,7 @@ async function go(i, instant) {
   console.log('BUILD ' + def.id + ' ' + Math.round(performance.now() - tb) + ' ms');
   camera.fov = w.fov || 50; if (w.far) camera.far = w.far; if (w.near) camera.near = w.near;
   camera.position.set(...(w.cam || [0, 10, 40])); controls.target.set(...(w.target || [0, 0, 0]));
+  if (w.lift) { const up = w.lift(controls.target.x, controls.target.z); camera.position.y += up; controls.target.y += up; }   // opened in an age whose ground lies higher or lower
   Object.assign(controls, { minDistance: 1, maxDistance: 1e4, minPolarAngle: 0, maxPolarAngle: Math.PI, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, autoRotate: true, autoRotateSpeed: .2 }, w.orbit || {});
   if (reduced) controls.autoRotate = false;
   controls.enabled = !w.free;
@@ -2085,7 +2099,7 @@ async function go(i, instant) {
   document.documentElement.style.setProperty('--accent', def.accent);
   setupDock(); setupPois(); showLife(); sndWorld();
   [...$('nav').children].forEach((b, k) => { b.setAttribute('aria-current', k === i ? 'true' : 'false'); if (k === i) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
-  if (boot) { const b = boot; boot = null; if (b.sun !== null && w.setSun && !w.sun.lock) { w.setSun(clamp(+b.sun / 1000, 0, 1)); w.refresh(true); sunIn.value = Math.round(w.sun.u * 1000); showSun(); } if (b.poi !== null && w.pois && w.pois[+b.poi - 1]) { sel = +b.poi - 1; showCard(); flyTo(w.pois[sel]); if (fly) fly.dur = .01; } }
+  if (boot) { const b = boot; boot = null; if (b.sun !== null && w.setSun && !w.sun.lock) { w.setSun(clamp(+b.sun / 1000, 0, 1)); w.refresh(true); sunIn.value = Math.round(w.sun.u * 1000); showSun(); } if (b.poi !== null && w.pois && w.pois[+b.poi - 1]) { sel = +b.poi - 1; showCard(); if (w.look) w.look(w.pois[sel]); else { flyTo(w.pois[sel]); if (fly) fly.dur = .01; } } }
   syncURL(); renderFrame(0);
   await wait(instant ? 0 : 60);
   veil.classList.add('clear'); document.body.classList.remove('swap'); last = performance.now(); busy = false;
