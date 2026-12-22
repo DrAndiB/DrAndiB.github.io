@@ -649,6 +649,26 @@ class World {
     }));
     pts.frustumCulled = false; this.scene.add(pts); return pts;
   }
+  /* Smoke: clouds simulated in Blender, kept as pictures that know how they look when lit from six sides (art/smoke-*). `code` places one of n sprites: p, size, alpha, albedo.
+     Two lights: a glowing place near by (lamp, its colour and reach) and the star. */
+  smoke({ n, seed, pics, uniforms = {}, code, vdecl = '' }) {
+    const R = rng(seed), g = new THREE.InstancedBufferGeometry(), rnd = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) rnd[i] = R(); for (let i = 0; i < n; i++) rnd[i * 4] = (i + R() * .6) / n;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aRnd', new THREE.InstancedBufferAttribute(rnd, 4)); g.instanceCount = n;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: this.T, tA: { value: pics[0] }, tB: { value: pics[1] }, uLamp: { value: new THREE.Vector4() }, uLampC: { value: V3() }, uStar: { value: V3(0, 1, 0) }, uStarC: { value: V3() }, uSkyC: { value: V3() }, ...uniforms },
+      transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec4 aRnd;uniform float uTime;uniform vec4 uLamp;uniform vec3 uStar;varying vec2 vUv,vT;varying vec3 vL1,vL2;varying vec4 vC;varying float vF;${vdecl}
+        void main(){vec3 p=vec3(0.),albedo=vec3(.3);float size=1.,alpha=1.;${code}
+          vec4 mv=viewMatrix*vec4(p,1.);float near=clamp((-mv.z-size*.35)/(size*.9),0.,1.);alpha*=near*near;float an=aRnd.w*6.283+uTime*.05*(aRnd.w-.5),cr=cos(an),sr=sin(an);vec2 e=position.xy*size;
+          vec3 d=(viewMatrix*vec4(uLamp.xyz,1.)).xyz-mv.xyz,l1=normalize(d),l2=normalize((viewMatrix*vec4(uStar,0.)).xyz);vL1=vec3(l1.x*cr+l1.y*sr,-l1.x*sr+l1.y*cr,l1.z);vL2=vec3(l2.x*cr+l2.y*sr,-l2.x*sr+l2.y*cr,l2.z);vF=1./(1.+dot(d,d)/(uLamp.w*uLamp.w));
+          mv.xy+=vec2(e.x*cr-e.y*sr,e.x*sr+e.y*cr);gl_Position=alpha>.002?projectionMatrix*mv:vec4(2.,2.,2.,1.);vUv=position.xy*.5+.5;float ti=floor(aRnd.z*15.99);vT=vec2(mod(ti,4.),floor(ti/4.));vC=vec4(albedo,alpha);}`,
+      fragmentShader: `uniform sampler2D tA,tB;uniform vec3 uLampC,uStarC,uSkyC;varying vec2 vUv,vT;varying vec3 vL1,vL2;varying vec4 vC;varying float vF;
+        void main(){vec2 q=(vT+clamp(vUv,.006,.994))*.25;q.y=1.-q.y;vec4 A=texture2D(tA,q),B=texture2D(tB,q);float a=A.a*vC.a;if(a<.003)discard;
+          vec3 p=max(vL1,0.),m=max(-vL1,0.);float l1=dot(A.rgb,p*p)+dot(B.rgb,m*m);p=max(vL2,0.);m=max(-vL2,0.);float l2=dot(A.rgb,p*p)+dot(B.rgb,m*m),am=dot(A.rgb+B.rgb,vec3(.1667));
+          gl_FragColor=vec4(vC.rgb*(uLampC*l1*vF+uStarC*l2+uSkyC*am)*a,a);}`,
+    }));
+    m.frustumCulled = false; m.renderOrder = 4; this.scene.add(m); return m;
+  }
   /* A second, wider shadow map, redrawn only when the sun or the scene changes: carries terrain and boulder shadows from the edge of the live map out to R. */
   midShadow({ R = 1500, hRange = 400, size = 4096, dist = 24000, bias = 1 } = {}) {
     const cam = new THREE.OrthographicCamera(-R, R, 1, -1, 10, dist * 2), rt = this.ctx.track(new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
@@ -1401,14 +1421,36 @@ function buildCinder(ctx) {
   const lights = []; for (const s of [.17, .27, .37]) { let k = 0; while (k < NP - 2 && ch[k + 1].z < len * s) k++; const p = ch[k]; const pl = new THREE.PointLight(0xff5a1c, 2600, 150, 2); pl.position.set(p.x, W.ground(p.x, p.y) + 2.5, p.y); W.scene.add(pl); lights.push(pl); }
   const cone = new THREE.PointLight(0xff6a22, 9000, 320, 2); cone.position.set(CX, W.ground(CX, CZ) + 14, CZ); W.scene.add(cone);
   const cy = W.ground(CX, CZ) + 1;
-  const fount = W.particles({
-    n: 1300, seed: 8, colors: [rgb(1, .5, .12)], size: .55, bright: 1, maxPx: 40, place: () => [CX, cy, CZ],
-    motion: `float life=fract(uTime*(.14+aRnd.x*.08)+aRnd.y);float tt=life*6.5;vec3 v=vec3((aRnd.z-.5)*13.,17.+aRnd.w*17.,(fract(aRnd.x*7.3+aRnd.z*3.1)-.5)*13.);
-      p+=v*tt+vec3(0.,-4.6*tt*tt,0.);float heat=1.-life*.75;c=vec3(1.,.16+.62*heat*heat,.02+.3*heat*heat*heat)*(heat*heat*26.);fade=step(.004,life);sz=1.6-life;`,
-  });
-  const smoke = W.particles({
-    n: 260, seed: 9, colors: [rgb(.05, .04, .04)], size: 26, bright: 1, blending: THREE.NormalBlending, soft: 0, maxPx: 400, place: () => [CX, cy + 6, CZ],
-    motion: `float life=fract(uTime*.03+aRnd.y);p+=vec3(life*(60.+aRnd.x*80.)+sin(life*9.+aRnd.z*6.)*8.,life*(150.+aRnd.w*120.),life*(30.+aRnd.z*60.));sz=.5+life*5.;fade=.22*smoothstep(0.,.06,life)*(1.-life);c=mix(vec3(.5,.12,.03),vec3(.035,.03,.03),smoothstep(0.,.25,life));`,
+  // The fountain comes in bursts, each with its own strength, lean and rhythm. Every clot flies free of drag, stretches along its path, cools through yellow and red, and lies glowing where it lands
+  const NB = 18, NC = 84, fount = (() => {
+    const F = rng(8), n = NB * NC, g = new THREE.InstancedBufferGeometry(), aV0 = new Float32Array(n * 4), aT = new Float32Array(n * 4), G9 = 9.2;
+    for (let b = 0, i = 0; b < NB; b++) {
+      const T = 9.5 + F() * 6, ph = F(), str = 21 + 17 * Math.pow(F(), .8), la = F() * TAU, ll = F() * .16;
+      for (let q = 0; q < NC; q++, i++) {
+        const u = Math.sqrt(F()), an = F() * TAU, sp = str * (.38 + .62 * Math.pow(F(), .6)), sx = Math.cos(la) * ll + Math.cos(an) * u * .22, sz = Math.sin(la) * ll + Math.sin(an) * u * .22, sy = 1 / Math.sqrt(1 + sx * sx + sz * sz), vx = sx * sy * sp, vy = sy * sp, vz = sz * sy * sp; let tl = 0;
+        for (tl = vy / G9; tl < 9.4; tl += .05) if (cy + vy * tl - G9 / 2 * tl * tl < W.ground(CX + vx * tl, CZ + vz * tl) + .1) break;
+        aV0.set([vx, vy, vz, tl], i * 4); aT.set([ph * T + F() * F() * .9, T, .16 + .95 * Math.pow(F(), 3.2), F()], i * 4);
+      }
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aV0', new THREE.InstancedBufferAttribute(aV0, 4)); g.setAttribute('aT', new THREE.InstancedBufferAttribute(aT, 4)); g.instanceCount = n;
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: W.T, tDetA: DET.A, uO: { value: V3(CX, cy, CZ) } }, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec4 aV0,aT;uniform float uTime;uniform vec3 uO;varying vec2 vQ;varying vec4 vK;
+        void main(){float t=mod(uTime+aT.x,aT.y),fl=min(t,aV0.w),rest=max(t-aV0.w,0.);vec3 v=aV0.xyz-vec3(0.,9.2*fl,0.),p=uO+aV0.xyz*fl-vec3(0.,4.6*fl*fl,0.);
+          vec4 mv=viewMatrix*vec4(p,1.);vec3 vv=(viewMatrix*vec4(v,0.)).xyz;vec2 dir=vv.xy;float sl=length(dir);dir=rest>0.?vec2(1.,0.):sl>.01?dir/sl:vec2(0.,1.);
+          float sz=aT.z,w=sz*(.55+.25*sin(t*5.+aT.w*40.)*step(rest,0.)),l=rest>0.?sz*1.15:sz*.7+sl*.022*(1.+aT.w);if(rest>0.)w=sz*.42;w=max(w,-mv.z*.0011);l=max(l,w);   // never thinner than about a pixel
+          vec2 e=dir*position.x*l+vec2(-dir.y,dir.x)*position.y*w;float heat=.80*exp(-t/(5.5+11.*sz))-.05*rest;float on=smoothstep(0.,.08,t)*smoothstep(aT.y,aT.y-1.2,t)*step(.02,heat);
+          mv.xy+=e;mv.z+=.4;gl_Position=on>0.?projectionMatrix*mv:vec4(2.,2.,2.,1.);vQ=position.xy;vK=vec4(heat,on,aT.w,l/w);}`,
+      fragmentShader: `uniform sampler2D tDetA;varying vec2 vQ;varying vec4 vK;vec3 heatCol(float h){h=clamp(h,0.,1.);return vec3(1.,.16+.62*h*h,.015+.32*h*h*h)*(pow(h,2.6)*22.+h*.25);}
+        void main(){vec4 a=texture2D(tDetA,vec2(vQ.x*.10*vK.w,vQ.y*.10)+vK.z*vec2(7.,3.));float taper=1.-.55*abs(vQ.x);float d=abs(vQ.y)/taper+(a.r-.5)*1.3;d=max(d,abs(vQ.x)+(a.a-.5)*.8);float al=smoothstep(1.,.62,d)*vK.y;if(al<.01)discard;
+          float skin=smoothstep(.35,.7,a.g)*smoothstep(.62,.3,vK.x);gl_FragColor=vec4((heatCol(vK.x*(1.-.55*skin)*(.88+.24*a.a))*.8+vec3(.012,.010,.010))*al,al);}`,   // the skin of a clot darkens before its inside does
+    }));
+    m.frustumCulled = false; m.renderOrder = 5; W.scene.add(m); return m;
+  })();
+  const smoke = W.smoke({
+    n: 84, seed: 9, pics: [ctx.art.pic.smokeA, ctx.art.pic.smokeB], uniforms: { uLamp: { value: new THREE.Vector4(CX, cy + 5, CZ, 30) }, uLampC: { value: V3(34, 7.4, 1.2) }, uStar: { value: STAR }, uStarC: { value: V3(1.15, .62, .30) }, uSkyC: { value: V3(.10, .045, .024) } },
+    code: `float life=fract(uTime*.021+aRnd.x),q=fract(aRnd.x*57.3+aRnd.y);p=vec3(${CX.toFixed(2)},${(cy + 3).toFixed(2)},${CZ.toFixed(2)})+vec3(150.*pow(life,1.35),205.*pow(life,.66),45.*pow(life,1.3))+(vec3(aRnd.y,aRnd.z,q)-.5)*vec3(1.,.5,1.)*(7.+80.*life);
+      size=8.+50.*pow(life,.8)*(.7+.6*q);alpha=.5*smoothstep(0.,.05,life)*pow(1.-life,1.25);albedo=mix(vec3(.16,.135,.12),vec3(.34,.29,.26),life);`,
   });
   W.update(t => { const f = 1 + .12 * Math.sin(t * 3.3) * Math.sin(t * 1.7); lights.forEach((l, i) => { l.intensity = 2600 * nearK * (f + .08 * Math.sin(t * 2.1 + i * 2)); }); cone.intensity = 9000 * nearK * (1 + .3 * Math.sin(t * 5.1) * Math.sin(t * 2.3)); });
   // deep time: a temperate world with a reef sea; then the orbit decays, the star swells in the sky and the sea boils off
@@ -1434,7 +1476,7 @@ function buildCinder(ctx) {
   ];
   return W.finish({ pois, ground: (x, z) => Math.max(W.ground(x, z), seaU.value), day: { lock: 1 }, cam: [13, y0 + 3.2, 23], target: [0, y0 + 3.4, 0], fov: 52, orbit: { minDistance: 5, maxDistance: 200, maxPolarAngle: 1.62, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'cinder', art: { kits: ['clinker', 'reef'], ground: ['clinker', 'ropes', 'crust'] }, accent: '#ff7a2e', bloom: [.4, .7, 2.2], exposure: .8, build: buildCinder,
+WORLDS.push({ id: 'cinder', art: { kits: ['clinker', 'reef'], ground: ['clinker', 'ropes', 'crust'], pics: { smokeA: ['smoke-a.webp', false], smokeB: ['smoke-b.webp', false] } }, accent: '#ff7a2e', bloom: [.4, .7, 2.2], exposure: .8, build: buildCinder,
   ages: { now: 2, stops: [
     { k: 'reefSea' },
     { k: 'boilingOff' },
@@ -1601,37 +1643,49 @@ function buildRimefall(ctx) {
   const shine = new THREE.DirectionalLight(rgb(.5, .78, 1), .55); shine.position.copy(PDIR).multiplyScalar(100); W.scene.add(shine);
   W.scene.add(new THREE.AmbientLight(0xcfe2ff, .42));
 
-  // jets: ice grains thrown from vents along the nearest fissure; they scatter sunlight forward, so they blaze when backlit
-  const NJ = 22, src = []; for (let i = 0; i < NJ; i++) { const x = -900 + 1800 * (i + R()) / NJ, z = fz(x, 0); src.push([x, W.ground(x, z) + 2, z, (R() - .5) * .28, (R() - .5) * .16, .45 + R() * R() * 1.3]); }
-  { const SEG = 28, HT = 5200, n = NJ * (SEG + 1) * 2, base = new Float32Array(n * 3), jd = new Float32Array(n * 3), hw = new Float32Array(n * 3), idx = []; let k = 0;
+  // Jets: without air every ice grain keeps its speed and its direction, so what is at height h left the vent h / v seconds ago. art/jet.webp records what a vent throws out,
+  // counted grain by grain, for four speeds side by side; each jet looks its own past up in it. They scatter sunlight forward, so they blaze when backlit
+  const NJ = 40, src = []; for (let i = 0; i < NJ; i++) { const x = -1150 + 2300 * (i + R()) / NJ, z = fz(x, 0), big = Math.pow(R(), 3.2); src.push([x, W.ground(x, z) + 2, z, .26 * N.fbm(x / 520 + 9, 1.7, 2) + (R() - .5) * .2, (R() - .5) * .16, .1 + big * 1.7, .5 + big * .5, R() < .5 ? -1 : 1]); }
+  const jetT = ctx.art.pic.jet; jetT.wrapT = THREE.RepeatWrapping; jetT.needsUpdate = true;
+  { const SEG = 24, HT = 5200, n = NJ * (SEG + 1) * 2, base = new Float32Array(n * 3), jd = new Float32Array(n * 3), hw = new Float32Array(n * 4), idx = []; let k = 0;
     src.forEach((s, j) => {
-      for (let q = 0; q <= SEG; q++) for (const sd of [-1, 1]) { base.set([s[0], s[1], s[2]], k * 3); jd.set([s[3], 1, s[4]], k * 3); hw.set([Math.pow(q / SEG, 1.7) * HT * s[5], sd, j * .137 + .05], k * 3); k++; }
+      for (let q = 0; q <= SEG; q++) for (const sd of [-1, 1]) { base.set([s[0], s[1], s[2]], k * 3); jd.set([s[3], 1, s[4]], k * 3); hw.set([Math.pow(q / SEG, 1.9) * HT * s[6], sd * s[7], j * .137 + .05, s[5]], k * 4); k++; }
       for (let q = 0; q < SEG; q++) { const o = j * (SEG + 1) * 2 + q * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base, 3)); g.setAttribute('aDir', new THREE.BufferAttribute(jd, 3)); g.setAttribute('aHW', new THREE.BufferAttribute(hw, 3)); g.setIndex(idx);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base, 3)); g.setAttribute('aDir', new THREE.BufferAttribute(jd, 3)); g.setAttribute('aHW', new THREE.BufferAttribute(hw, 4)); g.setIndex(idx);
     const jets = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { uTime: W.T, tDetA: DET.A, uSunDir: { value: SUN }, uJt: jtU }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-      vertexShader: `attribute vec3 aDir,aHW;uniform vec3 uSunDir;uniform vec2 uJt;varying vec3 vUV;varying float vPh,vLit;
-        void main(){vec3 ax=normalize(aDir);vec3 c=position+ax*aHW.x*uJt.y;vec3 vd=normalize(c-cameraPosition);vec3 rt=normalize(cross(ax,vd));float w=5.+aHW.x*.052;
-          vec3 p=c+rt*aHW.y*w;vUV=vec3(aHW.y,aHW.x,aHW.z);float mu=dot(vd,uSunDir);vPh=(1.-.5625)/pow(1.5625-1.5*mu,1.5)*.3+.05;vLit=smoothstep(-40.,110.,aHW.x-60.);
+      uniforms: { uTime: W.T, tJ: { value: jetT }, uSunDir: { value: SUN }, uJt: jtU }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      vertexShader: `attribute vec3 aDir;attribute vec4 aHW;uniform vec3 uSunDir;uniform vec2 uJt;varying vec3 vUV;varying float vPh,vLit,vW,vK;
+        void main(){vec3 ax=normalize(aDir);float h=aHW.x*uJt.y;vec3 c=position+ax*h;vec3 vd=normalize(c-cameraPosition);vec3 rt=normalize(cross(ax,vd));float w=6.+h*(.105+.05*aHW.w);
+          vec3 p=c+rt*aHW.y*w;vUV=vec3(aHW.y*w,h,aHW.z);vW=w;vK=aHW.w*smoothstep(1.,.45,aHW.x/(5200.*(.5+.5*clamp((aHW.w-.3)/1.5,0.,1.))));float mu=dot(vd,uSunDir);vPh=(1.-.5625)/pow(1.5625-1.5*mu,1.5)*.3+.05;vLit=smoothstep(-40.,110.,h-60.);
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `uniform sampler2D tDetA;uniform float uTime;uniform vec2 uJt;varying vec3 vUV;varying float vPh,vLit;
-        void main(){float u=vUV.x,h=vUV.y,sd=vUV.z;float core=exp(-u*u*4.2)*(1.-u*u);
-          float s1=texture2D(tDetA,vec2(u*.23+sd,h/1400.-uTime*.11)).r,s2=texture2D(tDetA,vec2(u*.9+sd*3.,h/330.-uTime*.34)).a,s3=texture2D(tDetA,vec2(u*2.3+sd*7.,h/90.-uTime*.9)).g;
-          float d=core*(.12+1.9*s1*s2+.7*s3*s2)/(1.+pow(h/620.,1.25))*smoothstep(0.,25.,h)*smoothstep(5200.,2600.,h);
-          gl_FragColor=vec4(vec3(.9,.95,1.)*d*vPh*vLit*1.05*uJt.x,1.);}`,
+      fragmentShader: `uniform sampler2D tJ;uniform float uTime;uniform vec2 uJt;varying vec3 vUV;varying float vPh,vLit,vW,vK;
+        const float LOOP=110.;float U;
+        float past(float k,float v,float r){float ago=r/(v*sqrt(uJt.y)),y=(uTime-ago)/LOOP+vUV.z*7.3;float s=textureLod(tJ,vec2((k+clamp(U*.5+.5,.02,.98))*.25,y),clamp(log2(ago*.35+.7),0.,4.)).r;return s*s;}   // no class has quite one speed: the older the grains, the more their bursts have run into each other
+        void main(){U=vUV.x/vW;float r=vUV.y*(1.+.007*U*U);float d=past(0.,310.,r)*.62+past(1.,195.,r)*.8+past(2.,118.,r)*.8+past(3.,64.,r)*.55;
+          d*=26./(vW+14.)*smoothstep(0.,25.,vUV.y);   // the same grains spread over an ever wider cone
+          gl_FragColor=vec4(vec3(.9,.95,1.)*d*vK*vPh*vLit*uJt.x*.95,1.);}`,
     }));
     jets.frustumCulled = false; jets.renderOrder = 3; W.scene.add(jets); }
-  // ice fog hanging in the trough
-  const fogP = W.particles({
-    n: 1400, seed: 13, colors: [rgb(.85, .92, 1)], size: 60, bright: 1, maxPx: 200, soft: 0,
-    place: R2 => { const x = (R2() - .5) * 2400, z = fz(x, 0) + (R2() - .5) * 90; return [x, W.ground(x, z) + 20 + R2() * 90, z]; },
-    motion: `p.x+=sin(uTime*.05+aRnd.x*30.)*20.;p.y+=sin(uTime*.08+aRnd.y*30.)*8.;vec3 vd=normalize(p-cameraPosition);float mu=dot(vd,uSunDir);fade=((1.-.49)/pow(1.49-1.4*mu,1.5)*.25+.04)*.05;sz=.6+aRnd.w;`,
-  });
+  // The heavy grains: too slow to get away, they rise a few hundred metres along the whole fissure and fall back. The shader adds up the grains on their way up and those on their way down
+  const veilU = { value: 1 };
+  { const NX = 110, NY = 7, NS = 3, HV = 560, pos = [], uv = [], idx = [];
+    for (let l = 0; l < NS; l++) for (let i = 0; i <= NX; i++) { const x = -1500 + 3000 * i / NX, z = fz(x, 0) + (l - 1) * 17, y = W.ground(x, fz(x, 0)) - 2; for (let j = 0; j <= NY; j++) { const h = Math.pow(j / NY, 1.4) * HV, o = l * (NX + 1) * (NY + 1) + i * (NY + 1) + j; pos.push(x, y + h, z); uv.push(h, l); if (i < NX && j < NY) idx.push(o, o + NY + 1, o + 1, o + 1, o + NY + 1, o + NY + 2); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aH', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const veil = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: W.T, tDetA: DET.A, uSunDir: { value: SUN }, uK: veilU }, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+      vertexShader: `attribute vec2 aH;uniform vec3 uSunDir;varying vec3 vP;varying float vPh;void main(){vP=vec3(position.x,aH);float mu=dot(normalize(position-cameraPosition),uSunDir);vPh=(1.-.5625)/pow(1.5625-1.5*mu,1.5)*.3+.05;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+      fragmentShader: `uniform sampler2D tDetA;uniform float uTime,uK;varying vec3 vP;varying float vPh;const float G=.115;
+        float up(float x,float t,float s){vec4 e=texture2D(tDetA,vec2(x/700.+s,t/260.));return e.r*e.r*(.35+1.3*e.a);}
+        float throwOf(float v0,float s){float x=vP.x,h=vP.y;float v=v0*(.62+.64*texture2D(tDetA,vec2(x/4600.+s,uTime/900.+s*3.)).r);float q=1.-2.*G*h/(v*v);if(q<=0.)return 0.;float r=sqrt(q),a=v/G;
+          return (up(x,uTime-a*(1.-r),s)+up(x+h*.12,uTime-a*(1.+r),s)*.8)*smoothstep(0.,.5,q)/(.45+r);}
+        void main(){float d=throwOf(7.6,vP.z*.31)+throwOf(5.2,vP.z*.31+.17)*1.3;gl_FragColor=vec4(vec3(.88,.94,1.)*d*vPh*smoothstep(8.,120.,vP.y)*uK*.06,1.);}`,
+    }));
+    veil.frustumCulled = false; veil.renderOrder = 3; W.scene.add(veil); }
   W.nightL = 1.1;
   // deep time: an unbroken shell before the tides grew; later, a resonance that drives the jets far harder
   const AG = [{ jet: 0, jh: 1, fill: 1, fall: 0, old: 1, er: 0 }, { jet: 1, jh: 1, fill: 0, fall: 1, old: 0, er: .012 }, { jet: 2.4, jh: 1.45, fill: 0, fall: 1.9, old: 0, er: .06 }];
-  W.onAge(a => { const p = ageMix(AG, a); jtU.value.set(p.jet, p.jh); W.U.uAlt.value = p.fill; rmU.value.set(p.fall, p.old, 0); erU.value.w = p.er; fogP.material.uniforms.uB.value = Math.min(p.jet, 1.6); lamK = Math.min(p.fall, 1.4); setLam(); });
+  W.onAge(a => { const p = ageMix(AG, a); jtU.value.set(p.jet, p.jh); W.U.uAlt.value = p.fill; rmU.value.set(p.fall, p.old, 0); erU.value.w = p.er; veilU.value = Math.min(p.jet, 1.8); lamK = Math.min(p.fall, 1.4); setLam(); });
   const blk = nearInst(bigR, 0, -14, 5), f0 = fz(0, 0);
   const pois = [
     { k: 'fissure', p: [0, f0, 105], dist: 190, el: .42, ta: 1 },
@@ -1642,7 +1696,7 @@ function buildRimefall(ctx) {
   ];
   return W.finish({ pois, day: { noon: 50, min: -12, flip: true, maxExpo: 2.2 }, cam: [7, y0 + 1.9, 25], target: [0, y0 + 6, 0], fov: 54, orbit: { minDistance: 5, maxDistance: 220, maxPolarAngle: 1.64, autoRotateSpeed: .14 } });
 }
-WORLDS.push({ id: 'rimefall', art: { kits: ['ice'], ground: ['frost'] }, accent: '#9fe3ff', bloom: [.3, .7, 2.4], exposure: .62, build: buildRimefall,
+WORLDS.push({ id: 'rimefall', art: { kits: ['ice'], ground: ['frost'], pics: { jet: ['jet.webp', false] } }, accent: '#9fe3ff', bloom: [.3, .7, 2.4], exposure: .62, build: buildRimefall,
   ages: { now: 1, stops: [
     { k: 'quietShell', x: 1 },
     { k: 'today' },
