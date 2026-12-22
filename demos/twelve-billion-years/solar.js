@@ -994,7 +994,7 @@ function applyState(T, t){
   const fin = chapStart(e) ? ss(0,.9,tEv) : RUN_ON.has(e) ? 1 : .25+.75*ss(0,.22,tEv), fout = e === N-1 ? (cine ? ss(0,1.6,DUR[e]-tEv) : 1) : chapStart(e+1) ? ss(0,.7,DUR[e]-tEv) : RUN_ON.has(e+1) ? 1 : .25+.75*ss(0,.22,DUR[e]-tEv);   // through black only between chapters; inside a chapter, a cut
   let cutDip = 1; for (const sh of SHOTS[e]) if (sh.cut) cutDip = Math.min(cutDip, ss(0,.22,Math.abs(T-timeOf(e,sh.p))));
   const dark = e === 14 ? 1-.9*ss(19.4,20.6,tEv)*(1-ss(24.4,25.8,tEv)) : 1;   // five seconds of darkness after the impact, before anything is said about what comes next
-  grade.uniforms.uFade.value = fin*fout*dark*(.25+.75*cutDip); grade.uniforms.uFlash.value = flashAmt;
+  grade.uniforms.uFade.value = cine ? fin*fout*dark*(.25+.75*cutDip) : dark;   // the fades belong to the tour: when exploring the film stands still, and would stand still in the dark grade.uniforms.uFlash.value = flashAmt;
 }
 
 /* ---------- labels ---------- */
@@ -1187,6 +1187,7 @@ function setEditing(v){ editing = v; document.body.classList.toggle('editing', v
   for (const k in fields) { if (v) fields[k].setAttribute('contenteditable','plaintext-only'); else fields[k].removeAttribute('contenteditable'); }
   if (v) { setPlaying(false); refreshJson(); fillX(); $('panel').classList.add('open'); } }
 $('btnEdit').onclick = () => setEditing(!editing);
+{ const f = () => { $('btnEdit').style.display = location.hash === '#edit' ? '' : 'none'; }; f(); window.addEventListener('hashchange', f); }   // for the author: open the page with #edit at the end of the address
 for (const k in fields) fields[k].addEventListener('input', () => { const ev = EV[curE]; ev[k] = fields[k].textContent.trim(); saved[ev.id] = Object.assign(saved[ev.id]||{}, {[k]:ev[k]}); sched = null;
   try { localStorage.setItem('tby-texts', JSON.stringify(saved)); } catch (e) {} refreshJson(); });
 $('btnCopy').onclick = () => { refreshJson(); const b = $('btnCopy'); const done = ok => { b.textContent = ok ? 'Copied' : 'Select the text below'; setTimeout(() => b.textContent = 'Copy all texts', 1800); };
