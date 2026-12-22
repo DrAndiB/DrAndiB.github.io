@@ -356,13 +356,15 @@ export const WORLDS = {
     },
     ev: [['coo', 6, 14, 2, 0.189]],
   },
+  // an orchestral overture-waltz; its background stays synthesised (ambience.js)
+  stage: { music: song('stage', 55.384615) },
 };
 
 // Sound pilot: the tables whose new music or new effects can be compared with what they had before. With ?ab=1 a
 // button in the race flips between the two (main.js, Sound.setOld); without it the new sound simply plays.
-export const PILOT = { music: new Set(), fx: new Set(['breakfast']) };
+export const PILOT = { music: new Set(['stage']), fx: new Set(['breakfast']) };
 
-const OWN = new Set(["fx/hits.mp3", "fx/skid-wood.mp3"]); // test copy: everything else comes from the live game
+const OWN = new Set(["fx/hits.mp3", "fx/skid-wood.mp3", "music/stage-final.mp3", "music/stage.mp3"]); // test copy: everything else comes from the live game
 const at = (src) => new URL((OWN.has(src) ? '../audio/' : '../../tabletop-turbo/audio/') + src, import.meta.url).href;
 
 // files fetched before there is an AudioContext (the menu theme, while the title screen waits for a click)
