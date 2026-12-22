@@ -305,7 +305,7 @@ const G_COMMON = /* glsl */`
 uniform sampler2D tDetA,tDetN,tHFN,tHFN2,tHFB,tHFH,tSky; uniform vec4 uHF; uniform vec2 uHB,uHFo; uniform vec3 uSunDir; uniform float uTime,uCurv,uShR,uLevel,uLife,uAge,uNight,uAlt;
 uniform vec3 uFogB,uFog2,uFog2P,uFogTint; uniform float uFogH;
 varying vec3 vWPos; varying vec3 vNw;
-vec3 sAlb=vec3(.5),sNrm=vec3(0.,1.,0.),sEmi=vec3(0.); float sRgh=1.,sMet=0.,sSha=1.,sAO=1.;
+vec3 sAlb=vec3(.5),sNrm=vec3(0.,1.,0.),sEmi=vec3(0.); float sRgh=1.,sMet=0.,sSha=1.,sAO=1.;float sSpc=1.;
 ${G_SKYTEX}
 vec2 hfG(vec2 xz){return (xz+uHFo)*uHF.x+.5;}
 vec4 hfN4(vec2 xz){return texture2D(tHFN,hfG(xz)*uHF.y+uHF.z);}
@@ -519,7 +519,7 @@ class World {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(sRgh,.03,1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=sMet;')
         .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(sNrm,0.)).xyz);')
-        .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse*=sSha;reflectedLight.directSpecular*=sSha;reflectedLight.indirectDiffuse*=sAO;reflectedLight.indirectSpecular*=sAO;totalEmissiveRadiance+=sEmi;')
+        .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse*=sSha;reflectedLight.directSpecular*=sSha*sSpc;reflectedLight.indirectDiffuse*=sAO;reflectedLight.indirectSpecular*=sAO*sSpc;totalEmissiveRadiance+=sEmi;')
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb=atmo(gl_FragColor.rgb,vWPos);');
     };
     m.customProgramCacheKey = () => 'w' + this.ctx.id + key + (map ? 'm' : ''); return m;
@@ -721,6 +721,12 @@ class World {
 /* Position of the instanced rock nearest to (x, z) but at least minD away from it: [x, z, height above ground for a marker]. */
 function nearInst(meshes, x, z, minD = 0) { let b = null, bd = 1e9; for (const S of new Set(meshes.map(m => m.userData.set))) for (let k = 0; k < S.n; k++) { _m.fromArray(S.M, k * 16).decompose(_p, _q, _s); const d = Math.hypot(_p.x - x, _p.z - z); if (d >= minD && d < bd) { bd = d; b = [_p.x, _p.z, _s.y * 1.1 + .4]; } } return b; }
 /* A direction from the ground toward the middle of a planet's ring arc: the highest sight line that meets the ring plane inside the rings. */
+/* The middle of the densest patch of plants within reach of a place: [x, z, height to look at]. */
+function densest(meshes, x, z, rmax, reach = 4) {
+  const A = []; for (const S of new Set(meshes.map(m => m.userData.set))) for (let k = 0; k < S.n; k++) { const X = S.pos[k * 4], Z = S.pos[k * 4 + 2]; if (Math.hypot(X - x, Z - z) < rmax + reach) A.push([X, Z, S.pos[k * 4 + 3]]); }
+  let b = null, bs = -1; for (const p of A) { const d = Math.hypot(p[0] - x, p[1] - z); if (d > rmax || p[2] < .3) continue; let v = 0; for (const q of A) { const e = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2; if (e < reach * reach) v += q[2] * (1 - e / (reach * reach)); } v *= 1 - .4 * d / rmax; if (v > bs) { bs = v; b = [p[0], p[1], p[2] * .6]; } }
+  return b;
+}
 function ringDir(axis, Rp, r0, r1, toward) { let b = null, bs = -9; for (let el = 8; el <= 80; el += 2) for (let az = 0; az < 360; az += 3) { const d = dir(Math.cos(az * Math.PI / 180) * Math.cos(el * Math.PI / 180), Math.sin(el * Math.PI / 180), Math.sin(az * Math.PI / 180) * Math.cos(el * Math.PI / 180)), da = d.dot(axis); if (da > -1e-3) continue; const t = -Rp * axis.y / da, X = V3(0, Rp, 0).addScaledVector(d, t), x = (X.length() / Rp - r0) / (r1 - r0); if (x < .25 || x > .75) continue; const sc = toward ? d.dot(toward) : el; if (sc > bs) { bs = sc; b = d; } } return b || dir(0, .5, -1); }
 const cloneHF = (hf, d) => Object.assign(Object.create(HF.prototype), hf, { d: d || hf.d.slice(), _mx: undefined });
 function blurHF(d, n, r) { const t = new Float32Array(d.length), o = new Float32Array(d.length), w = 1 / (2 * r + 1);
@@ -1149,12 +1155,6 @@ WORLDS.push({ id: 'ochre', art: { kits: ['vent', 'mound'], ground: ['gravel', 'm
 
 /* ═════════════ 04 · TERMINUS — the twilight ring of a tidally locked planet ═════════════ */
 /* Frond: a cupped, scalloped plate on a short stalk, facing local +Z. */
-function fanGeo(seed) {
-  const R = rng(seed), pos = [-.025, 0, 0, .025, 0, 0, -.02, .32, 0, .02, .32, 0], idx = [0, 1, 2, 1, 3, 2], N1 = 16, c0 = 4; pos.push(0, .3, 0);
-  for (let ring = 1; ring <= 2; ring++) for (let i = 0; i <= N1; i++) { const th = -1.75 + 3.5 * i / N1, r = (ring / 2) * (1 + .1 * Math.sin(th * 5 + seed) + .06 * Math.sin(th * 11 + seed * 2)) * (1 + .12 * (R() - .5) * (ring - 1)); pos.push(Math.sin(th) * r, .3 + Math.cos(th) * r * .92, -.17 * r * r + .03 * Math.sin(th * 3 + seed)); }
-  const r1 = c0 + 1, r2 = r1 + N1 + 1; for (let i = 0; i < N1; i++) idx.push(c0, r1 + i, r1 + i + 1, r1 + i, r2 + i, r2 + i + 1, r1 + i, r2 + i + 1, r1 + i + 1);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
 function buildTerminus(ctx) {
   const R = rng(44), N = new Noise2(44), SUN = dir(-.9, .052, -.43), SH = dir(-.9, 0, -.43), W = new World(ctx, { planetR: 6.0e6, sunDir: SUN });
   const SIZE = 30000, along = (x, z) => -(x * SH.x + z * SH.z), cross = (x, z) => (-x * SH.z + z * SH.x);   // `along` grows toward the night side
@@ -1236,14 +1236,20 @@ function buildTerminus(ctx) {
   // life: fronds along the meltwater, every one fixed face-on to the star
   const fi = (x, z) => flow[clamp(Math.round((z / SIZE + .5) * 511), 0, 511) * 512 + clamp(Math.round((x / SIZE + .5) * 511), 0, 511)];
   const fronds = W.rocks({
-    geos: [fanGeo(1), fanGeo(2), fanGeo(3)].map(g => ({ lods: [g] })), count: 4200, smin: .1, smax: .85, power: 1.6, radius: 125, fall: 1.25, sink: 0, lift: 0, squash: [.9, 1.3], tilt: .2, yaw: Math.atan2(SH.x, SH.z), yawJ: .3, tint: .25, seed: 14, key: 'fan', opts: { side: THREE.DoubleSide }, life: true, vdecl: 'uniform float uFr;', vert: 'transformed*=uFr;',
+    geos: ctx.art.frond, count: 4200, smin: .1, smax: .85, power: 1.6, radius: 125, fall: 1.25, sink: .03, lift: 0, squash: [.9, 1.3], tilt: .2, yaw: Math.atan2(SH.x, SH.z), yawJ: .3, tint: .25, seed: 14, key: 'fan', opts: { side: THREE.DoubleSide }, life: true, vdecl: 'uniform float uFr;attribute vec4 aV;varying vec4 vV;', vert: 'transformed*=uFr;vV=aV;',
     place: (x, z) => onRock(x, z) && (fi(x, z) > .4 || N.fbm(x / 21 + 3, z / 21, 2) > .2),
-    uniforms: { uStarC: { value: W.sunC }, uFr: frU },
-    surf: /* glsl */`uniform vec3 uStarC;
-      void surface(vec3 P,vec3 N){vec3 V=normalize(cameraPosition-P);if(dot(N,V)<0.)N=-N;
-        vec4 a=texture2D(tDetA,P.xy*2.7+P.z*1.3),b=texture2D(tDetA,P.xy*11.+P.z*5.);float vein=smoothstep(.72,.9,a.g);
-        sAlb=mix(vec3(.011,.008,.011),vec3(.032,.013,.02),a.r)*(.8+.4*b.a)+vec3(.02,.003,.006)*vein;sRgh=.62+.2*b.r;sNrm=N;sSha=terrShadow(P,N,1.);sAO=1.;
-        float through=pow(clamp(dot(V,-uSunDir),0.,1.),4.)*(.7+.3*b.a)*(1.-vein*.6);sEmi=uStarC*vec3(1.,.06,.012)*through*.0022*sSha;}`,
+    uniforms: { uFr: frU },
+    surf: /* glsl */`varying vec4 vV;   // round the plate in ribs / 16, from the stalk outwards, open sky, plate (> .4) or stalk
+      void surface(vec3 P,vec3 N){vec3 V=normalize(cameraPosition-P);float plate=step(.4,vV.w),v=vV.y,u=vV.x*16.,f=fract(u)-.5,sl=dot(N,uSunDir)<0.?-1.:1.,back=step(sl*dot(N,V),0.)*plate;
+        // veins: one down the middle of every lobe, side veins leaving it towards the rim
+        float w1=fwidth(u)*v,k1=clamp(1.4-w1*9.,0.,1.),vein=smoothstep(.045+w1,.012,abs(f)*v)*k1;float sv=v*9.-abs(f)*4.2,w2=fwidth(v)*9.+fwidth(u)*4.2,side=smoothstep(.13+w2,.02,abs(fract(sv)-.5))*clamp(1.2-w2*3.,0.,1.)*smoothstep(.18,.4,v);
+        vec4 a=texture2D(tDetA,vec2(u*.09+vV.w*7.,v*.31)),b=texture2D(tDetA,vec2(u*.6,v*2.1+vV.w));float rim=smoothstep(.9,1.,v+(b.a-.5)*.06)*plate;
+        vec3 top=mix(vec3(.0028,.0035,.0060),vec3(.0070,.0052,.0085),a.r)*(.75+.5*b.a)+vec3(.0085,.0040,.0060)*vein+vec3(.0030,.0014,.0020)*side;top=mix(top,vec3(.024,.014,.016)*(.6+.8*b.r),rim*.8);
+        // seen from behind, a little deep red comes through the plate; the thick veins stay dark
+        vec3 thru=vec3(.044,.0030,.0018)*(.55+.9*a.a)*(1.-.75*vein)*(1.-.35*side)*(.35+.65*smoothstep(0.,.5,v));
+        vec3 stem=mix(vec3(.018,.013,.012),vec3(.008,.005,.007),v)*(.7+.6*b.r);
+        sAlb=mix(stem,mix(top,thru,back),plate);sRgh=mix(.7,mix(.46+.25*b.r,1.,max(back,rim*.6)),plate);
+        sSpc=.2*(1.-back);sNrm=bumpN(N*sl,P,(vein*.7+side*.3+b.r*.25)*sl,.004*plate);sAO=vV.z;sSha=terrShadow(P,N*sl,1.)*mix(.55,1.,vV.z);}`,
   });
   W.sunAuto({ R: 160, hRange: 40, size: 4096, radius: 2.2, dist: 22000, normalBias: .1, gain: 1 }); W.midShadow({ R: 1900, hRange: 330 });
   // deep time: a flaring young star and a frozen plain behind; tens of billions of years of slow brightening ahead
@@ -1253,17 +1259,18 @@ function buildTerminus(ctx) {
     const p = ageMix(AG, a); tmU.value.set(p.au, p.fl); ttU.value.set(p.snow, p.melt, p.thin); frU.value = p.fr; W.U.uAlt.value = p.thin;
     W.sunE.setRGB(12 * p.sk, 4.4 * p.sk, 1.7 * p.sk); const air = 1 + .6 * p.thin; W.setAtmo({ bR: [5.8e-6 * air, 13.5e-6 * air, 33.1e-6 * air] });
   });
+  const frV = [-SH.x * .88 - SH.z * .47, -SH.z * .88 + SH.x * .47];   // the fronds against the light, a little from one side
   let mw = [20, 0], mf = -1; for (let i = 0; i < 60; i++) for (const r of [14, 24, 36, 50]) { const an = i / 60 * TAU, x = Math.cos(an) * r, z = Math.sin(an) * r; if (onRock(x, z) && fi(x, z) - r * .004 > mf) { mf = fi(x, z) - r * .004; mw = [x, z]; } }
   const pois = [
     { k: 'meltwater', p: [mw[0], mw[1], .6], dist: 11, el: .3, ta: 1 },
-    { k: 'fronds', p: [4, -5, .5], dist: 6.5, el: .3, ta: 1 },
+    { k: 'fronds', p: densest(fronds, 16, 6, 26) || [4, -5, .5], dist: 7, el: .27, v: frV, ta: 1 },
     { k: 'iceFront', p: [505, 241, 40], dist: 300, el: .14, ta: 1 },
     { k: 'theStar', d: SUN, fov: 13, ta: 1 },
     { k: 'aurora', d: dir(-SH.x, .5, -SH.z), fov: 60 },
   ];
   return W.finish({ pois, day: { lock: 1 }, cam: [22, y0 + 1.7, 12], target: [0, y0 + 3.2, 0], fov: 50, orbit: { minDistance: 5, maxDistance: 220, maxPolarAngle: 1.62, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'terminus', art: { kits: ['till'], ground: ['till', 'frost'] }, accent: '#ff7a5c', bloom: [.3, .75, 2.2], exposure: 3.4, build: buildTerminus,
+WORLDS.push({ id: 'terminus', art: { kits: ['till'], ground: ['till', 'frost'], plants: ['frond'] }, accent: '#ff7a5c', bloom: [.3, .75, 2.2], exposure: 3.4, build: buildTerminus,
   ages: { now: 1, stops: [
     { k: 'flareYears', x: 1 },
     { k: 'today' },
@@ -1868,15 +1875,6 @@ WORLDS.push({ id: 'erebus', art: { kits: ['block', 'tufa'], ground: ['salt'] }, 
 
 /* ═════════════ 10 · GEMINA — mountain lake under two suns ═════════════ */
 /* Tussock: a clump of tapering blades, dark at the base and wine-red at the tips. */
-function tussockGeo(seed) {
-  const R = rng(seed), pos = [], col = [], nor = [], idx = [], NBL = 22, SEG = 3;
-  for (let b = 0; b < NBL; b++) {
-    const a = R() * TAU, lean = .2 + R() * R() * 1.1, len = .55 + R() * .45, w = .075 + R() * .06, r0 = R() * .1, dx = Math.cos(a), dz = Math.sin(a), red = R(), base = pos.length / 3, nl = Math.hypot(.5, 1);
-    for (let s = 0; s <= SEG; s++) { const t = s / SEG, out = r0 + lean * t * t * .55 * len, y = len * t * (1 - .22 * lean * t), ww = w * (1 - t * .9), k = t * t; for (const sd of [-1, 1]) { pos.push(dx * out - dz * ww * sd, y, dz * out + dx * ww * sd); col.push(lerp(.04, .26 + .16 * red, k), lerp(.045, .04 + .035 * (1 - red), k), lerp(.025, .07, k)); nor.push(dx * .5 / nl, 1 / nl, dz * .5 / nl); } }
-    for (let s = 0; s < SEG; s++) { const o = base + s * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); return g;
-}
 function buildGemina(ctx) {
   const R = rng(7), N = new Noise2(7), SIZE = 40000;
   const h0 = new HF(512, SIZE).fill((x, z) => {
@@ -1975,16 +1973,19 @@ function buildGemina(ctx) {
   // life: tussocks and cushion plants with a wine-red pigment
   const veg = (x, z, y) => { if (y < L + .35 || y > L + 300) return false; const sl = Math.hypot(W.ground(x + 1.5, z) - W.ground(x - 1.5, z), W.ground(x, z + 1.5) - W.ground(x, z - 1.5)) / 3; return sl < .34 && N.fbm(x / 17 + 2, z / 17, 2) > -.22; };
   const veg1 = W.rocks({
-    geos: [tussockGeo(1), tussockGeo(2), tussockGeo(3)].map(g => ({ lods: [g] })), count: 9000, smin: .22, smax: .7, power: 1.4, radius: 62, fall: 1.15, sink: .04, lift: 0, squash: [.85, 1.3], tilt: .25, tint: .2, seed: 41, key: 'tus', place: veg, life: true, opts: { side: THREE.DoubleSide, vertexColors: true }, uniforms: { uVg: vgU }, vdecl: 'uniform float uVg;varying float vTip;',
-    vert: `vTip=position.y;transformed*=uVg;
+    geos: ctx.art.tussock, count: 9000, smin: .22, smax: .7, power: 1.4, radius: 62, fall: 1.15, sink: .02, lift: 0, squash: [.85, 1.3], tilt: .25, tint: .2, seed: 41, key: 'tus', place: veg, life: true, opts: { side: THREE.DoubleSide }, uniforms: { uVg: vgU }, vdecl: 'uniform float uVg;attribute vec4 aC,aV;varying vec4 vC,vV;',
+    vert: `vC=aC;vV=aV;transformed*=uVg;
       #ifdef USE_INSTANCING
         float sph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.9;
       #else
         float sph=0.;
       #endif
-      transformed.x+=sin(uTime*1.6+sph)*.07*position.y*position.y;transformed.z+=cos(uTime*1.3+sph*1.3)*.05*position.y*position.y;`,
-    surf: `varying float vTip;void surface(vec3 P,vec3 N){float n=texture2D(tDetA,P.xz*.6).r;sAlb=vec3(.8+.4*n);sRgh=1.;sNrm=normalize(N+vec3(0.,.6,0.));sSha=terrShadow(P,N,1.);sAO=1.;
-      sEmi=vec3(.04,.55,.42)*smoothstep(.4,1.,vTip)*smoothstep(.35,.6,texture2D(tDetA,P.xz*.013).r+.25*sin(uTime*.6+P.x*.2))*uNight*uLife*.09;}`,   // after dark the blade tips glow, in slow patches
+      float bow=position.y*position.y;transformed.x+=(sin(uTime*1.6+sph)*.07+sin(uTime*4.7+sph*3.+aV.z*6.)*.012)*bow;transformed.z+=(cos(uTime*1.3+sph*1.3)*.05+cos(uTime*5.3+sph*2.+aV.z*9.)*.010)*bow;`,
+    surf: `varying vec4 vC,vV;   // colour (as its root) and open sky; glow, thinness, one number per blade
+      void surface(vec3 P,vec3 N){vec3 V=normalize(cameraPosition-P);float sl=dot(N,uSunDir)<0.?-1.:1.,back=step(sl*dot(N,V),0.)*vV.y,n=texture2D(tDetA,P.xz*.6).r;
+      sAlb=vC.rgb*vC.rgb*(.6+.4*n);sAlb=mix(sAlb,sAlb*vec3(1.,.9,.7),back);sAlb=mix(sAlb,vec3(dot(sAlb,vec3(.3,.5,.2))),.14)*.82;   // light that comes through a blade is redder
+      sRgh=.8;sSpc=.22*(1.-step(sl*dot(N,V),0.));sNrm=normalize(N*sl+vec3(0.,.35,0.));sAO=vC.a;sSha=terrShadow(P,N,1.)*mix(.45,1.,smoothstep(.0,.6,vC.a));
+      sEmi=vec3(.04,.55,.42)*vV.x*smoothstep(.35,.6,texture2D(tDetA,P.xz*.013).r+.25*sin(uTime*.6+P.x*.2))*uNight*uLife*.11;}`,   // after dark the blade tips and the fruits glow, in slow patches
   });
   const veg2 = W.rocks({ geos: ctx.art.cushion.big, count: 520, smin: .12, smax: .8, power: 1.5, radius: 85, fall: 1.1, place: veg, sink: .5, squash: [.5, .75], tilt: .2, surf: SURF_ROCK, uniforms: { uRockA: { value: rgb(.1, .15, .05) }, uRockB: { value: rgb(.22, .27, .1) }, uDust: { value: rgb(.2, .25, .1) }, uRk: { value: new THREE.Vector4(4, .35, 0, .9) } }, key: 'rk', seed: 42, life: true });
   W.sunAuto({ R: 150, hRange: 90, size: 4096, radius: 1.6, dist: 26000, normalBias: .09 }); W.midShadow({ R: 2200, hRange: 900, dist: 30000 });
@@ -2001,14 +2002,14 @@ function buildGemina(ctx) {
   });
   let pk = [3000, 0], ph = -1e9; for (let i = 0; i < 90; i++) for (const r of [3500, 5000, 6500]) { const an = toLake + (i / 90 - .5) * 2.4, x = Math.cos(an) * r, z = Math.sin(an) * r, h = hf.at(x, z); if (h > ph) { ph = h; pk = [x, z]; } }
   const pois = [
-    { k: 'tussocks', p: [2.5, 3, .4], dist: 5.5, el: .38, ta: 1 },
+    { k: 'tussocks', p: densest(veg1, 2, 2, 8, 2.5) || [2.5, 3, .4], dist: 5, el: .3, ta: 1 },
     { k: 'theLake', p: [LCX - vx, LCZ - vz, 2], look: true, fov: 36, ta: 1 },
     { k: 'snowline', p: [pk[0], pk[1], 0], look: true, fov: 16, ta: 1 },
     { k: 'twinSuns', d: SUN, fov: 22 },
   ];
   return W.finish({ pois, day: { noon: 58, pm: true, min: -15 }, ground: (x, z) => Math.max(W.ground(x, z), W.U.uLevel.value), cam: [cx, y0 + 2.4, cz], target: [0, y0 + 3.4, 0], fov: 50, orbit: { minDistance: 5, maxDistance: 260, maxPolarAngle: 1.66, autoRotateSpeed: .14 } });
 }
-WORLDS.push({ id: 'gemina', art: { kits: ['block', 'cushion'], ground: ['alpine'] }, accent: '#ffd08a', bloom: [.2, .7, 4.5], exposure: .66, build: buildGemina,
+WORLDS.push({ id: 'gemina', art: { kits: ['block', 'cushion'], ground: ['alpine'], plants: ['tussock'] }, accent: '#ffd08a', bloom: [.2, .7, 4.5], exposure: .66, build: buildGemina,
   ages: { now: 1, stops: [
     { k: 'iceAge', x: 1 },
     { k: 'today' },
@@ -2243,7 +2244,7 @@ function flyTo(q) {
     const d = q.d ? q.d.clone().normalize() : poiPos(q, new THREE.Vector3()).sub(cp).normalize(); controls.maxPolarAngle = Math.PI - .04;
     to = { p: cp, t: cp.clone().addScaledVector(d, 30), f: q.fov || w.fov || 50 };
   } else {
-    const P = q.pos().clone(), v = camera.position.clone().sub(P); v.y = 0; if (q.v) v.set(q.v[0], 0, q.v[1]); if (v.lengthSq() < 1) v.set(1, 0, 0); v.normalize();   // q.v: a fixed side to view from
+    const P = q.pos().clone(), v = camera.position.clone().sub(P); v.y = 0; if (q.v) v.set(q.v[0], 0, q.v[1]).multiplyScalar(9); if (v.lengthSq() < 1) v.set(1, 0, 0); v.normalize();   // q.v: a fixed side to view from
     const D = q.dist || 22, el = q.el ?? .2, cp = P.clone().addScaledVector(v, D * Math.cos(el)); cp.y = P.y + D * Math.sin(el); if (w.ground) cp.y = Math.max(cp.y, w.ground(cp.x, cp.z) + cl);
     to = { p: cp, t: P, f: q.fov || w.fov || 50 };
   }
