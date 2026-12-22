@@ -11,6 +11,7 @@ import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { setupCopy, mdToHtml } from './copy-edit.js';
+import { loadArt } from './art.js';
 /* ───────────── pure generation code: noise, height fields, craters, erosion, baked light ───────────── */
 const TAU = Math.PI * 2, SQ2 = Math.SQRT2;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -228,7 +229,7 @@ const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Color(), UP = V3(0, 1, 0);
 const PX = { value: 1 }, DFAR = 150000, LIFE = { value: 1 };   // LIFE: 1 shows each world's life, 0 removes it
 const px1 = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
-const TEX_BLACK = px1(0, 0, 0, 255), TEX_WHITE = px1(255, 255, 255, 255), TEX_FLAT = px1(128, 128, 255, 255);
+const TEX_BLACK = px1(0, 0, 0, 255), TEX_WHITE = px1(255, 255, 255, 255), TEX_FLAT = px1(128, 128, 255, 255), TEX_STACK = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, 1); TEX_STACK.needsUpdate = true;
 const DET = { A: { value: TEX_WHITE }, N: { value: TEX_FLAT }, C3: null };
 
 function makeDetailTextures(renderer) {
@@ -316,6 +317,14 @@ vec4 tri(sampler2D t,vec3 P,vec3 N,float s){vec3 w=pow(abs(N),vec3(4.));w/=w.x+w
 vec3 slopeN(vec3 N,vec2 s){return normalize(N+vec3(-s.x,0.,-s.y));}
 vec2 detS(vec2 uv){return texture2D(tDetN,uv).xy*2.-1.;}
 vec2 detS2(vec2 uv){return texture2D(tDetN,uv).zw*2.-1.;}
+uniform sampler2DArray tGr;
+/* Modelled ground (art/g-*.webp): xy = slope, z = tone (.5 is neutral), w = how open the spot lies. k is a slow noise: it picks where in the tile to look and blends between two places, so the repeat does not show. */
+vec4 gnd(vec2 p,float size,float lay,float k){vec2 u=p/size,gx=dFdx(u),gy=dFdy(u);k*=9.;float i=floor(k),f=k-i;vec4 a=textureGrad(tGr,vec3(u+sin(vec2(3.,7.)*i),lay),gx,gy),b=textureGrad(tGr,vec3(u+sin(vec2(3.,7.)*(i+1.)),lay),gx,gy);
+  vec4 c=mix(a,b,smoothstep(.3,.7,f+(b.w-a.w)*.3));vec2 q=c.xy*2.-1.;c.xy=q/sqrt(max(1.-dot(q,q),.12));return c;}
+/* the tile as it is, and farther out a larger, turned copy that takes over before the first one blurs away */
+vec4 gnd2(vec2 p,float size,float lay,float k,float cd){vec4 a=gnd(p,size,lay,k),b=gnd(vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y),size*4.7,lay,1.-k);float w=smoothstep(3.,30.,cd)*.75;a.xy=a.xy*(1.-.4*w)+vec2(.8*b.x+.6*b.y,-.6*b.x+.8*b.y)*w;a.z+=(b.z-.5)*w*.7;a.w*=mix(1.,b.w,w*.7);return a;}
+/* small hollows fall dark when the light comes in low */
+float micro(vec3 n,float ao){return mix(1.,clamp(dot(n,uSunDir)+2.*ao*ao-.85,0.,1.),.85);}
 uniform sampler2D tMid; uniform mat4 uMidM; uniform vec3 uMidP;
 float unp(vec4 v){return dot(v,vec4(1.,1./255.,1./65025.,1./16581375.));}
 float midTap(vec2 uv,float z){return step(z,unp(texture2D(tMid,uv)));}
@@ -336,6 +345,13 @@ vec3 atmoT(vec3 P,out vec3 hz){
   return exp(-uFogB*od-uFog2*od2);}
 vec3 atmo(vec3 col,vec3 P){vec3 hz;vec3 T=atmoT(P,hz);return col*T+hz*(1.-T);}
 `;
+/* Solids from art/: the surface direction, hollow shading and tone are looked up by the direction in which a point lies from the middle of its stone. */
+const G_KIT = /* glsl */`uniform sampler2DArray tKit;
+vec4 kitMap(out vec3 Nn){vec3 d=normalize(vObj),e=d/(abs(d.x)+abs(d.y)+abs(d.z));vec2 u=e.xz;if(e.y<0.)u=(1.-abs(e.zx))*vec2(e.x>=0.?1.:-1.,e.z>=0.?1.:-1.);u=u*.5+.5;vec2 gx=dFdx(u),gy=dFdy(u);
+  if(dot(gx,gx)>.04)gx=gy.yx;if(dot(gy,gy)>.04)gy=gx.yx;   // the map's outer edge is folded shut on the underside
+  vec4 k=textureGrad(tKit,vec3(u,vLay),gx,gy);vec2 q=k.xy*2.-1.;float a=1./(1.+max(d.y,-.999));
+  vec3 o=vec3(1.-d.x*d.x*a,-d.x,-d.x*d.z*a)*q.x+vec3(-d.x*d.z*a,-d.z,1.-d.z*d.z*a)*q.y+d*sqrt(max(1.-dot(q,q),.01));Nn=normalize(vIM*o);return k;}
+`;
 const WORLDS = [];
 const mixv = (x, y, t) => Array.isArray(x) ? x.map((v, i) => lerp(v, y[i], t)) : lerp(x, y, t);
 /* Piecewise-linear blend between per-age parameter sets; `a` is a continuous age index. */
@@ -351,7 +367,7 @@ class World {
       uTime: ctx.T, uLife: LIFE, tDetA: DET.A, tDetN: DET.N, tSky: { value: TEX_BLACK }, tHFN: { value: TEX_FLAT }, tHFN2: { value: TEX_FLAT }, tHFB: { value: TEX_WHITE }, tHFH: { value: TEX_BLACK },
       uHF: { value: new THREE.Vector4(1e-4, 1, 0, 400) }, uHB: { value: new THREE.Vector2(1, 0) }, uHFo: { value: new THREE.Vector2() }, uSunDir: { value: sunDir },
       uCurv: { value: 1 / (2 * planetR) }, uShR: { value: 250 }, uLevel: { value: level }, uAge: { value: this.age }, uAlt: { value: 0 }, uNight: { value: 0 },
-      tMid: { value: TEX_WHITE }, uMidM: { value: new THREE.Matrix4() }, uMidP: { value: V3(1, 1, 0) },
+      tGr: { value: ctx.art && ctx.art.ground || TEX_STACK }, tMid: { value: TEX_WHITE }, uMidM: { value: new THREE.Matrix4() }, uMidP: { value: V3(1, 1, 0) },
       uFogB: { value: V3(0, 0, 0) }, uFogH: { value: 8000 }, uFog2: { value: V3(0, 0, 0) }, uFog2P: { value: V3(1, 0, 100) }, uFogTint: { value: V3(1, 1, 1) },
     };
     this.far = new THREE.Group(); this.scene.add(this.far);
@@ -478,12 +494,13 @@ class World {
   /* Sun light whose colour and strength follow the atmosphere. */
   sunAuto(o = {}) { const l = this.sunLight(0xffffff, 1, o); l.userData.L.auto = o.gain || 1; this.light(); return l; }
   /* Standard PBR material whose albedo, roughness, normal, baked shadow and emission come from a GLSL `surface()` function. */
-  material(surf, { uniforms = {}, key = '', opts = {}, vert = '', vdecl = '' } = {}) {
+  material(surf, { uniforms = {}, key = '', opts = {}, vert = '', vdecl = '', map = null } = {}) {
+    const mdecl = map ? '\nvarying vec3 vObj;flat varying float vLay;flat varying mat3 vIM;\n' : '';
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opts }), U = this.U;
     m.onBeforeCompile = sh => {
       // every material carries its own banding uniforms, so one rock set's values can never leak into another's
-      Object.assign(sh.uniforms, U, { uLam: { value: new THREE.Vector4(0, 1, 0, 0) }, uLamCol: { value: new THREE.Vector3() } }, uniforms);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uAlt;attribute float aAlt,aAltI;attribute vec3 aAltN;varying vec3 vWPos;varying vec3 vNw;varying float vAlt;' + vdecl)
+      Object.assign(sh.uniforms, U, { uLam: { value: new THREE.Vector4(0, 1, 0, 0) }, uLamCol: { value: new THREE.Vector3() } }, map ? { tKit: map } : {}, uniforms);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uAlt;attribute float aAlt,aAltI;attribute vec3 aAltN;varying vec3 vWPos;varying vec3 vNw;varying float vAlt;' + (map ? mdecl + 'attribute vec2 aLay;' : '') + vdecl)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           transformed.y+=aAlt*uAlt;vAlt=aAlt*uAlt;vec3 nrmA=mix(normal,aAltN,clamp(uAlt,0.,1.)*step(1e-4,dot(aAltN,aAltN)));
           ${vert}
@@ -495,8 +512,9 @@ class World {
           #else
             mat4 mmI=modelMatrix;
           #endif
-          vWPos=(mmI*vec4(transformed,1.)).xyz;vec3 scI=vec3(dot(mmI[0].xyz,mmI[0].xyz),dot(mmI[1].xyz,mmI[1].xyz),dot(mmI[2].xyz,mmI[2].xyz));vNw=normalize(mat3(mmI)*(nrmA/scI));`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAlt;\n' + G_COMMON + surf)
+          vWPos=(mmI*vec4(transformed,1.)).xyz;vec3 scI=vec3(dot(mmI[0].xyz,mmI[0].xyz),dot(mmI[1].xyz,mmI[1].xyz),dot(mmI[2].xyz,mmI[2].xyz));vNw=normalize(mat3(mmI)*(nrmA/scI));
+          ${map ? 'vObj=vec3(position.x,position.y-aLay.y,position.z);vLay=aLay.x;vIM=mat3(mmI[0].xyz/scI.x,mmI[1].xyz/scI.y,mmI[2].xyz/scI.z);' : ''}`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAlt;\n' + G_COMMON + (map ? mdecl + G_KIT : '') + surf)
         .replace('#include <map_fragment>', 'surface(vWPos,normalize(vNw));diffuseColor.rgb=sAlb;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(sRgh,.03,1.);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=sMet;')
@@ -504,7 +522,7 @@ class World {
         .replace('#include <aomap_fragment>', 'reflectedLight.directDiffuse*=sSha;reflectedLight.directSpecular*=sSha;reflectedLight.indirectDiffuse*=sAO;reflectedLight.indirectSpecular*=sAO;totalEmissiveRadiance+=sEmi;')
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb=atmo(gl_FragColor.rgb,vWPos);');
     };
-    m.customProgramCacheKey = () => 'w' + this.ctx.id + key; return m;
+    m.customProgramCacheKey = () => 'w' + this.ctx.id + key + (map ? 'm' : ''); return m;
   }
   /* Build the terrain: a polar mesh displaced by the height field plus fine detail, with the planet's curvature applied. */
   terrain({ hf, detail = null, NR = 420, NS = 512, s0 = .7, Rmax, surf, uniforms = {}, nearBlend = 500, shadow = null, ao = null, flow = null, mask = null, level = null, key = 't', receive = true, alt = null, altHF = null }) {
@@ -551,7 +569,7 @@ class World {
   }
   /* Scatter instanced rocks around the origin; density falls with distance so detail sits where the camera is. */
   rocks({ geos, count, smin, smax, power = 2.2, radius = 240, inner = 0, center = [0, 0], surf, uniforms = {}, key = 'r', sink = .3, place = null, squash = [.55, .95], tint = .12, seed = 5, fall = 1.7, cast = true, tilt = 1.2, yaw = null, yawJ = 0, lift = .08, opts = {}, vert = '', vdecl = '', life = false }) {
-    const R = rng(seed), mat = this.material(surf, { uniforms, key, opts, vert, vdecl }), per = Math.ceil(count / geos.length), meshes = [], altF = this.altFn;
+    const R = rng(seed), mat = this.material(surf, { uniforms, key, opts, vert, vdecl, map: geos[0].map }), per = Math.ceil(count / geos.length), meshes = [], altF = this.altFn;
     // where the ground has a second shape, or the rocks reshape themselves, shadows need the same vertex changes
     let dm = null;
     if (altF || vert) {
@@ -563,20 +581,35 @@ class World {
         #endif`); };
       dm.customProgramCacheKey = () => 'd' + this.ctx.id + key;
     }
-    geos.forEach((geo, gi) => {
-      let g = geo, aI = null;
-      if (altF) { aI = new Float32Array(per); g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const nm in geo.attributes) g.setAttribute(nm, geo.attributes[nm]); g.setAttribute('aAltI', new THREE.InstancedBufferAttribute(aI, 1)); }
-      const im = new THREE.InstancedMesh(g, mat, per); if (dm) im.customDepthMaterial = dm; let k = 0;
+    for (const geo of geos) {
+      // every instance is kept here; which of the shape's meshes shows it is decided by its size on the screen
+      const M = new Float32Array(per * 16), C = new Float32Array(per * 3), A = altF ? new Float32Array(per) : null, set = { M, C, A, n: 0, pos: new Float32Array(per * 4) }; let k = 0;
       for (let t = 0; t < per * 6 && k < per; t++) {
         const a = R() * TAU, d = inner + (radius - inner) * Math.pow(R(), fall), x = center[0] + Math.cos(a) * d, z = center[1] + Math.sin(a) * d, s = smin * Math.pow(1 - R() * (1 - Math.pow(smin / smax, power)), -1 / power), y = this.ground(x, z);
         if (place && !place(x, z, y, s, R)) continue;
         _e.set((R() - .5) * tilt, yaw === null ? R() * TAU : yaw + (R() - .5) * 2 * yawJ, (R() - .5) * tilt, 'YXZ'); _q.setFromEuler(_e); const sy = s * lerp(squash[0], squash[1], R());
-        _m.compose(_p.set(x, y - sy * sink + s * lift, z), _q, _s.set(s * (.8 + R() * .4), sy, s * (.8 + R() * .4))); im.setMatrixAt(k, _m); if (aI) aI[k] = altF(x, z, Math.hypot(x, z));
-        const v = 1 + (R() - .5) * 2 * tint; im.setColorAt(k, _c.setRGB(v, v * (1 + (R() - .5) * tint * .4), v * (1 + (R() - .5) * tint * .6))); k++;
+        _m.compose(_p.set(x, y - sy * sink + s * lift, z), _q, _s.set(s * (.8 + R() * .4), sy, s * (.8 + R() * .4))); _m.toArray(M, k * 16); set.pos.set([x, _p.y, z, Math.max(s, sy)], k * 4); if (A) A[k] = altF(x, z, Math.hypot(x, z));
+        const v = 1 + (R() - .5) * 2 * tint; C.set([v, v * (1 + (R() - .5) * tint * .4), v * (1 + (R() - .5) * tint * .6)], k * 3); k++;
       }
-      im.count = k; im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; this.scene.add(im); meshes.push(im); if (life) this.lifeObjs.push(im);
-    });
+      set.n = k; set.lods = geo.lods.map(g0 => {
+        const g = new THREE.BufferGeometry(); g.setIndex(g0.index); for (const nm in g0.attributes) g.setAttribute(nm, g0.attributes[nm]); if (A) g.setAttribute('aAltI', new THREE.InstancedBufferAttribute(new Float32Array(k), 1));
+        const im = new THREE.InstancedMesh(g, mat, k); if (dm) im.customDepthMaterial = dm; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(k * 3), 3); im.userData.set = set; im.count = 0; im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; this.scene.add(im); meshes.push(im); if (life) this.lifeObjs.push(im); return im;
+      });
+      if (!this.sets) { this.sets = []; this.lodP = V3(1e9, 0, 0); this.update(() => this.sortLod()); } this.sets.push(set); if (geo.map) this.ctx.track(geo.map.value);
+    }
     return meshes;
+  }
+  /* Give each stone and plant the mesh that suits its size on the screen; done again once the camera has moved on or zoomed. */
+  sortLod() {
+    const c = this.ctx.camera.position, f = this.ctx.fovK.value * PX.value; if (c.distanceTo(this.lodP) < .6 && Math.abs(f / this.lodF - 1) < .08) return; this.lodP.copy(c); this.lodF = f;
+    for (const { M, C, A, n, pos, lods } of this.sets) {
+      const last = lods.length - 1, cnt = lods.map(() => 0);
+      for (let i = 0, q = 0; i < n; i++, q += 4) {
+        const dx = pos[q] - c.x, dy = pos[q + 1] - c.y, dz = pos[q + 2] - c.z, px = pos[q + 3] * f / Math.sqrt(dx * dx + dy * dy + dz * dz + .01), l = Math.min(px > 46 ? 0 : px > 11 ? 1 : 2, last), im = lods[l], k = cnt[l]++, a = im.instanceMatrix.array, o = i * 16, w = k * 16;
+        for (let e = 0; e < 16; e++) a[w + e] = M[o + e]; const b = im.instanceColor.array; b[k * 3] = C[i * 3]; b[k * 3 + 1] = C[i * 3 + 1]; b[k * 3 + 2] = C[i * 3 + 2]; if (A) im.geometry.attributes.aAltI.array[k] = A[i];
+      }
+      lods.forEach((im, l) => { const k = im.count = cnt[l]; for (const [b, sz] of [[im.instanceMatrix, 16], [im.instanceColor, 3], [im.geometry.attributes.aAltI, 1]]) if (b && k) { b.clearUpdateRanges(); b.addUpdateRange(0, k * sz); b.needsUpdate = true; } });
+    }
   }
   /* Planar mirror water: reflects the real scene, distorts by ripples, shows the bed through shallow water. */
   mirror({ level = 0, radius = 20000, segments = 96, deep = rgb(.01, .03, .05), absorb = .35, ripple = 1, rippleScale = 1, speed = 1, F0 = .02, res = 1024, extra = '', uniforms = {}, sun = 1, slack = 0 }) {
@@ -677,7 +710,7 @@ class World {
     const refresh = (final = true) => { this.bakeSky(final); if (this.mid) { this.placeMid(); this.renderMid(); } if (final) this.bakeFar(); };
     /* Show or remove this world's life; the wide shadow map is static, so it is redrawn here. */
     const setLife = on => { vis(); for (const f of this.lifeFns) f(on); if (this.mid) this.renderMid(); };
-    this.comp = day.comp ?? .5; this.maxExpo = day.maxExpo ?? 6; setAge(this.age); for (const f of this.lifeFns) f(LIFE.value > .5); refresh(true); this.lum0 = this.lumS; this.light();
+    this.comp = day.comp ?? .5; this.maxExpo = day.maxExpo ?? 6; setAge(this.age); for (const f of this.lifeFns) f(LIFE.value > .5); if (this.sets) this.sortLod(); refresh(true); this.lum0 = this.lumS; this.light();
     const sun = path ? { u0: path.u0, get u() { return path.u; }, elev: () => Math.asin(clamp(this.sun.y, -1, 1)) / RAD,
       elevAt: u => { const p = path.pm + path.span * clamp(u, 0, 1), v = path.a.clone().multiplyScalar(Math.cos(p)).addScaledVector(path.b, Math.sin(p)).normalize(); return Math.asin(clamp(v.y, -1, 1)) / RAD; }, am: () => path.pm + path.span * path.u < Math.PI / 2 } : { lock: 1 };
     const gnd = o.ground || this.ground, pois = (o.pois || []).filter(Boolean).map(q => ({ ...q, pos: q.f || (q.p ? () => _p.set(q.p[0], gnd(q.p[0], q.p[1]) + (q.p[2] ?? 1.2), q.p[1]) : null) }));
@@ -686,7 +719,7 @@ class World {
   }
 }
 /* Position of the instanced rock nearest to (x, z) but at least minD away from it: [x, z, height above ground for a marker]. */
-function nearInst(meshes, x, z, minD = 0) { let b = null, bd = 1e9; for (const im of meshes) for (let k = 0; k < im.count; k++) { im.getMatrixAt(k, _m); _m.decompose(_p, _q, _s); const d = Math.hypot(_p.x - x, _p.z - z); if (d >= minD && d < bd) { bd = d; b = [_p.x, _p.z, _s.y * 1.1 + .4]; } } return b; }
+function nearInst(meshes, x, z, minD = 0) { let b = null, bd = 1e9; for (const S of new Set(meshes.map(m => m.userData.set))) for (let k = 0; k < S.n; k++) { _m.fromArray(S.M, k * 16).decompose(_p, _q, _s); const d = Math.hypot(_p.x - x, _p.z - z); if (d >= minD && d < bd) { bd = d; b = [_p.x, _p.z, _s.y * 1.1 + .4]; } } return b; }
 /* A direction from the ground toward the middle of a planet's ring arc: the highest sight line that meets the ring plane inside the rings. */
 function ringDir(axis, Rp, r0, r1, toward) { let b = null, bs = -9; for (let el = 8; el <= 80; el += 2) for (let az = 0; az < 360; az += 3) { const d = dir(Math.cos(az * Math.PI / 180) * Math.cos(el * Math.PI / 180), Math.sin(el * Math.PI / 180), Math.sin(az * Math.PI / 180) * Math.cos(el * Math.PI / 180)), da = d.dot(axis); if (da > -1e-3) continue; const t = -Rp * axis.y / da, X = V3(0, Rp, 0).addScaledVector(d, t), x = (X.length() / Rp - r0) / (r1 - r0); if (x < .25 || x > .75) continue; const sc = toward ? d.dot(toward) : el; if (sc > bs) { bs = sc; b = d; } } return b || dir(0, .5, -1); }
 const cloneHF = (hf, d) => Object.assign(Object.create(HF.prototype), hf, { d: d || hf.d.slice(), _mx: undefined });
@@ -696,34 +729,18 @@ function blurHF(d, n, r) { const t = new Float32Array(d.length), o = new Float32
   return o; }
 function halfHF(hf) { const m = (hf.n >> 1), o = new HF(m, hf.size * (m - 1) * 2 / (hf.n - 1)); for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) o.d[j * m + i] = hf.d[j * 2 * hf.n + i * 2]; o.ox = hf.ox; o.oz = hf.oz; return o; }
 
-/* Rock: noise-displaced icosphere with a few planar cuts. */
-function rockGeo(seed, detail = 5, { rough = .28, cuts = 5, flat = .0 } = {}) {
-  const sn = new SimplexNoise({ random: rng(seed) }), R = rng(seed + 99), g0 = new THREE.IcosahedronGeometry(1, detail); g0.deleteAttribute('normal'); g0.deleteAttribute('uv');
-  const g = mergeVertices(g0, 1e-4); g0.dispose(); const p = g.attributes.position, pl = [];
-  for (let i = 0; i < cuts; i++) { const u = R() * 2 - 1, a = R() * TAU, s = Math.sqrt(1 - u * u); pl.push([s * Math.cos(a), u, s * Math.sin(a), .62 + R() * .3]); }
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const r = 1 + rough * (sn.noise3d(x * 1.2 + seed, y * 1.2, z * 1.2) * .6 + sn.noise3d(x * 2.7, y * 2.7 + seed, z * 2.7) * .28 + sn.noise3d(x * 6.3, y * 6.3, z * 6.3 + seed) * .12);
-    x *= r; y *= r; z *= r;
-    for (const c of pl) { const dd = x * c[0] + y * c[1] + z * c[2] - c[3]; if (dd > 0) { x -= c[0] * dd * .92; y -= c[1] * dd * .92; z -= c[2] * dd * .92; } }
-    p.setXYZ(i, x, y * (1 - flat), z);
-  }
-  g.computeVertexNormals(); return g;
-}
-/* Shared rock surface: triplanar rock colour, dust settling on upward faces. uRk = (texture scale, bump, dust amount, roughness). */
+/* Shared rock surface: the stone's own map, a grain finer than the map can hold, dust on upward faces and in hollows. uRk = (texture scale, grain, dust amount, roughness). */
 const SURF_ROCK = /* glsl */`
 uniform vec3 uRockA,uRockB,uDust,uLamCol; uniform vec4 uRk,uLam;
 void surface(vec3 P,vec3 N){
-  vec4 a=tri(tDetA,P,N,uRk.x),b=tri(tDetA,P,N,uRk.x*5.3),c=tri(tDetA,P,N,uRk.x*.21);
-  float h=a.r*.7+c.r*.5+a.g*.25;
-  vec3 alb=mix(uRockA,uRockB,smoothstep(.3,.75,c.r*.6+a.r*.4))*(.82+.3*b.a)*(.88+.24*a.g);
+  vec3 Nk;vec4 k=kitMap(Nk);vec4 a=tri(tDetA,P,Nk,uRk.x*2.1),c=texture2D(tDetA,(P.xz+P.y*vec2(.7,.4))*uRk.x*.21);float to=(k.a-.5)*2.;
+  vec3 alb=mix(uRockA,uRockB,clamp(smoothstep(.3,.75,c.r*.6+a.r*.4)+to*.55,0.,1.2))*(.82+.3*a.a)*(1.+to*.45);
   if(uLam.x>0.){float l=dot(P,normalize(vec3(uLam.z,1.,uLam.z*.6)))*uLam.y+(c.r-.5)*2.6+(a.r-.5)*1.1;float band=.5+.5*sin(l*6.2831853),fine=.5+.5*sin(l*23.2+a.g*4.);
-    alb=mix(alb,uLamCol,(smoothstep(.35,.75,band)*.65+fine*.25)*uLam.x);
-    vec4 f=tri(tDetA,P,N,uRk.x*2.3);float ring=smoothstep(.035,0.,abs(f.b-.3))+smoothstep(.03,0.,abs(f.b-.16))*.6;alb=mix(alb,alb*.42,ring*uLam.w);h+=band*.3;}
-  vec3 Nn=bumpN(N,P,h,uRk.y*.09/uRk.x);
-  float dust=smoothstep(.45,.9,Nn.y+(a.a-.5)*.6)*uRk.z;alb=mix(alb,uDust,dust);
-  float base=smoothstep(.0,.5,1.-N.y)*.0;
-  sAlb=alb;sNrm=Nn;sRgh=mix(uRk.w,1.,dust);
-  sSha=terrShadow(P,N,1.);sAO=mix(.55,1.,smoothstep(-.6,.5,N.y));
+    alb=mix(alb,uLamCol*(1.+to*.5),(smoothstep(.35,.75,band)*.65+fine*.25)*uLam.x);
+    if(uLam.w>0.){vec4 f=tri(tDetA,P,N,uRk.x*2.3);float ring=smoothstep(.035,0.,abs(f.b-.3))+smoothstep(.03,0.,abs(f.b-.16))*.6;alb=mix(alb,alb*.42,ring*uLam.w);}}
+  vec3 Nn=bumpN(Nk,P,a.g*.4+a.a*.045,uRk.y*.01/uRk.x);
+  float dust=smoothstep(.45,.9,Nn.y+(a.a-.5)*.5-to*.35)*uRk.z;alb=mix(alb,uDust,dust);
+  sAlb=alb;sNrm=Nn;sRgh=mix(uRk.w,1.,dust);sSha=terrShadow(P,N,1.)*micro(Nn,k.b);sAO=k.b*k.b*mix(.5,1.,smoothstep(-.6,.5,Nk.y));
 }`;
 
 /* Banded giant planet with turbulent zones, storms, limb darkening and the shadow of its rings. */
@@ -842,26 +859,25 @@ function buildRingrise(ctx) {
       void surface(vec3 P,vec3 N){
         float r=length(P.xz);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float cd=length(P-cameraPosition);
-        vec4 a1=texture2D(tDetA,P.xz/2600.),a2=texture2D(tDetA,P.xz/330.),a3=texture2D(tDetA,P.xz/41.),a4=texture2D(tDetA,P.xz/4.7),a5=texture2D(tDetA,P.xz/.61);
+        vec4 a1=texture2D(tDetA,P.xz/2600.),a2=texture2D(tDetA,P.xz/330.),a3=texture2D(tDetA,P.xz/41.),g=gnd2(P.xz,2.4,0.,a2.r,cd);
         float v=a1.r*.5+a2.r*.32+a3.r*.18;
-        vec3 alb=mix(uC1,uC2,smoothstep(.32,.68,v));alb*=.84+.32*a3.a;alb*=.9+.2*a4.a;alb*=.93+.14*a5.a;
+        vec3 alb=mix(uC1,uC2,smoothstep(.32,.68,v));alb*=.84+.32*a3.a;alb*=.35+1.3*g.z;
         alb=mix(alb,alb*1.7+.02,clamp(bk.a*1.5,0.,1.)*(1.-clamp(uAlt,0.,1.)));
         // bright salts from the frozen sea, exposed on the floor of the fresh crater
-        float fd=length(P.xz-uFac.xy)/uFac.z;float fac=smoothstep(.85,.2,fd)*smoothstep(.36,.58,a3.r*.55+a4.r*.45+(.6-fd)*.32);alb=mix(alb,vec3(.6,.66,.72)*(.85+.3*a5.a),fac*.9*uLife*uRa.y);
+        float fd=length(P.xz-uFac.xy)/uFac.z;float fac=smoothstep(.85,.2,fd)*smoothstep(.36,.58,a3.r*.55+g.w*.25+(g.z-.5)*.5+.02+(.6-fd)*.32);alb=mix(alb,vec3(.6,.66,.72)*(.7+.6*g.z),fac*.9*uLife*uRa.y);
         // ages: fresh frost laid down by vents while the sea below was liquid; later, darkening by radiation and dust
         alb=mix(alb,vec3(.6,.67,.74)*(.8+.3*a3.a),uRa.x*smoothstep(.28,.62,a2.r*.5+a3.r*.3+Nb.y*.3)*.85);alb*=1.-.3*uRa.z;
         alb*=mix(1.,.82+.3*a2.g,.6);
-        float nearF=smoothstep(90.,6.,cd),midF=smoothstep(900.,60.,cd);
-        vec2 s=detS(P.xz/3.3)*.5*midF+detS(P.xz/.47)*.45*nearF+detS2(P.xz/1.4)*.3*midF+detS2(P.xz/.19)*.35*nearF+detS(P.xz/29.)*.3;
+        vec2 s=g.xy*.9+detS(P.xz/29.)*.3;
         sNrm=slopeN(Nb,s);
         // opposition surge: regolith brightens when lit from behind the viewer
         vec3 V=normalize(cameraPosition-P);float opp=pow(clamp(dot(V,uSunDir),0.,1.),10.);alb*=1.+.35*opp;
-        sAlb=alb;sRgh=1.;sSha=terrShadow(P,Nb,bk.r);sAO=1.;}`,
+        sAlb=alb;sRgh=1.;sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,g.w);sAO=g.w;}`,
   });
   const y0 = W.ground(0, 0);
   const ru = k => ({ uRockA: { value: rgb(.13, .125, .118) }, uRockB: { value: rgb(.25, .24, .225) }, uDust: { value: rgb(.17, .163, .15) }, uRk: { value: new THREE.Vector4(k, .55, .75, .96) } });
   const lam = (k, f) => { const u = { ...ru(k), uRockB: { value: rgb(.34, .33, .31) }, uLam: { value: new THREE.Vector4(.9, f, .32, .3) }, uLamCol: { value: rgb(.05, .048, .046) } }; W.lifeFns.push(on => { u.uLam.value.x = on ? .9 : 0; }); return u; };
-  const small = [rockGeo(1, 4), rockGeo(2, 4, { cuts: 7 }), rockGeo(3, 4, { rough: .4 })], big = [rockGeo(4, 9, { cuts: 8 }), rockGeo(5, 9, { cuts: 6, rough: .36 })];
+  const { small, big } = ctx.art.shard;
   W.rocks({ geos: small, count: 3200, smin: .07, smax: .9, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: ru(1.3), key: 'rk', seed: 3 });
   W.rocks({ geos: big, count: 260, smin: .9, smax: 6, power: 2, radius: 900, inner: 6, surf: SURF_ROCK, uniforms: ru(.33), key: 'rk', seed: 4, fall: 1.5 });
   // blocks thrown out of the fresh crater
@@ -891,7 +907,7 @@ function buildRingrise(ctx) {
   ];
   return W.finish({ pois, day: { noon: 58, min: -12, maxExpo: 2.6 }, cam: [15, y0 + 2.2, 24], target: [0, y0 + 4.2, 0], fov: 52, orbit: { minDistance: 5, maxDistance: 240, maxPolarAngle: 1.63, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'ringrise', accent: '#e8c9a0', bloom: [.22, .6, 3], exposure: 1.5, build: buildRingrise,
+WORLDS.push({ id: 'ringrise', art: { kits: ['shard'], ground: ['regolith'] }, accent: '#e8c9a0', bloom: [.22, .6, 3], exposure: 1.5, build: buildRingrise,
   ages: { now: 1, stops: [
     { k: 'tidalYouth', x: 1 },
     { k: 'today' },
@@ -1026,13 +1042,6 @@ WORLDS.push({ id: 'thalassa', accent: '#8fd3ff', bloom: [.2, .7, 5], exposure: .
     { k: 'steamAge' }] } });
 
 /* ═════════════ 03 · OCHRE — cold dust desert ═════════════ */
-/* Club-shaped microbial mound, base at y=0. */
-function stromGeo(seed) {
-  const sn = new SimplexNoise({ random: rng(seed) }), pts = [[.5, 0], [.56, .22], [.8, .5], [1, .78], [.93, .98], [.6, 1.1], [.001, 1.13]].map(p => new THREE.Vector2(p[0], p[1]));
-  const g0 = new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(14), 22); g0.deleteAttribute('normal'); g0.deleteAttribute('uv'); const g = mergeVertices(g0, 1e-4); g0.dispose(); const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .17 * sn.noise3d(x * 2.1 + seed, y * 2.1, z * 2.1) + .07 * sn.noise3d(x * 5.3, y * 5.3 + seed, z * 5.3); p.setXYZ(i, Math.max(x * k, x * .2), y * (1 + .08 * sn.noise3d(x * 1.5, seed, z * 1.5)) - .08, z * k); }
-  g.computeVertexNormals(); return g;
-}
 function buildOchre(ctx) {
   const R = rng(31), N = new Noise2(31), SUN = dir(-.62, .135, -.78), W = new World(ctx, { planetR: 3.39e6, sunDir: SUN });
   const SIZE = 36000, h0 = new HF(512, SIZE).fill((x, z) => {
@@ -1070,38 +1079,38 @@ function buildOchre(ctx) {
       void surface(vec3 P,vec3 N){
         float r=length(P.xz);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float cd=length(P-cameraPosition),nearF=smoothstep(80.,5.,cd),midF=smoothstep(1100.,60.,cd);
-        vec4 a1=texture2D(tDetA,P.xz/3100.),a2=texture2D(tDetA,P.xz/370.),a3=texture2D(tDetA,P.xz/43.),a4=texture2D(tDetA,P.xz/5.1),a5=texture2D(tDetA,P.xz/.7);
+        vec4 a1=texture2D(tDetA,P.xz/3100.),a2=texture2D(tDetA,P.xz/370.),a3=texture2D(tDetA,P.xz/43.),a4=texture2D(tDetA,P.xz/5.1);
         float slope=1.-Nb.y;
         float sandy=clamp((bk.a*1.6+smoothstep(.5,.75,a2.r*.6+a3.r*.4)*.6)*(1.-uOc.z)-slope*3.,0.,1.);
         vec3 dust=vec3(.40,.215,.115)*(.86+.28*a2.r),dark=vec3(.19,.115,.075),rock=vec3(.30,.19,.125)*(.75+.5*a3.g);
         vec3 alb=mix(dust,rock,smoothstep(.12,.4,slope+(a3.r-.5)*.2));
         alb=mix(alb,mix(dark,dust,.25+.3*a1.r),sandy*.8);
-        alb*=.88+.24*a4.a;alb*=.92+.16*a5.a;
+        alb*=.88+.24*a4.a;
         // pale, mud-cracked carbonate of the old lake floor
-        float pd=min(length(P.xz-uPatch.xy)/uPatch.z,length(P.xz-uPatch2.xy)/uPatch2.z);float lake=smoothstep(1.15,.55,pd+(a3.r-.5)*.3);vec4 pg=texture2D(tDetA,P.xz/7.+(a4.rg-.5)*.05);
-        alb=mix(alb,vec3(.47,.37,.27)*(.85+.3*a4.a)*(1.-.4*(1.-uOc.x)*smoothstep(.5,.72,pg.b)),lake*.8);sandy*=1.-lake;
-        float peb=(1.-sandy)*smoothstep(.34,.22,a4.b)*nearF;alb=mix(alb,vec3(.16,.105,.08),peb*.7);
+        float pd=min(length(P.xz-uPatch.xy)/uPatch.z,length(P.xz-uPatch2.xy)/uPatch2.z);float lake=smoothstep(1.15,.55,pd+(a3.r-.5)*.3);
+        vec4 g=gnd2(P.xz,2.4,0.,a2.r,cd);float peb=1.-sandy*.85;alb=mix(alb,mix(alb,vec3(.13,.09,.07),.75),smoothstep(.42,.2,g.z)*peb);alb*=1.+(g.z-.5)*1.1*peb;g=mix(vec4(0.,0.,.5,1.),g,peb);
+        if(lake>.01){vec4 m=gnd2(P.xz,3.4,1.,a2.g,cd);float on=smoothstep(.25,.6,lake+(m.z-.5)*.4);alb=mix(alb,vec3(.47,.37,.27)*(.85+.3*a4.a)*(1.+(m.z-.5)*(1.5-1.*uOc.x)),on*.85);g=mix(g,m,on);}sandy*=1.-lake;
         // earlier ages: grey unoxidised sediment, damp ground by the water, and the white rind a shrinking lake leaves behind
         float hgt=P.y-uLevel,shn=(a3.r-.5)*.5+(a4.r-.5)*.25;alb=mix(alb,vec3(.2,.175,.15)*(.8+.4*a3.r),uOc.x*.62);
         float damp=smoothstep(.9,0.,hgt+shn)*max(uOc.x,uOc.y*.8);alb=mix(alb,alb*vec3(.4,.4,.42),damp);
-        float crust=smoothstep(-.15,.2,hgt+shn)*smoothstep(1.9,.7,hgt+shn*2.)*uOc.y*(.4+.6*smoothstep(.36,.6,a2.r*.6+a3.g*.4));alb=mix(alb,vec3(.8,.76,.7)*(.8+.3*a4.a)*(1.-.4*smoothstep(.5,.72,pg.b)),crust*.85);
+        float crust=smoothstep(-.15,.2,hgt+shn)*smoothstep(1.9,.7,hgt+shn*2.)*uOc.y*(.4+.6*smoothstep(.36,.6,a2.r*.6+a3.g*.4));alb=mix(alb,vec3(.8,.76,.7)*(.8+.3*a4.a)*(.5+.5*g.w),crust*.85);
         // wind ripples on sand, sharper lee side
         float ph=dot(P.xz,uWind)*2.3+(a3.r-.5)*5.+(a2.a-.5)*3.;float rip=cos(ph)+.35*cos(2.*ph+.6);
         vec2 s=uWind*rip*.22*sandy*smoothstep(260.,20.,cd);
-        s+=detS(P.xz/3.7)*.4*midF*(1.-sandy*.7)+detS(P.xz/.5)*.4*nearF+detS2(P.xz/1.2)*.55*midF*(1.-sandy)+detS2(P.xz/.21)*.35*nearF*(1.-sandy*.6)+detS(P.xz/31.)*.25;
-        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=mix(1.,.3,damp);sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.85);}`,
+        s+=g.xy*.9+detS(P.xz/31.)*.25+detS(P.xz/3.7)*.18*midF;
+        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=mix(1.,.3,damp);sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,g.w);sAO=mix(1.,bk.g,.85)*g.w;}`,
   });
   const y0 = W.ground(0, 0);
   W.mirror({ level: LVL, radius: 9000, deep: rgb(.012, .04, .045), absorb: .8, ripple: .45, rippleScale: 1, speed: .8, F0: .02, res: Math.round(1024 * Math.max(window.__q || 1, .5)), slack: 1.6 });
   const ru = k => ({ uRockA: { value: rgb(.085, .062, .05) }, uRockB: { value: rgb(.20, .135, .095) }, uDust: { value: rgb(.39, .21, .112) }, uRk: { value: new THREE.Vector4(k, .6, .9, .92) } });
-  const small = [rockGeo(11, 4, { cuts: 7 }), rockGeo(12, 4, { cuts: 5, rough: .36 }), rockGeo(13, 4, { cuts: 8, flat: .25 })], big = [rockGeo(14, 9, { cuts: 8 }), rockGeo(15, 9, { cuts: 7, rough: .34 })];
+  const { small, big } = ctx.art.vent;
   const noSand = (x, z) => duneMask(x, z, Math.hypot(x, z)) < .25 && Math.hypot(x + 20, z + 26) > 38 && Math.hypot(x + 80, z + 98) > 54;
   const ruA = ru(1.5), ruB = ru(.4), dustC = ruA.uDust.value.clone();
   W.rocks({ geos: small, count: 5200, smin: .05, smax: .8, power: 2.5, radius: 150, surf: SURF_ROCK, uniforms: ruA, key: 'rk', seed: 3, place: noSand, sink: .35 });
   W.rocks({ geos: big, count: 320, smin: .8, smax: 4.5, power: 2.2, radius: 1000, inner: 5, surf: SURF_ROCK, uniforms: ruB, key: 'rk', seed: 4, fall: 1.6, place: noSand });
 
   const su = { uRockA: { value: rgb(.25, .19, .135) }, uRockB: { value: rgb(.42, .33, .24) }, uDust: { value: rgb(.4, .23, .13) }, uRk: { value: new THREE.Vector4(1.6, .7, .5, .95) }, uLam: { value: new THREE.Vector4(.6, 9, .06, 0) }, uLamCol: { value: rgb(.16, .12, .09) } };
-  const strom = [stromGeo(1), stromGeo(2), stromGeo(3), stromGeo(4)], so = { geos: strom, smin: .2, smax: .95, power: 1.3, fall: .85, tilt: .12, squash: [.7, 1.25], sink: .12, lift: 0, surf: SURF_ROCK, uniforms: su, key: 'rk', tint: .1, life: true };
+  const so = { geos: ctx.art.mound.big, smin: .2, smax: .95, power: 1.3, fall: .85, tilt: .12, squash: [.7, 1.25], sink: .12, lift: 0, surf: SURF_ROCK, uniforms: su, key: 'rk', tint: .1, life: true };
   W.rocks({ ...so, count: 420, radius: 31, center: [-20, -26], seed: 31 }); W.rocks({ ...so, count: 520, radius: 47, center: [-80, -98], seed: 32 });
   W.sunAuto({ R: 150, hRange: 50, size: 4096, radius: 1.6, dist: 20000, normalBias: .09 }); W.midShadow({ R: 1800, hRange: 280 });
   // wind-blown dust low over the ground
@@ -1132,7 +1141,7 @@ function buildOchre(ctx) {
   ];
   return W.finish({ pois, day: { noon: 55, pm: true, min: -15 }, ground: (x, z) => Math.max(W.ground(x, z), W.water.visible ? W.U.uLevel.value : -1e9), cam: [16, y0 + 1.9, 22], target: [0, y0 + 3.2, 0], fov: 50, orbit: { minDistance: 5, maxDistance: 220, maxPolarAngle: 1.62, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'ochre', accent: '#ffb27a', bloom: [.2, .7, 3], exposure: 1.08, build: buildOchre,
+WORLDS.push({ id: 'ochre', art: { kits: ['vent', 'mound'], ground: ['gravel', 'mud'] }, accent: '#ffb27a', bloom: [.2, .7, 3], exposure: 1.08, build: buildOchre,
   ages: { now: 2, stops: [
     { k: 'lakeEra' },
     { k: 'drying' },
@@ -1196,15 +1205,16 @@ function buildTerminus(ctx) {
       void surface(vec3 P,vec3 N){
         float r=length(P.xz);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float cd=length(P-cameraPosition),nearF=smoothstep(80.,5.,cd),midF=smoothstep(1100.,60.,cd);
-        vec4 a1=texture2D(tDetA,P.xz/2900.),a2=texture2D(tDetA,P.xz/350.),a3=texture2D(tDetA,P.xz/39.),a4=texture2D(tDetA,P.xz/4.9),a5=texture2D(tDetA,P.xz/.66);
+        vec4 a1=texture2D(tDetA,P.xz/2900.),a2=texture2D(tDetA,P.xz/350.),a3=texture2D(tDetA,P.xz/39.),a4=texture2D(tDetA,P.xz/4.9),g=gnd2(P.xz,2.4,0.,a2.r,cd);
         float slope=1.-Nb.y;float ice=smoothstep(.35,.65,bk.a+(a2.r-.5)*.25);
         // bedrock and outwash gravel
-        vec3 rock=mix(vec3(.055,.05,.048),vec3(.13,.115,.10),smoothstep(.3,.7,a2.r*.6+a3.r*.4))*(.8+.4*a4.a)*(.9+.2*a5.a);
-        rock=mix(rock,vec3(.17,.155,.14),smoothstep(.55,.8,bk.b)*.6);
+        vec3 rock=mix(vec3(.055,.05,.048),vec3(.13,.115,.10),smoothstep(.3,.7,a2.r*.6+a3.r*.4))*(.8+.4*a4.a);
+        rock=mix(rock,vec3(.17,.155,.14),smoothstep(.55,.8,bk.b)*.6)*(.3+1.4*g.z);
         float shade=1.-terrShadow(P,Nb,bk.r);
         float frost=clamp(smoothstep(.5,.85,shade+(a3.r-.5)*.6)*.85+smoothstep(.62,.8,a2.g+(1.-bk.g)*1.2)*.5,0.,1.)*smoothstep(.5,.2,slope);
         frost=clamp(frost*clamp(1.-uTt.z*.85,0.,1.)+uTt.x*smoothstep(.3,.56,a2.r*.5+a3.r*.5+.28)*smoothstep(.6,.3,slope),0.,1.);   // ages: snow over the whole plain, or none
-        vec3 alb=mix(rock,vec3(.72,.76,.8),frost);float rgh=mix(.95,.8,frost);
+        float fr1=frost;frost=smoothstep(.15,.75,frost+(.9-g.w)*.9*frost);vec3 alb=mix(rock,vec3(.72,.76,.8),frost);float rgh=mix(.95,.8,frost);   // frost collects between the stones first
+        float white=max(frost,ice);if(white>.01){vec4 w=gnd2(P.xz,1.8,1.,a2.g,cd);g=mix(g,mix(w,vec4(g.xy,.5,g.w),.35*(1.-fr1)),white);}
         // meltwater: channels from the drainage map plus ponds in hollows
         float mk=(uTt.y-1.)*.16;float wet=clamp(smoothstep(.5-mk,.72-mk,bk.b+(a3.r-.5)*.12)+smoothstep(.7-mk,.76-mk,a2.r)*smoothstep(.52,.45,a3.r),0.,1.)*smoothstep(.035,.008,slope)*(1.-ice)*(1.-frost)*min(uTt.y,1.);
         alb=mix(alb,vec3(.012,.016,.02),wet);rgh=mix(rgh,.035,wet);
@@ -1213,20 +1223,20 @@ function buildTerminus(ctx) {
         float crev=smoothstep(.72,.9,texture2D(tDetA,P.xz/95.).g)*smoothstep(.25,.9,bk.a);
         vec3 icec=mix(vec3(.80,.84,.88),vec3(.30,.50,.66),smoothstep(.12,.45,slope+crev*.4));icec=mix(icec,vec3(.22,.2,.19),smoothstep(.6,.8,a2.g)*smoothstep(.2,.6,slope)*.6);icec*=.9+.2*a4.a;icec=mix(icec,vec3(.2,.2,.2),uTt.z*.35*smoothstep(.3,.7,a2.r));
         alb=mix(alb,icec,ice);rgh=mix(rgh,mix(.75,.28,smoothstep(.15,.5,slope)),ice);
-        vec2 s=(detS(P.xz/3.5)*.45*midF+detS(P.xz/.5)*.4*nearF+detS2(P.xz/1.3)*.55*midF+detS2(P.xz/.2)*.35*nearF+detS(P.xz/30.)*.3)*(1.-wet)*(1.-.5*ice);
+        vec2 s=(g.xy*.9+detS(P.xz/30.)*.3+detS(P.xz/3.5)*.2*midF)*(1.-wet)*(1.-.4*ice);g.w=mix(g.w,1.,wet);
         s+=(detS(P.xz/1.9+uTime*.02)+detS(P.xz/.7-uTime*.03))*.02*wet;
-        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=rgh;sSha=1.-shade;sAO=mix(1.,bk.g,.9);}`,
+        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=rgh;sSha=(1.-shade)*micro(sNrm,g.w);sAO=mix(1.,bk.g,.9)*g.w;}`,
   });
   const y0 = W.ground(0, 0);
   const ru = k => ({ uRockA: { value: rgb(.045, .04, .038) }, uRockB: { value: rgb(.13, .115, .1) }, uDust: { value: rgb(.6, .64, .68) }, uRk: { value: new THREE.Vector4(k, .6, .55, .85) } });
-  const small = [rockGeo(21, 4, { cuts: 4, rough: .22 }), rockGeo(22, 4, { cuts: 6 }), rockGeo(23, 4, { cuts: 3, rough: .2, flat: .2 })], big = [rockGeo(24, 9, { cuts: 5, rough: .24 }), rockGeo(25, 9, { cuts: 7 })];
+  const { small, big } = ctx.art.till;
   const onRock = (x, z) => along(x, z) - margin(x, z) < -15;
   W.rocks({ geos: small, count: 4200, smin: .05, smax: .7, power: 2.4, radius: 150, surf: SURF_ROCK, uniforms: ru(1.5), key: 'rk', seed: 3, place: onRock, sink: .32 });
   W.rocks({ geos: big, count: 260, smin: .7, smax: 5, power: 2.1, radius: 900, inner: 5, surf: SURF_ROCK, uniforms: ru(.4), key: 'rk', seed: 4, fall: 1.5, place: onRock });
   // life: fronds along the meltwater, every one fixed face-on to the star
   const fi = (x, z) => flow[clamp(Math.round((z / SIZE + .5) * 511), 0, 511) * 512 + clamp(Math.round((x / SIZE + .5) * 511), 0, 511)];
   const fronds = W.rocks({
-    geos: [fanGeo(1), fanGeo(2), fanGeo(3)], count: 4200, smin: .1, smax: .85, power: 1.6, radius: 125, fall: 1.25, sink: 0, lift: 0, squash: [.9, 1.3], tilt: .2, yaw: Math.atan2(SH.x, SH.z), yawJ: .3, tint: .25, seed: 14, key: 'fan', opts: { side: THREE.DoubleSide }, life: true, vdecl: 'uniform float uFr;', vert: 'transformed*=uFr;',
+    geos: [fanGeo(1), fanGeo(2), fanGeo(3)].map(g => ({ lods: [g] })), count: 4200, smin: .1, smax: .85, power: 1.6, radius: 125, fall: 1.25, sink: 0, lift: 0, squash: [.9, 1.3], tilt: .2, yaw: Math.atan2(SH.x, SH.z), yawJ: .3, tint: .25, seed: 14, key: 'fan', opts: { side: THREE.DoubleSide }, life: true, vdecl: 'uniform float uFr;', vert: 'transformed*=uFr;',
     place: (x, z) => onRock(x, z) && (fi(x, z) > .4 || N.fbm(x / 21 + 3, z / 21, 2) > .2),
     uniforms: { uStarC: { value: W.sunC }, uFr: frU },
     surf: /* glsl */`uniform vec3 uStarC;
@@ -1253,7 +1263,7 @@ function buildTerminus(ctx) {
   ];
   return W.finish({ pois, day: { lock: 1 }, cam: [22, y0 + 1.7, 12], target: [0, y0 + 3.2, 0], fov: 50, orbit: { minDistance: 5, maxDistance: 220, maxPolarAngle: 1.62, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'terminus', accent: '#ff7a5c', bloom: [.3, .75, 2.2], exposure: 3.4, build: buildTerminus,
+WORLDS.push({ id: 'terminus', art: { kits: ['till'], ground: ['till', 'frost'] }, accent: '#ff7a5c', bloom: [.3, .75, 2.2], exposure: 3.4, build: buildTerminus,
   ages: { now: 1, stops: [
     { k: 'flareYears', x: 1 },
     { k: 'today' },
@@ -1308,8 +1318,7 @@ function buildCinder(ctx) {
   const CHU = { uHt: htU, uRf: rfU, uCh: { value: ch }, uSea: seaU, uSH: { value: new THREE.Vector2(SH.x, SH.z) }, uVolc: { value: new THREE.Vector2(VX, VZ) } };
   const G_LAVA = /* glsl */`uniform vec3 uCh[${NP}],uRf;uniform float uSea,uHt;uniform vec2 uSH,uVolc;
     vec3 heatCol(float h){h=clamp(h,0.,1.);return vec3(1.,.16+.62*h*h,.015+.32*h*h*h)*(pow(h,2.6)*22.+h*.25);}
-    vec2 chanD(vec2 p){float bd=1e9,bs=0.;for(int i=0;i<${NP - 1};i++){vec2 a=uCh[i].xy,ab=uCh[i+1].xy-a;float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);float d=length(p-a-ab*t);if(d<bd){bd=d;bs=mix(uCh[i].z,uCh[i+1].z,t);}}return vec2(bd,bs);}
-    float crust(vec2 uv,float t,out float crack){vec4 a=texture2D(tDetA,uv),b=texture2D(tDetA,uv*3.7+a.rg*.05);float cells=a.b;crack=smoothstep(.2,.02,cells)+smoothstep(.82,.95,b.g)*.6;return clamp(.35+.9*a.r-crack,0.,1.);}`;
+    vec3 chanD(vec2 p){float bd=1e9,bs=0.,sd=1.;for(int i=0;i<${NP - 1};i++){vec2 a=uCh[i].xy,ab=uCh[i+1].xy-a;float t=clamp(dot(p-a,ab)/dot(ab,ab),0.,1.);float d=length(p-a-ab*t);if(d<bd){bd=d;bs=mix(uCh[i].z,uCh[i+1].z,t);sd=ab.x*(p.y-a.y)-ab.y*(p.x-a.x)<0.?-1.:1.;}}return vec3(bd,bs,bd*sd);}   // distance, way along, distance with its side`;
   W.terrain({
     hf, detail, Rmax: 11600, s0: .55, NR: 440, NS: 512, shadow, ao, flow, nearBlend: 1500, key: 'cin', uniforms: CHU, level: SEA, alt: (x, z, r) => -lavaForms(x, z, r),
     surf: G_LAVA + /* glsl */`
@@ -1318,33 +1327,33 @@ function buildCinder(ctx) {
         if(P.y<uSea-.35-(1.-aT)*80.)discard;
         float r=length(P.xz);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float cd=length(P-cameraPosition),nearF=smoothstep(80.,5.,cd),midF=smoothstep(1100.,60.,cd);
-        vec4 a2=texture2D(tDetA,P.xz/330.),a3=texture2D(tDetA,P.xz/37.),a4=texture2D(tDetA,P.xz/4.3),a5=texture2D(tDetA,P.xz/.6);
-        float ropy=smoothstep(.4,.65,a2.r)*mix(.15,1.,aT);                       // smooth ropy flows against rubbly clinker
-        vec3 alb=mix(vec3(.022,.02,.02),vec3(.055,.048,.045),a3.r)*(.8+.4*a4.a);alb=mix(alb,vec3(.075,.05,.04),smoothstep(.7,.9,a2.g)*.5);
+        vec4 a2=texture2D(tDetA,P.xz/330.),a3=texture2D(tDetA,P.xz/37.),a4=texture2D(tDetA,P.xz/4.3);
+        vec4 g=gnd2(P.xz,2.4,0.,a2.g,cd);float ropy=smoothstep(.42,.6,a2.r)*mix(.15,1.,aT);                       // smooth ropy flows against rubbly clinker
+        if(ropy>.01){vec4 g1=gnd2(P.xz,4.2,1.,a2.a,cd);ropy=smoothstep(.35,.65,ropy+(g1.w-g.w)*.4);g=mix(g,g1,ropy);}
+        vec3 alb=mix(vec3(.022,.02,.02),vec3(.055,.048,.045),a3.r)*(.8+.4*a4.a)*(.3+1.6*g.z);alb=mix(alb,vec3(.075,.05,.04),smoothstep(.7,.9,a2.g)*.5);
         float rgh=mix(.92,.42,ropy*(.5+.5*a4.r));
         // earlier ages: weathered grey-brown basalt with pale carbonate sand in the shallows, living reef on the bed, then salt left by the retreating sea
         alb=mix(alb,vec3(.15,.13,.11)*(.7+.6*a3.r),(aR+aB)*.8);float dsea=P.y-uSea;
         alb=mix(alb,vec3(.6,.54,.42)*(.8+.3*a4.a),aR*smoothstep(1.2,-.6,dsea+(a3.r-.5)*.8)*.85);
         float reef=smoothstep(.42,.62,a3.g*.6+a4.r*.4)*smoothstep(95.,25.,length(P.xz-uRf.xy)+(a2.r-.5)*60.)*smoothstep(.3,-.3,dsea);
-        alb=mix(alb,mix(vec3(.55,.2,.16),vec3(.5,.42,.12),a4.b)*(.7+.5*a5.a),reef*aR*uLife*.85);
+        alb=mix(alb,mix(vec3(.55,.2,.16),vec3(.5,.42,.12),a4.b)*(.5+.9*g.z),reef*aR*uLife*.85);
         float bed=smoothstep(uRf.z+.4,uRf.z-1.2,P.y)*smoothstep(-.2,.5,dsea)*aB;alb=mix(alb,vec3(.74,.71,.66)*(.8+.3*a4.a),bed*(.5+.5*smoothstep(.3,.6,a3.r))*.85);
-        float ph=a3.r*26.+a4.r*5.+dot(P.xz,vec2(.8,.6))*.9;vec2 s=vec2(.8,.6)*cos(ph)*.16*ropy*midF;
-        s+=detS(P.xz/3.3)*.5*midF*(1.-ropy*.6)+detS(P.xz/.45)*.45*nearF+detS2(P.xz/1.1)*.7*midF*(1.-ropy)+detS2(P.xz/.2)*.4*nearF*(1.-ropy*.7)+detS(P.xz/28.)*.3;
+        vec2 s=g.xy*(1.-.45*(aR+aB))+detS(P.xz/28.)*.3+detS(P.xz/3.3)*.2*midF;
         vec3 e=vec3(0.);
         // shoreline of the lava sea and glowing cracks near it
         float shore=exp(-max(P.y-uSea,0.)*.55);float ck=smoothstep(.82,.95,a3.g)*smoothstep(.3,.6,a2.a);
         e+=(heatCol(.55+.3*a4.r)*shore*.5+heatCol(.7)*ck*exp(-max(P.y-uSea,0.)*.12)*.35)*aT;
         // the channel
-        if(r<2300.&&aT>0.){vec2 c=chanD(P.xz);float inside=smoothstep(5.6,4.9,c.x)*aT;
-          if(c.x<26.){float ckk;float cr=crust(vec2(c.y*.045-uTime*(.11+.05*smoothstep(4.,0.,c.x)),c.x*.07),uTime,ckk);
-            float heat=clamp(.5+.5*smoothstep(5.,0.,c.x)-cr*.55+ckk*.5,0.,1.);e+=heatCol(heat)*inside*1.15;alb=mix(alb,vec3(.015),inside);rgh=mix(rgh,.35,inside);
-            e+=heatCol(.62)*exp(-max(c.x-5.5,0.)*.33)*(1.-inside)*(.18+.5*ck)*aT;s*=1.-inside;}}
+        if(r<2300.&&aT>0.){vec3 c=chanD(P.xz);float inside=smoothstep(5.6,4.9,c.x)*aT;
+          if(c.x<26.){vec4 m=gnd(vec2(c.y-uTime*1.05,c.z),9.,2.,.31);float rim=smoothstep(3.3,4.9,c.x+(m.w-.7)*1.6);   // rafts of crust ride down the middle as one; along the banks, where they grind past, the melt shows
+            float heat=clamp(.08*(1.-m.w)+m.z*.47+rim*.2*(.5+.9*m.z),0.,.56);e+=heatCol(heat)*inside;alb=mix(alb,vec3(.03,.027,.026),inside);rgh=mix(rgh,.55,inside);
+            e+=heatCol(.44)*exp(-max(c.x-5.5,0.)*.42)*(1.-inside)*(.05+.5*(1.-g.w)+.4*ck)*aT;s=mix(s,vec2(0.),inside);g.w=mix(g.w,1.,inside);}}
         // spatter cone crater
         float rc=length(P.xz-vec2(${CX.toFixed(1)},${CZ.toFixed(1)}));e+=heatCol(.75+.2*a4.r)*smoothstep(11.,6.,rc)*1.2*aT;
         // rivers of lava on the distant shield volcano, following its drainage lines
         float rv=length(P.xz-uVolc);float vf=smoothstep(4200.,900.,rv)*smoothstep(430.,560.,rv);
         e+=heatCol(.62+.25*a2.r)*smoothstep(.5,.68,bk.b+(a2.a-.5)*.1)*vf*(.7+.3*sin(uTime*.7+rv*.01))*1.1+heatCol(.8)*smoothstep(330.,200.,rv)*1.4;
-        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=rgh;sEmi=e*max(uHt,aT);sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.9);}`,
+        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=rgh;sEmi=e*max(uHt,aT);sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,g.w);sAO=mix(1.,bk.g,.9)*g.w;}`,
   });
   const y0 = W.ground(0, 0);
   // lava sea: drifting crust plates that thin toward the day side
@@ -1353,10 +1362,10 @@ function buildCinder(ctx) {
     vertexShader: `varying vec3 vWPos;varying vec3 vNw;void main(){vec4 wp=modelMatrix*vec4(position,1.);vWPos=wp.xyz;vNw=vec3(0.,1.,0.);gl_Position=projectionMatrix*viewMatrix*wp;}`,
     fragmentShader: G_COMMON + G_LAVA + /* glsl */`
       void main(){vec3 P=vWPos;float t=uTime;vec2 p=P.xz+vec2(t*.35,t*.2);float a=dot(P.xz,uSH);
-        vec4 w=texture2D(tDetA,p/900.);vec2 q=p+(w.rg-.5)*120.;float c1,c2;float k1=crust(q/170.,t,c1),k2=crust(q/38.+.3,t,c2);
+        vec4 w=texture2D(tDetA,p/900.);vec2 q=p+(w.rg-.5)*60.;vec4 g1=gnd(q,150.,2.,w.r),g2=gnd(q,41.,2.,w.g);float c1=g1.z,c2=g2.z,k1=(1.-c1)*(.55+.45*g1.w),k2=(1.-c2)*(.55+.45*g2.w);
         float molten=smoothstep(1500.,9000.,a);float cr=clamp(k1*.8+k2*.35-molten*.7,0.,1.);
-        float heat=clamp(.25+.75*(1.-cr)+c1*.7+c2*.3*(1.-cr)+molten*.4,0.,1.);
-        vec3 col=heatCol(heat*(.8+.2*w.a))*.9+vec3(.012,.01,.01)*cr;
+        float heat=clamp(c1*.42+c2*.34*(1.-.5*c1)+.1*(1.-g2.w)+molten*(.3+.3*w.a),0.,.8);
+        vec3 col=heatCol(heat*(.8+.2*w.a))*.9+vec3(.03,.026,.025)*cr;
         vec3 V=normalize(cameraPosition-P);col+=skyTexA(reflect(-V,vec3(0.,1.,0.))).rgb*.06*cr;
         // before the lava: the same basin holding water
         float aR=clamp(1.-uAge,0.,1.),aB=clamp(1.-abs(uAge-1.),0.,1.),aT=clamp(uAge-1.,0.,1.),alpha=1.;
@@ -1369,17 +1378,17 @@ function buildCinder(ctx) {
   }));
   sea.position.y = SEA; sea.frustumCulled = false; W.scene.add(sea);
   const ru = k => ({ uRockA: { value: rgb(.02, .018, .018) }, uRockB: { value: rgb(.06, .05, .046) }, uDust: { value: rgb(.03, .027, .026) }, uRk: { value: new THREE.Vector4(k, .9, .2, .8) } });
-  const small = [rockGeo(31, 4, { cuts: 8, rough: .42 }), rockGeo(32, 4, { cuts: 6, rough: .5 }), rockGeo(33, 4, { cuts: 9, rough: .36 })], big = [rockGeo(34, 9, { cuts: 9, rough: .4 }), rockGeo(35, 9, { cuts: 7, rough: .46 })];
+  const { small, big } = ctx.art.clinker;
   const dry = (x, z, y) => y > SEA + 1 && chan(x, z) > 10;
   W.rocks({ geos: small, count: 3600, smin: .06, smax: .7, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: ru(1.6), key: 'rk', seed: 3, place: dry, sink: .3 });
   W.rocks({ geos: big, count: 200, smin: .7, smax: 4, power: 2.1, radius: 800, inner: 5, surf: SURF_ROCK, uniforms: ru(.45), key: 'rk', seed: 4, fall: 1.5, place: dry });
 
   // life, long past: pale reef limestone from the seas this planet had before its orbit decayed
-  const pale = (k, f) => ({ uRockA: { value: rgb(.34, .31, .25) }, uRockB: { value: rgb(.6, .56, .47) }, uDust: { value: rgb(.045, .038, .034) }, uRk: { value: new THREE.Vector4(k, .6, .3, .85) }, uLam: { value: new THREE.Vector4(.7, f, .38, .75) }, uLamCol: { value: rgb(.19, .16, .13) } });
+  const pale = (k, f) => ({ uRockA: { value: rgb(.34, .31, .25) }, uRockB: { value: rgb(.6, .56, .47) }, uDust: { value: rgb(.045, .038, .034) }, uRk: { value: new THREE.Vector4(k, .6, .3, .85) }, uLam: { value: new THREE.Vector4(.45, f, .38, 0) }, uLamCol: { value: rgb(.19, .16, .13) } });
   const RC = [SH.x * 15 + RT[0] * -22, SH.z * 15 + RT[1] * -22];
   const pU = [pale(.4, 1.8), pale(1.4, 5)];
-  const reefB = W.rocks({ geos: big, count: 10, smin: 1.3, smax: 4.6, power: 1.4, radius: 40, inner: 4, center: RC, surf: SURF_ROCK, uniforms: pU[0], key: 'rk', seed: 21, fall: 1, place: dry, sink: .42, tint: .07, life: true });
-  W.rocks({ geos: small, count: 280, smin: .12, smax: 1, power: 1.8, radius: 46, center: RC, surf: SURF_ROCK, uniforms: pU[1], key: 'rk', seed: 22, fall: 1, place: dry, sink: .35, tint: .07, life: true });
+  const reefB = W.rocks({ geos: ctx.art.reef.big, count: 10, smin: 1.3, smax: 4.6, power: 1.4, radius: 40, inner: 4, center: RC, surf: SURF_ROCK, uniforms: pU[0], key: 'rk', seed: 21, fall: 1, place: dry, sink: .42, tint: .07, life: true });
+  W.rocks({ geos: ctx.art.reef.small, count: 280, smin: .12, smax: 1, power: 1.8, radius: 46, center: RC, surf: SURF_ROCK, uniforms: pU[1], key: 'rk', seed: 22, fall: 1, place: dry, sink: .35, tint: .07, life: true });
   const SL = W.sunLight(rgb(1, .66, .4), 5, { R: 160, hRange: 50, size: 2048, radius: 5, dist: 16000, normalBias: .25 }); W.midShadow({ R: 1700, hRange: 320, size: 2048, bias: 2 });
   // glow thrown onto the ground by the nearest lava
   const lights = []; for (const s of [.17, .27, .37]) { let k = 0; while (k < NP - 2 && ch[k + 1].z < len * s) k++; const p = ch[k]; const pl = new THREE.PointLight(0xff5a1c, 2600, 150, 2); pl.position.set(p.x, W.ground(p.x, p.y) + 2.5, p.y); W.scene.add(pl); lights.push(pl); }
@@ -1418,7 +1427,7 @@ function buildCinder(ctx) {
   ];
   return W.finish({ pois, ground: (x, z) => Math.max(W.ground(x, z), seaU.value), day: { lock: 1 }, cam: [13, y0 + 3.2, 23], target: [0, y0 + 3.4, 0], fov: 52, orbit: { minDistance: 5, maxDistance: 200, maxPolarAngle: 1.62, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'cinder', accent: '#ff7a2e', bloom: [.4, .7, 2.2], exposure: .8, build: buildCinder,
+WORLDS.push({ id: 'cinder', art: { kits: ['clinker', 'reef'], ground: ['clinker', 'ropes', 'crust'] }, accent: '#ff7a2e', bloom: [.4, .7, 2.2], exposure: .8, build: buildCinder,
   ages: { now: 2, stops: [
     { k: 'reefSea' },
     { k: 'boilingOff' },
@@ -1457,12 +1466,12 @@ function buildTholin(ctx) {
         float r=length(P.xz),cd=length(P-cameraPosition);if(P.y<uLevel-.6&&cd>260.)discard;
         vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float nearF=smoothstep(70.,4.,cd),midF=smoothstep(900.,50.,cd);
-        vec4 a2=texture2D(tDetA,P.xz/310.),a3=texture2D(tDetA,P.xz/33.),a4=texture2D(tDetA,P.xz/4.1),a5=texture2D(tDetA,P.xz/.55);
+        vec4 a2=texture2D(tDetA,P.xz/310.),a3=texture2D(tDetA,P.xz/33.),a4=texture2D(tDetA,P.xz/4.1),g=gnd2(P.xz,2.4,0.,a2.r,cd);
         float slope=1.-Nb.y;
         vec3 sed=vec3(.10,.058,.03)*(.75+.5*a3.r),up=vec3(.26,.20,.13)*(.8+.4*a2.g);     // organic sediment, ice-rich upland
         vec3 alb=mix(sed,up,smoothstep(.06,.3,slope+(a2.r-.5)*.12));
         alb=mix(alb,vec3(.21,.16,.105),smoothstep(.5,.75,bk.b)*.7);                            // pale pebble beds in the channels
-        alb*=.86+.28*a4.a;alb*=.93+.14*a5.a;
+        alb*=.86+.28*a4.a;alb*=.35+1.3*g.z;
         // dry epoch: pale evaporite rings on the exposed sea bed, one for each pause of the retreating shore. Red giant age: the ice bedrock is melting
         float dryA=clamp(1.-uAge,0.,1.),rgA=clamp(uAge-1.,0.,1.);float bed=smoothstep(.3,-.5,P.y)*dryA;
         alb=mix(alb,vec3(.52,.44,.31)*(.8+.3*a3.r)*(.72+.28*sin(P.y*6.5+a2.r*7.)),bed*.75);
@@ -1471,12 +1480,11 @@ function buildTholin(ctx) {
         alb=mix(alb,alb*.45,wet);float rgh=mix(.92,.22,wet*wet);
         // life: dark leathery mats along the strand line, cracked into plates, dotted with pale waxy blisters
         float strand=smoothstep(.1,.28,hgt)*smoothstep(1.8,.7,hgt+(a3.r-.5)*.9)*smoothstep(.36,.58,a3.r*.55+a2.g*.45)*uLife*(1.-rgA)*(1.-.5*dryA);
-        vec4 mp=texture2D(tDetA,P.xz/1.7+(a4.rg-.5)*.04);float crack=smoothstep(.5,.72,mp.b);
-        vec3 matc=mix(vec3(.055,.012,.022),vec3(.012,.008,.01),crack)+vec3(.2,.18,.11)*smoothstep(.2,.08,texture2D(tDetA,P.xz/.31).b)*.5*nearF;
-        alb=mix(alb,matc,strand*.92);rgh=mix(rgh,mix(.3,.8,crack),strand);
-        float peb=smoothstep(.3,.18,a5.b)*nearF;alb=mix(alb,vec3(.26,.2,.14),peb*.3*(1.-wet*.5));
-        vec2 s=detS(P.xz/3.1)*.4*midF+detS(P.xz/.44)*.35*nearF+detS2(P.xz/1.15)*.22*midF+detS2(P.xz/.11)*.4*nearF+detS(P.xz/27.)*.25;
-        sNrm=slopeN(Nb,s*(1.-wet*.6));sAlb=alb;sRgh=rgh;sSha=1.;sAO=pow(bk.g,2.2);}`,
+        if(strand>.01){vec4 mp=gnd2(P.xz,1.5,1.,a2.g,cd);float crack=smoothstep(.4,.2,mp.z);strand=smoothstep(.2,.6,strand+(mp.z-.5)*.35);
+        vec3 matc=mix(vec3(.055,.012,.022)*(.5+mp.z),vec3(.012,.008,.01),crack)+vec3(.2,.18,.11)*smoothstep(.2,.08,texture2D(tDetA,P.xz/.31).b)*.5*nearF;
+        alb=mix(alb,matc,strand*.92);rgh=mix(rgh,mix(.3,.8,crack),strand);g=mix(g,mp,strand);}
+        vec2 s=g.xy*.9+detS(P.xz/27.)*.25+detS(P.xz/3.1)*.15*midF;
+        sNrm=slopeN(Nb,s*(1.-wet*.35));sAlb=alb;sRgh=rgh;sSha=micro(sNrm,g.w);sAO=pow(bk.g,2.2)*g.w*g.w;}`,
   });
   const y0 = W.ground(0, 0);
   W.mirror({ level: 0, radius: 22000, deep: rgb(.018, .011, .006), absorb: 1.1, ripple: .3, rippleScale: 1.2, speed: .55, F0: .018, res: 1024,
@@ -1487,7 +1495,7 @@ function buildTholin(ctx) {
       float th=texture2D(tDetA,P.xz/3.1+vec2(-t,t)).r+texture2D(tDetA,P.xz/11.).g*.6+dot(Nn,V)*1.6;
       vec3 irid=.5+.5*cos(6.2831853*(th*1.3+vec3(0.,.33,.67)));col=mix(col,col*(.5+1.*irid),film*.75);alpha=mix(alpha,1.,film*.5);}` });
   const ru = k => ({ uRockA: { value: rgb(.15, .115, .08) }, uRockB: { value: rgb(.33, .265, .19) }, uDust: { value: rgb(.11, .066, .036) }, uRk: { value: new THREE.Vector4(k, .25, .35, .7) } });
-  const small = [rockGeo(41, 4, { cuts: 0, rough: .16, flat: .3 }), rockGeo(42, 4, { cuts: 1, rough: .2, flat: .22 }), rockGeo(43, 4, { cuts: 0, rough: .12, flat: .4 })], big = [rockGeo(44, 8, { cuts: 1, rough: .2, flat: .25 }), rockGeo(45, 8, { cuts: 2, rough: .22, flat: .2 })];
+  const { small, big } = ctx.art.cobble;
   const dry = (x, z, y) => y > -.25;
   const cobbles = W.rocks({ geos: small, count: 9000, smin: .04, smax: .55, power: 2.2, radius: 75, surf: SURF_ROCK, uniforms: ru(2.2), key: 'rk', seed: 3, place: dry, sink: .38, squash: [.5, .8] });
   cobbles.push(...W.rocks({ geos: big, count: 140, smin: .5, smax: 2.4, power: 2.3, radius: 500, inner: 4, surf: SURF_ROCK, uniforms: ru(.6), key: 'rk', seed: 4, fall: 1.5, place: dry, squash: [.5, .8] }));
@@ -1518,7 +1526,7 @@ function buildTholin(ctx) {
   ];
   return W.finish({ pois, day: { noon: 66, min: 3, comp: .35 }, cam: [gx / gl * 17 + gz / gl * 6, y0 + 2.6, gz / gl * 17 - gx / gl * 6], target: [0, y0 + 1.9, 0], fov: 52, clearance: 1.2, ground: (x, z) => Math.max(W.ground(x, z), W.U.uLevel.value), orbit: { minDistance: 4, maxDistance: 160, maxPolarAngle: 1.62, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'tholin', accent: '#e39a4a', bloom: [.12, .6, 3], exposure: 1.15, vig: .34, build: buildTholin,
+WORLDS.push({ id: 'tholin', art: { kits: ['cobble'], ground: ['icebed', 'mud'] }, accent: '#e39a4a', bloom: [.12, .6, 3], exposure: 1.15, vig: .34, build: buildTholin,
   ages: { now: 1, stops: [
     { k: 'dryEpoch' },
     { k: 'today' },
@@ -1560,26 +1568,26 @@ function buildRimefall(ctx) {
       void surface(vec3 P,vec3 N){
         float r=length(P.xz),cd=length(P-cameraPosition);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float nearF=smoothstep(70.,4.,cd),midF=smoothstep(900.,50.,cd);
-        vec4 a2=texture2D(tDetA,P.xz/290.),a3=texture2D(tDetA,P.xz/31.),a4=texture2D(tDetA,P.xz/3.9),a5=texture2D(tDetA,P.xz/.5);
+        vec4 a2=texture2D(tDetA,P.xz/290.),a3=texture2D(tDetA,P.xz/31.),a4=texture2D(tDetA,P.xz/3.9),g0=gnd2(P.xz,1.8,0.,a2.r,cd);
         float slope=1.-Nb.y;
         vec3 snow=vec3(.87,.90,.93)*(.93+.1*a3.r),ice=vec3(.36,.58,.76)*(.8+.4*a3.g);
         float bare=clamp(smoothstep(.16,.42,slope+(a3.r-.5)*.14)+smoothstep(.75,.9,a2.g)*.25,0.,1.);
-        vec3 alb=mix(snow,ice,bare);alb=mix(alb,alb*vec3(.86,.9,.95),smoothstep(.4,.8,a2.r)*.5);alb*=.95+.1*a4.a;
+        vec3 alb=mix(snow,ice,bare);alb=mix(alb,alb*vec3(.86,.9,.95),smoothstep(.4,.8,a2.r)*.5);alb*=.95+.1*a4.a;alb*=mix(vec3(.62,.76,.9),vec3(1.),smoothstep(.2,.9,g0.w))*(.8+.4*g0.z);
         // life: freeze-dried cells in the fallout tint the snow near the vents, in fans drawn out downwind
         float fan=texture2D(tDetA,vec2(P.x/900.,P.z/170.)+a2.rg*.03).r;float org=clamp(clamp(bk.a*1.2+smoothstep(.4,.62,fan)*.75-.15,0.,1.)*smoothstep(.3,.55,fan+bk.a*.45)*uLife*uRm.x,0.,1.);
         alb=mix(alb,alb*vec3(.97,.66,.5),org*(1.-bare*.6));alb=mix(alb,alb*vec3(.78,.74,.64)*(.85+.3*a2.r),uRm.y*.85);   // old ice yellowed by radiation
-        vec2 s=detS(P.xz/2.7)*.34*midF+detS(P.xz/.4)*.3*nearF+detS2(P.xz/1.6)*.28*midF*(.4+bare)+detS(P.xz/23.)*.22+detS(P.xz/.09)*.22*nearF;
+        vec2 s=g0.xy*.8+detS(P.xz/2.7)*.16*midF+detS2(P.xz/1.6)*.2*midF*bare+detS(P.xz/23.)*.22;
         vec3 Nn=slopeN(Nb,s);
         // frost glints: crystal facets that happen to mirror the sun toward the eye
         vec3 V=normalize(cameraPosition-P);vec4 g=texture2D(tDetA,P.xz/.045+V.xz*3.);vec3 nf2=normalize(Nn+(vec3(g.r,g.a,g.g)-.5)*1.5);
         float gl=pow(clamp(dot(reflect(-V,nf2),uSunDir),0.,1.),90.)*step(.62,g.b)*nearF;
-        sNrm=Nn;sAlb=alb;sRgh=mix(.62,.22,bare);sSha=terrShadow(P,Nb,bk.r);sEmi=vec3(9.,9.5,10.)*gl*sSha*.6*(1.-uRm.y*.8);sAO=mix(1.,bk.g,.85);}`,
+        sNrm=Nn;sAlb=alb;sRgh=mix(.62,.22,bare);sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,mix(g0.w,1.,.35));sEmi=vec3(9.,9.5,10.)*gl*sSha*.6*(1.-uRm.y*.8);sAO=mix(1.,bk.g,.85)*g0.w;}`   // light goes some way into snow, so its hollows stay brighter,
   });
   const y0 = W.ground(0, 0);
   const ru = k => ({ uRockA: { value: rgb(.42, .6, .74) }, uRockB: { value: rgb(.74, .82, .88) }, uDust: { value: rgb(.87, .9, .93) }, uRk: { value: new THREE.Vector4(k, .35, .8, .35) } });
   let lamK = 1; const lamU = [], setLam = () => lamU.forEach(u => { u.uLam.value.x = LIFE.value > .5 ? .55 * lamK : 0; }); W.lifeFns.push(setLam);
   const banded = (k, f) => { const u = { ...ru(k), uLam: { value: new THREE.Vector4(.55, f, .22, 0) }, uLamCol: { value: rgb(.72, .46, .33) } }; lamU.push(u); return u; };
-  const small = [rockGeo(51, 4, { cuts: 9, rough: .2 }), rockGeo(52, 4, { cuts: 8, rough: .26 }), rockGeo(53, 4, { cuts: 10, rough: .18, flat: .2 })], big = [rockGeo(54, 9, { cuts: 10, rough: .2 }), rockGeo(55, 9, { cuts: 9, rough: .24 })];
+  const { small, big } = ctx.art.ice;
   W.rocks({ geos: small, count: 2600, smin: .06, smax: .8, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: banded(1.2, 5), key: 'rk', seed: 3, sink: .35 });
   const bigR = W.rocks({ geos: big, count: 320, smin: .8, smax: 7, power: 1.9, radius: 900, inner: 6, surf: SURF_ROCK, uniforms: banded(.3, 1.5), key: 'rk', seed: 4, fall: 1.4, place: (x, z) => fd(x, z) > 30 });
   W.sunLight(0xffffff, 10, { R: 150, hRange: 60, size: 4096, radius: 1.2, dist: 12000, normalBias: .1 }); W.midShadow({ R: 1500, hRange: 260 });
@@ -1627,7 +1635,7 @@ function buildRimefall(ctx) {
   ];
   return W.finish({ pois, day: { noon: 50, min: -12, flip: true, maxExpo: 2.2 }, cam: [7, y0 + 1.9, 25], target: [0, y0 + 6, 0], fov: 54, orbit: { minDistance: 5, maxDistance: 220, maxPolarAngle: 1.64, autoRotateSpeed: .14 } });
 }
-WORLDS.push({ id: 'rimefall', accent: '#9fe3ff', bloom: [.3, .7, 2.4], exposure: .62, build: buildRimefall,
+WORLDS.push({ id: 'rimefall', art: { kits: ['ice'], ground: ['frost'] }, accent: '#9fe3ff', bloom: [.3, .7, 2.4], exposure: .62, build: buildRimefall,
   ages: { now: 1, stops: [
     { k: 'quietShell', x: 1 },
     { k: 'today' },
@@ -1811,26 +1819,26 @@ function buildErebus(ctx) {
       void surface(vec3 P,vec3 N){
         float r=length(P.xz),cd=length(P-cameraPosition);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float wf=smoothstep(uHF.w*.4,uHF.w,r);vec3 Nb=normalize(mix(N,nf,wf));
         float nearF=smoothstep(70.,4.,cd),midF=smoothstep(1000.,50.,cd);
-        vec4 a2=texture2D(tDetA,P.xz/340.),a3=texture2D(tDetA,P.xz/36.),a4=texture2D(tDetA,P.xz/4.4),a5=texture2D(tDetA,P.xz/.6);
+        vec4 a2=texture2D(tDetA,P.xz/340.),a3=texture2D(tDetA,P.xz/36.),a4=texture2D(tDetA,P.xz/4.4),g=gnd2(P.xz,6.5,0.,a2.r,cd);
         float flat_=smoothstep(2.5,.15,P.y),slope=1.-Nb.y;
         // evaporite crust broken into polygons with raised rims
-        vec4 pg=texture2D(tDetA,P.xz/46.+(a3.rg-.5)*.02);float rim=smoothstep(.46,.7,pg.b);
-        vec3 salt=mix(vec3(.2,.19,.18),vec3(.5,.49,.47),rim)*(.85+.3*a4.a);salt*=.9+.2*a2.r;
+        float rim=smoothstep(.4,.8,g.z);
+        vec3 salt=mix(vec3(.2,.19,.18),vec3(.52,.51,.49),rim)*(.85+.3*a4.a)*(.55+.45*g.w);salt*=.9+.2*a2.r;
         vec3 rock=mix(vec3(.05,.045,.04),vec3(.16,.13,.105),smoothstep(.3,.7,a2.r*.5+a3.r*.5))*(.8+.4*a4.a);rock=mix(rock,vec3(.2,.17,.14),smoothstep(.3,.08,slope)*.5);
         float aS=clamp(1.-uAge,0.,1.);vec3 alb=mix(rock,mix(salt,vec3(.2,.175,.14)*(.8+.4*a3.r),aS),flat_);   // lake-bed mud before the salt
         // life: salt-loving microbes tint the brine pink
         float pink=smoothstep(.4,.64,a2.g*.6+a3.r*.4)*flat_*(1.-rim*.8);alb=mix(alb,vec3(.38,.07,.11)*(.8+.4*a4.a),pink*.8*uLife*clamp(uAge,0.,1.)*clamp(2.-uAge,0.,1.));
-        vec2 s=(detS(P.xz/3.3)*.45*midF+detS(P.xz/.46)*.4*nearF+detS2(P.xz/1.2)*.5*midF+detS(P.xz/29.)*.3)*(1.-flat_)+vec2(dFdx(pg.b),dFdy(pg.b))*0.;
-        s+=detS(P.xz/.33)*.25*flat_*nearF;
-        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=mix(.95,.55,flat_);sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.9);}`,
+        vec2 s=(detS(P.xz/3.3)*.45*midF+detS(P.xz/.46)*.4*nearF+detS2(P.xz/1.2)*.5*midF+detS(P.xz/29.)*.3)*(1.-flat_);
+        s+=g.xy*flat_*(1.-.5*aS);float go=mix(1.,g.w,flat_);
+        sNrm=slopeN(Nb,s);sAlb=alb;sRgh=mix(.95,.55,flat_);sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,go);sAO=mix(1.,bk.g,.9)*go;}`,
   });
-  W.mirror({ level: 0, radius: 21000, deep: rgb(.03, .034, .036), absorb: 9, ripple: .012, rippleScale: 1.2, speed: .35, F0: .035, res: Math.round(1536 * Math.max(window.__q || 1, .5)) });
+  W.mirror({ level: 0, radius: 21000, deep: rgb(.03, .034, .036), absorb: 9, ripple: .012, rippleScale: 1.2, speed: .35, F0: .035, res: Math.round(1536 * Math.max(window.__q || 1, .5)),
+    extra: `void waterExtra(inout vec3 col,inout float alpha,vec3 P,vec3 Nn,float depth){vec4 g=gnd2(P.xz,6.5,0.,texture2D(tDetA,P.xz/340.).r,length(P-cameraPosition));float w=smoothstep(.62,.46,g.z+(texture2D(tDetA,P.xz/36.).r-.5)*.5);alpha=mix(alpha*mix(1.,.15+.85*w,uAge),min(alpha*1.6+.12,1.),w*uAge*.6);}` });
   const ru = k => ({ uRockA: { value: rgb(.05, .045, .04) }, uRockB: { value: rgb(.17, .14, .115) }, uDust: { value: rgb(.6, .58, .55) }, uRk: { value: new THREE.Vector4(k, .6, .5, .9) } });
   // tufa towers: carbonate built up by microbial mats around lake-bed springs, back when this planet had a sun
-  const tufa = [rockGeo(91, 10, { cuts: 0, rough: .5 }), rockGeo(92, 10, { cuts: 0, rough: .62 }), rockGeo(93, 9, { cuts: 1, rough: .46 })];
-  const tu = { uRockA: { value: rgb(.3, .275, .24) }, uRockB: { value: rgb(.58, .54, .48) }, uDust: { value: rgb(.5, .47, .42) }, uRk: { value: new THREE.Vector4(.55, 1.7, .25, .95) }, uLam: { value: new THREE.Vector4(.4, 1.3, .02, 0) }, uLamCol: { value: rgb(.22, .19, .16) }, uTf: tfU };
+  const tufa = ctx.art.tufa.big; const tu = { uRockA: { value: rgb(.3, .275, .24) }, uRockB: { value: rgb(.58, .54, .48) }, uDust: { value: rgb(.5, .47, .42) }, uRk: { value: new THREE.Vector4(.55, 1.7, .25, .95) }, uLam: { value: new THREE.Vector4(.4, 1.3, .02, 0) }, uLamCol: { value: rgb(.22, .19, .16) }, uTf: tfU };
   [[-13, -30, 15, 26], [27, -64, 22, 32], [-62, -112, 32, 36], [74, -150, 40, 30], [-140, -62, 38, 28], [130, 40, 36, 22]].forEach((c, i) => W.rocks({ geos: tufa, count: c[3], smin: .7, smax: 3.1, power: 1.3, radius: c[2], center: [c[0], c[1]], fall: .8, tilt: .22, squash: [1.9, 4.3], sink: .05, lift: 0, surf: SURF_ROCK, uniforms: tu, key: 'tufa', vdecl: 'uniform float uTf;', vert: 'transformed*=uTf;', seed: 50 + i, tint: .08, life: true }));
-  const small = [rockGeo(61, 4, { cuts: 6 }), rockGeo(62, 4, { cuts: 5, rough: .34 })], big = [rockGeo(64, 9, { cuts: 7 }), rockGeo(65, 9, { cuts: 6, rough: .34 })];
+  const { small, big } = ctx.art.block;
   W.rocks({ geos: small, count: 900, smin: .08, smax: .7, power: 2.2, radius: 140, surf: SURF_ROCK, uniforms: ru(1.4), key: 'rk', seed: 3, sink: .25, fall: 1.2 });
   W.rocks({ geos: big, count: 70, smin: .7, smax: 3.5, power: 2, radius: 700, inner: 12, surf: SURF_ROCK, uniforms: ru(.4), key: 'rk', seed: 4, fall: 1.3 });
   const SL = W.sunLight(rgb(1, .72, .46), 6.5, { R: 150, hRange: 40, size: 2048, radius: 5, dist: 20000, normalBias: .2 }); W.midShadow({ R: 1500, hRange: 200, size: 2048, bias: 2 });
@@ -1852,7 +1860,7 @@ function buildErebus(ctx) {
   ];
   return W.finish({ pois, day: { noon: 60, min: 3, comp: .3 }, cam: [8, 1.7, 21], target: [0, 3.8, 0], fov: 55, clearance: 1.1, ground: (x, z) => Math.max(W.ground(x, z), W.U.uLevel.value), orbit: { minDistance: 5, maxDistance: 200, maxPolarAngle: 1.64, autoRotateSpeed: .14 } });
 }
-WORLDS.push({ id: 'erebus', accent: '#ffb86b', bloom: [.2, .7, 3.2], exposure: 1.2, build: buildErebus,
+WORLDS.push({ id: 'erebus', art: { kits: ['block', 'tufa'], ground: ['salt'] }, accent: '#ffb86b', bloom: [.2, .7, 3.2], exposure: 1.2, build: buildErebus,
   ages: { now: 1, stops: [
     { k: 'underASun' },
     { k: 'today' },
@@ -1934,17 +1942,17 @@ function buildGemina(ctx) {
       void surface(vec3 P,vec3 N){
         float r=length(P.xz),cd=length(P-cameraPosition);vec4 bk=hfBake(P.xz);vec3 nf=hfNormal(P.xz);float gl=smoothstep(.3,2.5,vAlt),wf=smoothstep(uHF.w*.4,uHF.w,r)*(1.-gl);vec3 Nb=normalize(mix(N,nf,wf));
         float nearF=smoothstep(80.,5.,cd),midF=smoothstep(1300.,60.,cd);
-        vec4 a1=texture2D(tDetA,P.xz/3300.),a2=texture2D(tDetA,P.xz/390.),a3=texture2D(tDetA,P.xz/44.),a4=texture2D(tDetA,P.xz/5.),a5=texture2D(tDetA,P.xz/.65);
+        vec4 a1=texture2D(tDetA,P.xz/3300.),a2=texture2D(tDetA,P.xz/390.),a3=texture2D(tDetA,P.xz/44.),a4=texture2D(tDetA,P.xz/5.),g=gnd2(P.xz,2.2,0.,a2.r,cd);
         float slope=1.-Nb.y,hgt=P.y-uLevel;
         // bedrock with tilted strata, scree, alpine turf, snow
         float strata=texture2D(tDetA,vec2(P.y*.011+dot(P.xz,vec2(.0016,.0009))+a2.r*.08,.37)).r;
         vec4 tr=tri(tDetA,P,Nb,.021);
         vec3 rock=mix(vec3(.11,.10,.095),vec3(.25,.22,.19),smoothstep(.3,.7,strata*.6+tr.r*.4))*(.75+.5*tr.g)*(.9+.2*a4.a);
-        vec3 scree=vec3(.2,.185,.165)*(.75+.5*a4.b);
-        vec3 turf=mix(vec3(.05,.022,.028),vec3(.13,.036,.045),smoothstep(.3,.7,a2.r*.6+a3.r*.4));turf=mix(turf,vec3(.07,.085,.03),smoothstep(.45,.75,a1.g*.5+a2.g*.5)*.7)*(.75+.5*a4.a)*(.8+.4*a5.b);
+        vec3 scree=vec3(.2,.185,.165)*(.3+1.4*g.z);
+        vec3 turf=mix(vec3(.05,.022,.028),vec3(.13,.036,.045),smoothstep(.3,.7,a2.r*.6+a3.r*.4));turf=mix(turf,vec3(.07,.085,.03),smoothstep(.45,.75,a1.g*.5+a2.g*.5)*.7)*(.75+.5*a4.a)*(.4+1.2*g.z);
         float rk=smoothstep(.22,.42,slope+(a3.r-.5)*.1);
         float tf=smoothstep(.24,.1,slope+(a3.g-.5)*.08)*smoothstep(520.+uGm.z,260.+uGm.z,hgt+(a2.r-.5)*220.)*clamp(uGm.y,0.,1.);
-        vec3 alb=mix(scree,rock,rk);alb=mix(alb,turf,tf*(1.-rk)*uLife);
+        vec3 alb=mix(scree,rock,rk);alb=mix(alb,turf,tf*(1.-rk)*uLife*mix(1.,smoothstep(.95,.55,g.z),nearF));   // stones show through the turf
         float sn=smoothstep(380.+uGm.x,620.+uGm.x,hgt+(a2.r-.5)*300.+(a1.r-.5)*260.-slope*420.)*smoothstep(.62,.36,slope+(tr.r-.5)*.2);
         sn=max(sn,smoothstep(.55,.9,(1.-bk.r))*smoothstep(380.+uGm.x,620.+uGm.x,hgt)*smoothstep(.5,.3,slope)*.8);
         alb=mix(alb,vec3(.86,.88,.9),sn);float rgh=mix(.93,.6,sn);
@@ -1955,19 +1963,19 @@ function buildGemina(ctx) {
           gi=mix(gi,vec3(.27,.26,.24),smoothstep(.6,.78,texture2D(tDetA,vec2(dot(P.xz,vec2(.6,.8))/75.,dot(P.xz,vec2(-.8,.6))/1100.)+a1.rg*.05).r)*.55);
           alb=mix(alb,gi,gl);rgh=mix(rgh,.5,gl);rk*=1.-gl;sn*=1.-gl;}
         float bh=tr.r*.7+tr.g*.4;vec3 Nn=mix(Nb,bumpN(Nb,P,bh,.9),rk*(1.-sn)*midF);
-        vec2 s=(detS(P.xz/3.6)*.45*midF+detS(P.xz/.5)*.4*nearF+detS2(P.xz/1.2)*.4*midF*(1.-tf)+detS(P.xz/31.)*.28)*(1.-sn*.75);
-        sNrm=slopeN(Nn,s);sAlb=alb;sRgh=rgh;sSha=terrShadow(P,Nb,bk.r);sAO=mix(1.,bk.g,.9);}`,
+        vec2 s=(g.xy*.9*(1.-.6*max(gl,rk))+detS(P.xz/3.6)*.2*midF+detS(P.xz/31.)*.28)*(1.-sn*.6);
+        float go=mix(g.w,1.,max(max(sn,rk),gl)*.6);sNrm=slopeN(Nn,s);sAlb=alb;sRgh=rgh;sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,go);sAO=mix(1.,bk.g,.9)*go;}`,
   });
   const y0 = W.ground(0, 0);
   W.mirror({ level: L, radius: 9000, deep: rgb(.006, .02, .028), absorb: .5, ripple: .32, rippleScale: .8, speed: .8, F0: .02, res: Math.round(1280 * Math.max(window.__q || 1, .5)), uniforms: { tLk: { value: lkT } }, extra: `uniform sampler2D tLk;void waterExtra(inout vec3 col,inout float alpha,vec3 P,vec3 Nn,float depth){vec4 m=texture2D(tLk,hfG(P.xz)*uHB.x+uHB.y);if(mix(m.r,m.g,step(1.,uAge-1e-4))<.5)discard;}` });
   const ru = k => ({ uRockA: { value: rgb(.1, .095, .09) }, uRockB: { value: rgb(.27, .25, .22) }, uDust: { value: rgb(.12, .13, .06) }, uRk: { value: new THREE.Vector4(k, .6, .35, .9) } });
-  const small = [rockGeo(71, 4, { cuts: 7 }), rockGeo(72, 4, { cuts: 5, rough: .32 }), rockGeo(73, 4, { cuts: 8, flat: .15 })], big = [rockGeo(74, 9, { cuts: 8 }), rockGeo(75, 9, { cuts: 6, rough: .32 })];
+  const { small, big } = ctx.art.block;
   W.rocks({ geos: small, count: 3600, smin: .06, smax: .8, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: ru(1.4), key: 'rk', seed: 3, sink: .33 });
   W.rocks({ geos: big, count: 280, smin: .8, smax: 6, power: 2, radius: 1000, inner: 5, surf: SURF_ROCK, uniforms: ru(.36), key: 'rk', seed: 4, fall: 1.5, place: (x, z, y) => y > L + 1 });
   // life: tussocks and cushion plants with a wine-red pigment
   const veg = (x, z, y) => { if (y < L + .35 || y > L + 300) return false; const sl = Math.hypot(W.ground(x + 1.5, z) - W.ground(x - 1.5, z), W.ground(x, z + 1.5) - W.ground(x, z - 1.5)) / 3; return sl < .34 && N.fbm(x / 17 + 2, z / 17, 2) > -.22; };
   const veg1 = W.rocks({
-    geos: [tussockGeo(1), tussockGeo(2), tussockGeo(3)], count: 9000, smin: .22, smax: .7, power: 1.4, radius: 62, fall: 1.15, sink: .04, lift: 0, squash: [.85, 1.3], tilt: .25, tint: .2, seed: 41, key: 'tus', place: veg, life: true, opts: { side: THREE.DoubleSide, vertexColors: true }, uniforms: { uVg: vgU }, vdecl: 'uniform float uVg;varying float vTip;',
+    geos: [tussockGeo(1), tussockGeo(2), tussockGeo(3)].map(g => ({ lods: [g] })), count: 9000, smin: .22, smax: .7, power: 1.4, radius: 62, fall: 1.15, sink: .04, lift: 0, squash: [.85, 1.3], tilt: .25, tint: .2, seed: 41, key: 'tus', place: veg, life: true, opts: { side: THREE.DoubleSide, vertexColors: true }, uniforms: { uVg: vgU }, vdecl: 'uniform float uVg;varying float vTip;',
     vert: `vTip=position.y;transformed*=uVg;
       #ifdef USE_INSTANCING
         float sph=instanceMatrix[3].x*.7+instanceMatrix[3].z*.9;
@@ -1978,7 +1986,7 @@ function buildGemina(ctx) {
     surf: `varying float vTip;void surface(vec3 P,vec3 N){float n=texture2D(tDetA,P.xz*.6).r;sAlb=vec3(.8+.4*n);sRgh=1.;sNrm=normalize(N+vec3(0.,.6,0.));sSha=terrShadow(P,N,1.);sAO=1.;
       sEmi=vec3(.04,.55,.42)*smoothstep(.4,1.,vTip)*smoothstep(.35,.6,texture2D(tDetA,P.xz*.013).r+.25*sin(uTime*.6+P.x*.2))*uNight*uLife*.09;}`,   // after dark the blade tips glow, in slow patches
   });
-  const veg2 = W.rocks({ geos: [rockGeo(81, 5, { cuts: 0, rough: .14, flat: .3 }), rockGeo(82, 5, { cuts: 0, rough: .1, flat: .4 })], count: 520, smin: .12, smax: .8, power: 1.5, radius: 85, fall: 1.1, place: veg, sink: .5, squash: [.5, .75], tilt: .2, surf: SURF_ROCK, uniforms: { uRockA: { value: rgb(.1, .15, .05) }, uRockB: { value: rgb(.22, .27, .1) }, uDust: { value: rgb(.2, .25, .1) }, uRk: { value: new THREE.Vector4(4, .35, 0, .9) } }, key: 'rk', seed: 42, life: true });
+  const veg2 = W.rocks({ geos: ctx.art.cushion.big, count: 520, smin: .12, smax: .8, power: 1.5, radius: 85, fall: 1.1, place: veg, sink: .5, squash: [.5, .75], tilt: .2, surf: SURF_ROCK, uniforms: { uRockA: { value: rgb(.1, .15, .05) }, uRockB: { value: rgb(.22, .27, .1) }, uDust: { value: rgb(.2, .25, .1) }, uRk: { value: new THREE.Vector4(4, .35, 0, .9) } }, key: 'rk', seed: 42, life: true });
   W.sunAuto({ R: 150, hRange: 90, size: 4096, radius: 1.6, dist: 26000, normalBias: .09 }); W.midShadow({ R: 2200, hRange: 900, dist: 30000 });
   l2 = W.sunLight(0xffffff, 1, { d: SUN2, R: 150, hRange: 90, size: 2048, radius: 1.6, dist: 26000, normalBias: .14 }); W.light();
   const cx = -Math.cos(toLake - .1) * 20, cz = -Math.sin(toLake - .1) * 20;
@@ -2000,7 +2008,7 @@ function buildGemina(ctx) {
   ];
   return W.finish({ pois, day: { noon: 58, pm: true, min: -15 }, ground: (x, z) => Math.max(W.ground(x, z), W.U.uLevel.value), cam: [cx, y0 + 2.4, cz], target: [0, y0 + 3.4, 0], fov: 50, orbit: { minDistance: 5, maxDistance: 260, maxPolarAngle: 1.66, autoRotateSpeed: .14 } });
 }
-WORLDS.push({ id: 'gemina', accent: '#ffd08a', bloom: [.2, .7, 4.5], exposure: .66, build: buildGemina,
+WORLDS.push({ id: 'gemina', art: { kits: ['block', 'cushion'], ground: ['alpine'] }, accent: '#ffd08a', bloom: [.2, .7, 4.5], exposure: .66, build: buildGemina,
   ages: { now: 1, stops: [
     { k: 'iceAge', x: 1 },
     { k: 'today' },
@@ -2080,8 +2088,9 @@ async function go(i, instant) {
   const scene = new THREE.Scene(), tracked = [];
   time = 0; T.value = 0; input.dx = input.dy = 0; errBox.style.display = 'none'; fly = null; sel = -1; heavy = 0; lastG = null;
   camera.fov = 50; camera.near = .4; camera.far = 400000; camera.up.set(0, 1, 0); resize();
-  let w = {}; const tb = performance.now(); ageCur = ageTo = def.ages ? (boot && boot.age !== null && def.ages.stops[+boot.age] ? +boot.age : def.ages.now) : 0;
-  try { w = def.build({ scene, camera, T, renderer, pmrem, controls, input, fovK, id: i, age: ageCur, track: x => (tracked.push(x), x) }) || {}; }
+  let w = {}, art = null; try { art = await loadArt(def.art, renderer); } catch (e) { console.error(e); showErr('Some files of this world could not be loaded. Check the connection and reload the page.'); }
+  const tb = performance.now(); ageCur = ageTo = def.ages ? (boot && boot.age !== null && def.ages.stops[+boot.age] ? +boot.age : def.ages.now) : 0;
+  if (art) try { w = def.build({ art, scene, camera, T, renderer, pmrem, controls, input, fovK, id: i, age: ageCur, track: x => (tracked.push(x), x) }) || {}; }
   catch (e) { console.error(e); showErr('This world failed to generate: ' + e.message); }
   console.log('BUILD ' + def.id + ' ' + Math.round(performance.now() - tb) + ' ms');
   camera.fov = w.fov || 50; if (w.far) camera.far = w.far; if (w.near) camera.near = w.near;
