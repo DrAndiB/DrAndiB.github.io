@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 ART = pathlib.Path(__file__).resolve().parents[2]/'demos/alien-worlds/art'; ART.mkdir(exist_ok=True)
 u8 = lambda a: np.uint8(np.clip(np.rint(a*255), 0, 255))
-def solids(work, name, q=80):
+def solids(work, name, q=30):
     Z = np.load(work/f'solids/{name}.npz'); B = np.load(work/f'solids/{name}-baked.npz'); n = int(Z['n']); sq = []; blob = bytearray(); meta = []
     for k in range(n):
         m = Z[f'm{k}']; ao = B[f'ao{k}']; ao = np.where(np.isfinite(ao), ao, 1); sq.append([u8(m[..., 0]*.5+.5), u8(m[..., 1]*.5+.5), u8(ao), u8(m[..., 2])]); lods = []
@@ -21,7 +21,7 @@ def solids(work, name, q=80):
         for j, a in enumerate(s): im[y:y+512, j*512:j*512+512] = a
         y += 512
     Image.fromarray(im).save(ART/f'{name}.webp', quality=q, method=6); j = json.dumps(meta, separators=(',', ':')).encode(); j += b' '*(-len(j) % 4); (ART/f'{name}.bin').write_bytes(struct.pack('<I', len(j))+j+bytes(blob)); print(name, im.shape, f'{(ART/f"{name}.webp").stat().st_size/1e3:.0f} KB + {(ART/f"{name}.bin").stat().st_size/1e3:.0f} KB')
-def grounds(work, name, q=72):
+def grounds(work, name, q=30):
     a = np.load(work/f'grounds/{name}.npy'); im = np.block([[u8(a[..., 0]*.5+.5), u8(a[..., 1]*.5+.5)], [u8(a[..., 2]), u8(a[..., 3])]]); Image.fromarray(im).save(ART/f'g-{name}.webp', quality=q, method=6); print(name, im.shape, f'{(ART/f"g-{name}.webp").stat().st_size/1e3:.0f} KB')
 if __name__ == '__main__':
     work = pathlib.Path(sys.argv[1]); kind = sys.argv[2]; names = sys.argv[3:] or [p.stem.replace('-baked', '') for p in sorted((work/kind).glob('*-baked.npz' if kind == 'solids' else '*.npy'))]
