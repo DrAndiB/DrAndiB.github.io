@@ -7,11 +7,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { setupCopy, mdToHtml } from './copy-edit.js';
-import { loadArt } from './art.js';
+import { loadArt, dropArt } from './art.js';
 /* ───────────── pure generation code: noise, height fields, craters, erosion, baked light ───────────── */
 const TAU = Math.PI * 2, SQ2 = Math.SQRT2;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -1855,7 +1853,7 @@ function buildErebus(ctx) {
       if(d.y<0.)c=mix(c,mix(vec3(.03,.025,.02),vec3(.07,.1,.1),aS),smoothstep(0.,-.3,d.y));return vec4(c,1.);}`,
     domeUniforms: domeU,
     domeGLSL: /* glsl */`uniform sampler2D tBH;uniform vec3 uBH,uBX,uBY;uniform float uHalf,uPxA;\n${G_SF}
-      bool bad(vec3 c){return any(isnan(c))||any(isinf(c));}
+      bool bad(vec3 c){return any(equal(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u)));}   // NaN or infinite, read from the bits: isnan() may be optimised away
       // a few traced rays come back undefined; patch those texels from their neighbours
       vec3 bhTex(vec2 uv){vec3 c=texture2D(tBH,uv).rgb;if(bad(c)){c=vec3(0.);float n=0.;for(int i=0;i<8;i++){float a=float(i)*.7853982;vec3 s=texture2D(tBH,uv+vec2(cos(a),sin(a))*${(3.5 / sz).toFixed(6)}).rgb;if(!bad(s)){c+=s;n+=1.;}}c/=max(n,1.);}return c;}
       vec3 skyExtra(vec3 d,vec3 col,float tr){float f=dot(d,uBH);if(uAge<=0.)return col;
@@ -2132,7 +2130,7 @@ async function go(i, instant) {
   const def = WORLDS[i]; $('loading').textContent = COPY.t('ui.loading', { name: COPY.t(def.id + '.name') });
   document.body.classList.add('swap'); veil.classList.remove('clear'); await wait(instant ? 30 : 480);
   if (!started) { makeDetailTextures(renderer); started = true; }
-  if (cur) { disposeWorld(cur); cur = null; }
+  if (cur) { disposeWorld(cur); cur = null; } dropArt();
   const scene = new THREE.Scene(), tracked = [];
   time = 0; T.value = 0; input.dx = input.dy = 0; errBox.style.display = 'none'; fly = null; sel = -1; heavy = 0; lastG = null;
   camera.fov = 50; camera.near = .4; camera.far = 400000; camera.up.set(0, 1, 0); resize();
