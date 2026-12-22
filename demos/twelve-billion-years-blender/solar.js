@@ -288,7 +288,7 @@ void main(){
   vec3 pc = aCloud*mix(1.0,0.3,c);
   pc = vec3(pc.x*cos(ca)-pc.z*sin(ca), pc.y*mix(1.0,0.25,c), pc.x*sin(ca)+pc.z*cos(ca));
   float r = aDisk.x; float ang = aDisk.y+uTime*${KEP.toFixed(1)}*pow(r,-1.5)+ca;
-  vec3 pd = vec3(cos(ang)*r,aDisk.z,sin(ang)*r);
+  vec3 pd = vec3(cos(ang)*r,aDisk.z,-sin(ang)*r); pc.z = -pc.z;
   vec3 p = mix(pc,pd,c);
   vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv;
   float big = step(.86,aRnd.z);
@@ -325,7 +325,7 @@ const gasU = (function(){ const n = small ? 110 : 150, a = new Float32Array(n*3)
   return FX.puffs(n+m, {aA:[A,3], aB:[B,3], aR:[R,4]}, 'uniform float uCollapse,uOpacity,uGapJ,uClearR,uGain; uniform vec4 uWave;', `
     float c0 = clamp(uCollapse+(aR.x-0.5)*0.5*sin(3.14159*clamp(uCollapse,0.0,1.0)),0.0,1.0); c0 = c0*c0*(3.0-2.0*c0);
     float ca = uTime*0.012+c0*1.6; vec3 pc = aA*mix(1.0,0.3,c0); pc = vec3(pc.x*cos(ca)-pc.z*sin(ca), pc.y*mix(1.0,0.25,c0), pc.x*sin(ca)+pc.z*cos(ca));
-    float r = aB.x; float ang = aB.y+uTime*${KEP.toFixed(1)}*pow(r,-1.5)+ca; vec3 pd = vec3(cos(ang)*r,aB.z,sin(ang)*r);
+    float r = aB.x; float ang = aB.y+uTime*${KEP.toFixed(1)}*pow(r,-1.5)+ca; vec3 pd = vec3(cos(ang)*r,aB.z,-sin(ang)*r); pc.z = -pc.z;
     float dark = step(.62,fract(aR.w*13.7+aR.x*5.1));
     c = mix(pc,pd,c0); size = mix(mix(92.,64.,dark)*aR.y,(7.+r*.24)*aR.y,c0); stretch = mix(vec2(1.),vec2(1.7,.42),c0); rot *= 1.-c0;
     vec3 cloudCol = mix(vec3(0.62,0.24,0.22),vec3(0.20,0.27,0.58),aR.z); cloudCol = mix(cloudCol,vec3(.17,.09,.075),dark);
@@ -335,7 +335,7 @@ const gasU = (function(){ const n = small ? 110 : 150, a = new Float32Array(n*3)
     alpha = uOpacity*mix(mix(.75,.95,dark),(1.-uGapJ*exp(-pow((r-43.0)/3.6,2.0)))*smoothstep(uClearR-8.,uClearR+8.,r)*.42*(1.-smoothstep(.28,.60,abs(normalize(cameraPosition-pd).y))),c0);`,
     {uCollapse:{value:0}, uOpacity:{value:0}, uGapJ:{value:0}, uClearR:{value:0}, uGain:{value:1}, uWave:{value:new THREE.Vector4(1,0,0,-999)}}, {light:GASL, order:-3}).u; })();
 /* the disk itself: layers of dust with the gaps the giants open in it, lit by the young Sun */
-const diskS = FX.sheet({r0:4.6, r1:134, h:.052, w:KEP, layers:9, tau:1.5, near:[4,26], a:[1.,.66,.36], b:[.50,.34,.25], c:[.20,.24,.36], order:-2,
+const diskS = FX.sheet({ccw:1, r0:4.6, r1:134, h:.052, w:KEP, layers:9, tau:1.5, near:[4,26], a:[1.,.66,.36], b:[.50,.34,.25], c:[.20,.24,.36], order:-2,
   decls:'uniform float uGaps,uGapJ,uClearR,uShock;', uniforms:{uGaps:{value:0}, uGapJ:{value:0}, uClearR:{value:0}, uShock:{value:-1}},
   gaps:'gap = 1.0-uGapJ*.96*exp(-pow((r-43.0)/3.6,2.0))-uGaps*(exp(-pow((r-50.0)/2.4,2.0))+0.85*exp(-pow((r-60.0)/2.2,2.0))+0.85*exp(-pow((r-66.0)/2.2,2.0))); gap = clamp(gap,0.,1.)*smoothstep(uClearR-8.0,uClearR+8.0,r);',
   extra:'if (uShock > 0.) { float sh = exp(-pow((r-uShock)/(3.+uShock*.07),2.))*exp(-uShock*.012); e += (c*3.+vec3(1.,.8,.6)*.6)*sh*(.4+d); }'});
@@ -356,7 +356,7 @@ void main(){
   float sc = type>1.5 ? smoothstep(rn*0.6,rn*0.6+0.4,uScatter) : 0.0;
   float r = mix(aA.x,aB.x,sc*sc)*uExpand; float y = mix(aA.z,aB.y,sc)*uExpand;
   float ang = aA.y+uOrb*pow(aA.x,-1.5)*mix(1.0,0.45,sc)+uTime*.2*pow(aA.x,-1.5);
-  vec4 mv = modelViewMatrix*vec4(cos(ang)*r,y,sin(ang)*r,1.0); gl_Position = projectionMatrix*mv;
+  vec4 mv = modelViewMatrix*vec4(cos(ang)*r,y,-sin(ang)*r,1.0); gl_Position = projectionMatrix*mv;
   gl_PointSize = clamp(aB.w*0.5*uPix/max(-mv.z,1.0),1.4,uCap*uPix/900.0);
   float a = uOpacity;
   if(type<0.5) a *= 1.0-smoothstep(rn*0.7,rn*0.7+0.3,uSweep);
@@ -400,7 +400,7 @@ void main(){ vec3 p = aDir*uRadius*aRnd.x; vec4 mv = modelViewMatrix*vec4(p,1.0)
 
 const iceR = (function(){ const {r01, g01} = FX, n = small ? 520 : 1500, A = new Float32Array(n*4), B = new Float32Array(n*4), Q = new Float32Array(n*4), u = beltMat.uniforms;   // the same paths as the icy points of the belt, as solid bodies
   for (let i=0;i<n;i++) { const k = r01(); A.set([60+r01()*30, r01()*6.283, g01()*1.4, 2], i*4); let r1, y1; if (k < .22) { r1 = 900; y1 = g01()*40; } else if (k < .30) { r1 = 40+r01()*20; y1 = g01()*.8; } else { r1 = 98+Math.pow(r01(),1.5)*52; y1 = g01()*r1*.07; } B.set([r1, y1, r01(), .035+.05*r01()+.20*Math.pow(r01(),8)], i*4); Q.set([r01(),r01(),r01(),r01()], i*4); }
-  return FX.rocks(n, {aP:[A,4], aS:[Q,4], aB:[B,4]}, 'attribute vec4 aB; uniform float uScatter,uExpand,uOrb;', 'float sc = smoothstep(aB.z*.6,aB.z*.6+.4,uScatter), r = mix(aP.x,aB.x,sc*sc)*uExpand, y = mix(aP.z,aB.y,sc)*uExpand, a = aP.y+uOrb*pow(aP.x,-1.5)*mix(1.,.45,sc)+uTime*.2*pow(aP.x,-1.5); c = vec3(cos(a)*r,y,sin(a)*r); size = aB.w; tint = .7+.6*aS.x;', {uScatter:u.uScatter, uExpand:u.uExpand, uOrb:u.uOrb}, {col:[.62,.70,.80]}); })();
+  return FX.rocks(n, {aP:[A,4], aS:[Q,4], aB:[B,4]}, 'attribute vec4 aB; uniform float uScatter,uExpand,uOrb;', 'float sc = smoothstep(aB.z*.6,aB.z*.6+.4,uScatter), r = mix(aP.x,aB.x,sc*sc)*uExpand, y = mix(aP.z,aB.y,sc)*uExpand, a = aP.y+uOrb*pow(aP.x,-1.5)*mix(1.,.45,sc)+uTime*.2*pow(aP.x,-1.5); c = vec3(cos(a)*r,y,-sin(a)*r); size = aB.w; tint = .7+.6*aS.x;', {uScatter:u.uScatter, uExpand:u.uExpand, uOrb:u.uOrb}, {col:[.62,.70,.80]}); })();
 
 // protostellar jets
 const jetMat = ptsMat({uOpacity:{value:0}, uLen:{value:150}}, `
@@ -419,7 +419,7 @@ const jetP = (function(){ const {r01} = FX, n = small ? 90 : 150, A = new Float3
 // debris disk after the giant impact (around Earth)
 const debrisMat = ptsMat({uOpacity:{value:0}, uSpread:{value:1}, uHeat:{value:1}}, `
 attribute vec4 aP; uniform float uTime,uPix,uSpread,uOpacity,uHeat; varying vec4 vCol;
-void main(){ float r = mix(1.1,aP.x,uSpread); float a = aP.y+uTime*2.2*pow(aP.x,-1.5); vec3 p = vec3(cos(a)*r,aP.z*uSpread,sin(a)*r);
+void main(){ float r = mix(1.1,aP.x,uSpread); float a = aP.y+uTime*2.2*pow(aP.x,-1.5); vec3 p = vec3(cos(a)*r,aP.z*uSpread,-sin(a)*r);
   vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = clamp(aP.w*0.085*uPix/max(-mv.z,0.5),1.3,22.);
   vec3 c = mix(vec3(.5,.12,.03),vec3(1.,.55,.2)*2.2,uHeat*(.3+.7*fract(aP.w*7.))); vCol = vec4(c, uOpacity*(.5+.5*aP.w)); }`, '1.6');
 (function(){ const n = small ? 2600 : 4200, a = new Float32Array(n*4); for (let i=0;i<n;i++) a.set([1.4+Math.pow(rnd(),1.5)*3.2, rnd()*6.283, gauss()*0.07, 0.3+rnd()], i*4);
@@ -431,32 +431,33 @@ const debrisVS = debrisMat.vertexShader;
 const mdebMat = ptsMat({uOpacity:{value:0}, uSpread:{value:1}, uHeat:{value:1}}, debrisVS, '1.6');   // the swarm that gathers into Mercury, and later its stripped mantle
 const mdeb = (function(){ let sd = 7; const r = () => (sd = (sd*16807)%2147483647)/2147483647, n = small ? 2200 : 3600, a = new Float32Array(n*4);   // its own random numbers, so nothing else in the film shifts
   for (let i=0;i<n;i++) a.set([1.5+Math.pow(r(),1.2)*5.5, r()*6.283, (r()+r()+r()-1.5)*0.12, 0.3+r()], i*4); return points(n, {aP:[a,4]}, mdebMat, planets.mercury.g); })();
-const mdebS = FX.sheet({parent:planets.mercury.g, r0:1.35, r1:7.4, h:.075, w:2.2, layers:7, tau:1.1, near:[.15,1.2], a:[.95,.66,.42], b:[.62,.44,.32], order:-1});
-const ROCK_ORB = 'float r = mix(1.1,aP.x,uSpread); float a = aP.y+uTime*2.2*pow(aP.x,-1.5); c = vec3(cos(a)*r,aP.z*uSpread,sin(a)*r); size = aP.w; heat = uHeat*(.25+.75*fract(aP.w*97.));';
+const mdebS = FX.sheet({ccw:1, parent:planets.mercury.g, r0:1.35, r1:7.4, h:.075, w:2.2, layers:7, tau:1.1, near:[.15,1.2], a:[.95,.66,.42], b:[.62,.44,.32], order:-1});
+const ROCK_ORB = 'float r = mix(1.1,aP.x,uSpread); float a = aP.y+uTime*2.2*pow(aP.x,-1.5); c = vec3(cos(a)*r,aP.z*uSpread,-sin(a)*r); size = aP.w; heat = uHeat*(.25+.75*fract(aP.w*97.));';
 const rockSet = (n, fp) => { const P = new Float32Array(n*4), Q = new Float32Array(n*4); for (let i=0;i<n;i++) { P.set(fp(i), i*4); Q.set([FX.r01(),FX.r01(),FX.r01(),FX.r01()], i*4); } return {aP:[P,4], aS:[Q,4]}; };
 const mdebR = (function(){ const {r01, g01} = FX, n = small ? 420 : 900; return FX.rocks(n, rockSet(n, () => [1.5+Math.pow(r01(),1.2)*5.7, r01()*6.283, g01()*.10, .012+.016*r01()+.085*Math.pow(r01(),9)]), 'uniform float uSpread,uHeat;', ROCK_ORB, {uSpread:{value:1}, uHeat:{value:0}}, {parent:planets.mercury.g, col:[.36,.29,.24]}); })();
-const debR = (function(){ const {r01, g01} = FX, n = small ? 380 : 800; return FX.rocks(n, rockSet(n, () => [1.5+Math.pow(r01(),1.3)*3.4, r01()*6.283, g01()*.06, .008+.012*r01()+.060*Math.pow(r01(),9)]), 'uniform float uSpread,uHeat;', ROCK_ORB.replace('+uTime*2.2','-uTime*2.2'), {uSpread:{value:1}, uHeat:{value:0}}, {parent:debG, col:[.34,.27,.23]}); })();
+const debR = (function(){ const {r01, g01} = FX, n = small ? 380 : 800; return FX.rocks(n, rockSet(n, () => [1.5+Math.pow(r01(),1.3)*3.4, r01()*6.283, g01()*.06, .008+.012*r01()+.060*Math.pow(r01(),9)]), 'uniform float uSpread,uHeat;', ROCK_ORB, {uSpread:{value:1}, uHeat:{value:0}}, {parent:debG, col:[.34,.27,.23]}); })();
 const jdiskMat = ptsMat({uOpacity:{value:0}, uSpread:{value:1}, uHeat:{value:1}}, debrisVS, '1.6');
 const jdisk = (function(){ const n = small ? 2600 : 4200, a = new Float32Array(n*4); for (let i=0;i<n;i++) a.set([1.35+Math.pow(rnd(),1.3)*2.6, rnd()*6.283, gauss()*0.035, 0.3+rnd()], i*4);
   return points(n, {aP:[a,4]}, jdiskMat, JU.g); })();
-const jdiskS = FX.sheet({parent:JU.g, r0:1.12, r1:4.3, h:.055, w:2.2, layers:6, tau:1.6, near:[.6,4], a:[1.,.70,.42], b:[.62,.40,.28], c:[.34,.30,.34]});
-const streamS = FX.sheet({parent:JU.g, r0:3.3, r1:21, h:.085, w:0, wind:2.5, layers:7, tau:2.4, near:[1.5,7], a:[1.,.60,.34], b:[.62,.44,.40], c:[.30,.34,.50], decls:'uniform float uRp;', uniforms:{uRp:{value:1}}, occ:.6,
-  gaps:'float x = ang*2.+5.*log(r/18.); x -= 6.2831853*floor(x/6.2831853+.5); x *= .5; float wd = .13+.30*smoothstep(4.,18.,r); d += .55*exp(-x*x/(wd*wd))-.42; gap = exp(-x*x/(wd*wd*1.9))*smoothstep(uRp*.98,uRp*1.25,r)*1.25;',
+const jdiskS = FX.sheet({ccw:1, parent:JU.g, r0:1.12, r1:4.3, h:.055, w:2.2, layers:6, tau:1.6, near:[.6,4], a:[1.,.70,.42], b:[.62,.40,.28], c:[.34,.30,.34]});
+const STREAM_PH = QO.sp ?? 1.6;   // how the two streams lie in the picture
+const streamS = FX.sheet({ccw:1, parent:JU.g, r0:3.3, r1:21, h:.085, w:0, wind:2.5, layers:7, tau:2.4, near:[1.5,7], a:[1.,.60,.34], b:[.62,.44,.40], c:[.30,.34,.50], decls:'uniform float uRp;', uniforms:{uRp:{value:1}}, occ:.6,
+  gaps:`float x = (ang-(${STREAM_PH.toFixed(3)}))*2.+5.*log(r/18.); x -= 6.2831853*floor(x/6.2831853+.5); x *= .5; float wd = .13+.30*smoothstep(4.,18.,r); d += .55*exp(-x*x/(wd*wd))-.42; gap = exp(-x*x/(wd*wd*1.9))*smoothstep(uRp*.98,uRp*1.25,r)*1.25;`,
   extra:'e *= 1.+2.2*smoothstep(12.,4.,r); e += vec3(1.,.45,.16)*smoothstep(9.,3.6,r)*d*1.2;'}); streamS.u.uFlow.value = .045;
 const jmoons = [1.9,2.45,3.05,3.75].map((r,i) => { const m = spriteMat(); m.uniforms.uCol.value.set(2.6,1.9,1.2); const o = new THREE.Mesh(quad, m); o.visible = false; scene.add(o); return {o, m, r, ph:i*2.1+.4}; });   // the four large moons condense out of Jupiter's own disk
 const vapM = spriteMat(), vap = new THREE.Mesh(quad, vapM); vap.visible = false; vap.renderOrder = 5; scene.add(vap);   // rock vapour round Earth after the giant impact
 const washes = ['earth','mars','jupiter','saturn','uranus'].map(nm => { const m = spriteMat(); m.uniforms.uCol.value.set(1.3,1.9,2.2); const o = new THREE.Mesh(quad, m); o.visible = false; scene.add(o); return {o, m, nm}; });   // the glow on each planet as the Sun's cast-off shell passes over it
 const streamMat = ptsMat({uOpacity:{value:0}, uRp:{value:1}}, `
 attribute vec4 aS; uniform float uTime,uPix,uOpacity,uRp; varying vec4 vCol;
-void main(){ float u = fract(aS.y+uTime*.07); float r = mix(18.,uRp*1.03,pow(u,.75)); float a = aS.x*3.14159-2.5*log(r/18.)+aS.z*.35*(1.-u);
-  vec4 mv = modelViewMatrix*vec4(cos(a)*r,aS.z*.6*(r/18.),sin(a)*r,1.0); gl_Position = projectionMatrix*mv;
+void main(){ float u = fract(aS.y+uTime*.07); float r = mix(18.,uRp*1.03,pow(u,.75)); float a = ${STREAM_PH.toFixed(3)}+aS.x*3.14159-2.5*log(r/18.)+aS.z*.35*(1.-u);
+  vec4 mv = modelViewMatrix*vec4(cos(a)*r,aS.z*.6*(r/18.),-sin(a)*r,1.0); gl_Position = projectionMatrix*mv;
   gl_PointSize = clamp(aS.w*.3*uPix/max(-mv.z,1.0),1.3,9.*uPix/900.);
   vCol = vec4(mix(vec3(.40,.46,.75),vec3(1.,.55,.25)*3.2,u*u), uOpacity*smoothstep(0.,.12,u)*(1.-smoothstep(.93,1.,u))); }`, '1.5');
 (function(){ const n = small ? 3200 : 5200, a = new Float32Array(n*4); for (let i=0;i<n;i++) a.set([i%2, rnd(), gauss(), .5+rnd()], i*4); points(n, {aS:[a,4]}, streamMat, JU.g); })();
 const jcore = smallBody({surf:'mercury',a:[.20,.21,.24],b:[.46,.50,.56],bump:.12,elev:.25,rays:.5});
 const snMat = spriteMat(); const sn = new THREE.Mesh(quad, snMat); sn.renderOrder = -8; scene.add(sn);
-const SN_DIR = (function(){ const az = 35*DEG, el = 18*DEG, v = new V3(-Math.cos(el)*Math.cos(az), -Math.sin(el), -Math.cos(el)*Math.sin(az)), r = v.clone().cross(new V3(0,1,0)).normalize();
-  return v.addScaledVector(new V3(0,1,0), .10).addScaledVector(r, .40).normalize(); })();
+const SN_DIR = (function(){ const az = 35*DEG, el = 18*DEG, v = new V3(-Math.cos(el)*Math.cos(az), -Math.sin(el), Math.cos(el)*Math.sin(az)), r = v.clone().cross(new V3(0,1,0)).normalize();
+  return v.addScaledVector(new V3(0,1,0), .10).addScaledVector(r, window.innerWidth < window.innerHeight ? .40 : .85).normalize(); })();   // beside the cloud, or on a phone in its upper right
 sn.position.copy(SN_DIR).multiplyScalar(3000);
 
 // ejecta thrown out by an impact; local +Z points out of the impact site
@@ -485,15 +486,15 @@ const ejP = (function(){ const {r01, g01} = FX, n = small ? 90 : 150, A = new Fl
 const fragVS = `
 attribute vec3 aF; uniform float uR0,uW,uAge,uTheta,uShear,uPix,uOpacity,uPt; uniform vec3 uCol; varying vec4 vCol;
 void main(){ float t = max(uAge,0.); float r = uR0+aF.x*uW*smoothstep(0.,7.,t); float ang = uTheta+aF.y*(.05+t*.03)+(pow(r/uR0,-1.5)-1.)*t*uShear;
-  vec4 mv = modelViewMatrix*vec4(cos(ang)*r,aF.z*uW*.03,sin(ang)*r,1.0); gl_Position = projectionMatrix*mv;
+  vec4 mv = modelViewMatrix*vec4(cos(ang)*r,aF.z*uW*.03,-sin(ang)*r,1.0); gl_Position = projectionMatrix*mv;
   gl_PointSize = clamp(uPt*(.5+aF.z*aF.z)*uPix/max(-mv.z,.5),1.3,14.); vCol = vec4(uCol*(.35+1.2*exp(-t*.6))*.45, uOpacity); }`;
 function fragCloud(parent, colr){ const n = 4200, a = new Float32Array(n*3); for (let i=0;i<n;i++) a.set([gauss()*.5, gauss(), gauss()], i*3);
   const m = ptsMat({uR0:{value:1}, uW:{value:1}, uAge:{value:0}, uTheta:{value:0}, uShear:{value:1}, uOpacity:{value:0}, uPt:{value:.05}, uCol:{value:new THREE.Color(...colr)}}, fragVS, '1.4');
-  const {r01, g01} = FX, u = m.uniforms, nr = small ? 260 : 620, P = new Float32Array(nr*4), Q = new Float32Array(nr*4), ORB = 'float t = max(uAge,0.), r = uR0+PX.x*uW*smoothstep(0.,7.,t), a = uTheta+PX.y*(.05+t*.03)+(pow(r/uR0,-1.5)-1.)*t*uShear; c = vec3(cos(a)*r,PX.z*uW*.03,sin(a)*r);', DEC = 'uniform float uR0,uW,uAge,uTheta,uShear;', un = {uR0:u.uR0, uW:u.uW, uAge:u.uAge, uTheta:u.uTheta, uShear:u.uShear};
+  const {r01, g01} = FX, u = m.uniforms, nr = small ? 260 : 620, P = new Float32Array(nr*4), Q = new Float32Array(nr*4), ORB = 'float t = max(uAge,0.), r = uR0+PX.x*uW*smoothstep(0.,7.,t), a = uTheta+PX.y*(.05+t*.03)+(pow(r/uR0,-1.5)-1.)*t*uShear; c = vec3(cos(a)*r,PX.z*uW*.03,-sin(a)*r);', DEC = 'uniform float uR0,uW,uAge,uTheta,uShear;', un = {uR0:u.uR0, uW:u.uW, uAge:u.uAge, uTheta:u.uTheta, uShear:u.uShear};
   for (let i=0;i<nr;i++) { P.set([g01()*.5, g01(), g01(), .25+.5*r01()+1.9*Math.pow(r01(),8)], i*4); Q.set([r01(),r01(),r01(),r01()], i*4); }
   const rk = FX.rocks(nr, {aP:[P,4], aS:[Q,4]}, DEC+'uniform float uSz;', ORB.replaceAll('PX','aP')+'size = aP.w*uSz;', {...un, uSz:{value:.02}}, {parent, col:colr.map(x => x*.75)});
   const np = small ? 60 : 110, A = new Float32Array(np*3), E4 = new Float32Array(np*4); for (let i=0;i<np;i++) { A.set([g01()*.45, g01(), g01()], i*3); E4.set([r01(), .6+.8*r01(), r01(), r01()], i*4); }
-  const du = FX.puffs(np, {aA:[A,3], aB:[A,3], aR:[E4,4]}, DEC+'uniform float uOpacity,uSz; uniform vec3 uCol;', ORB.replaceAll('PX','aA')+'size = uW*(.14+.16*smoothstep(0.,6.,t))*aR.y*2.; dir = vec3(-sin(a),0.,cos(a)); stretch = vec2(1.7,.55); colr = uCol*.55; amb = .05; lite = .8; occ = .35; alpha = uOpacity*.42*smoothstep(0.,.3,t)*exp(-t*.16);', {...un, uOpacity:u.uOpacity, uCol:u.uCol, uSz:{value:1}}, {parent, order:2});
+  const du = FX.puffs(np, {aA:[A,3], aB:[A,3], aR:[E4,4]}, DEC+'uniform float uOpacity,uSz; uniform vec3 uCol;', ORB.replaceAll('PX','aA')+'size = uW*(.14+.16*smoothstep(0.,6.,t))*aR.y*2.; dir = vec3(-sin(a),0.,-cos(a)); stretch = vec2(1.7,.55); colr = uCol*.55; amb = .05; lite = .8; occ = .35; alpha = uOpacity*.42*smoothstep(0.,.3,t)*exp(-t*.16);', {...un, uOpacity:u.uOpacity, uCol:u.uCol, uSz:{value:1}}, {parent, order:2});
   return {m, rk, du, p:points(n, {aF:[a,3]}, m, parent)}; }
 const satFrag = fragCloud(SA.tilt, [.95,.9,.8]), marsFrag = fragCloud(M.tilt, [.42,.36,.3]);
 
@@ -503,6 +504,7 @@ const stGeo = new THREE.BufferGeometry(); stGeo.setAttribute('position', new THR
 const streaks = new THREE.LineSegments(stGeo, new THREE.LineBasicMaterial({vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); streaks.frustumCulled = false; scene.add(streaks);
 
 // Sputnik
+const SPUT_TURN = QO.st ?? -2.5;   // turns the ground under the close-up: it flies from the Pacific over Peru and Brazil to the Atlantic
 const SPUT_AZ = 148;   // the launch site, in degrees round from the noon point: just on the night side, as on the night of 4 October 1957
 const sputMat = spriteMat(); sputMat.uniforms.uCol.value.set(3,2.9,2.6);
 const sput = new THREE.Mesh(quad, sputMat); sput.scale.setScalar(0.1); scene.add(sput);
@@ -583,12 +585,13 @@ function buildTables(){ for (const name of ORDER) { const pl = planets[name], tb
 buildTables();
 let beltOrb = 0; const beltTable = new Float32Array(NT); (function(){ let acc = 0; for (let i=0;i<NT;i++){ beltTable[i] = acc; acc += KEP*STEP*K.warpT(locate(Math.min(i*STEP,TOTAL-.01)).s); } })();
 const tableAt = (tb, T) => { const x = clamp(T/STEP,0,NT-1.001), i = Math.floor(x); return lerp(tb[i], tb[i+1], x-i); };
-function posAt(name, T, out){ const a = semiMajor(name, locate(Math.min(T,TOTAL-.01)).s), th = tableAt(planets[name].table, T); return out.set(Math.cos(th)*a, 0, Math.sin(th)*a); }
+function posAt(name, T, out){ const a = semiMajor(name, locate(Math.min(T,TOTAL-.01)).s), th = tableAt(planets[name].table, T); return out.set(Math.cos(th)*a, 0, -Math.sin(th)*a); }   // y points north: seen from there everything goes round counter-clockwise, so z runs against the angle
 const _qz = new THREE.Quaternion(), _qy = new THREE.Quaternion(), ZAX = new V3(0,0,1), YAX = new V3(0,1,0);
 function tiltOf(name, T){ return name === 'uranus' ? K.uTilt(locate(Math.min(T,TOTAL-.01)).s)*97.8*DEG : planets[name].tiltDeg*DEG; }
 function quatAt(name, T, out){ _qz.setFromAxisAngle(ZAX, tiltOf(name,T)); _qy.setFromAxisAngle(YAX, spinAt(name,T)); return out.copy(_qz).multiply(_qy); }
 /* The giant impact leaves Earth turning fast; the extra turn dies away over the following minute of film. */
-let _tTh; function spinAt(name, T){ const a = name === 'earth' ? T-(_tTh === undefined ? _tTh = timeOf(4,.37) : _tTh) : 0; return planets[name].spin*T+(a > 0 ? .2*13*(1-Math.exp(-a/13)) : 0); }
+let _tTh; function spinAt(name, T){ const a = name === 'earth' ? T-(_tTh === undefined ? _tTh = timeOf(4,.37) : _tTh) : 0; const x = name === 'earth' ? T-CUM[15]-20 : -1;
+  return planets[name].spin*T+(name === 'venus' ? 0 : 2*tableAt(planets[name].table, T))+(a > 0 ? .2*13*(1-Math.exp(-a/13)) : 0)+(x >= 0 && T < CUM[16] ? SPUT_TURN-.24*x : 0); }   // the orbit is part of it: the camera goes round the Sun with the planet, and seen from there the ground must still turn eastwards (on Venus westwards). In the close-up of Sputnik, which flies east faster than the ground turns, the ground falls back
 
 /* ---------- camera: each event is a list of shots; "cut" jumps, otherwise values run on from the previous shot ---------- */
 const SHOTS = [
@@ -605,7 +608,7 @@ const SHOTS = [
   [{p:0,k:'body',b:'earth',d:[4.4,3.6],az:[40,30],el:[9,10]}],   // Earth's home frame: 4.4 radii out, 40 degrees off the Sun, 9 up. Life, oxygen and ice are one unbroken move that leaves it and comes back
   [{p:0,k:'body',b:'earth',d:[3.6,4.4],az:[30,40],el:[10,9]}],
   [{p:0,k:'body',b:'earth',d:[4.4,4.3],az:[40,50],el:[9,18]}],
-  [{p:0,k:'body',b:'saturn',d:[24,18],az:[40,52],el:[24,20],pf:1.4,frame:'ring'},{p:.5,k:'body',b:'saturn',d:[18,13.5],az:[52,80],el:[20,13],pf:1.4,frame:'ring'}],
+  [{p:0,k:'body',b:'saturn',d:[24,18],az:[40,52],el:[24,20],pf:1.4,frame:'ring'},{p:.5,k:'body',b:'saturn',d:[18,15],az:[52,80],el:[20,13],pf:1.4,frame:'ring'}],
   [{p:0,k:'body',b:'earth',d:[4.4,4.2],az:[40,38],el:[9,9]},{p:.45,k:'body',b:'earth',d:[4.2,5.4],az:[38,72],el:[9,16]}],
   [{p:0,k:'body',b:'earth',d:[4.2,3.3],az:[126,108],el:[14,8]},{p:2/3,cut:1,k:'sput',b:'earth',d:[9.4,6.6],az:[0,0],el:[0,0],cue:'close beside Sputnik over the edge of the night: the Earth is mirrored in its shell'}],   // the close-up begins after the part the cold open shows
   [{p:0,k:'body',b:'mars',d:[4.0,3.2],az:[54,36],el:[22,16],frame:'ring'}],
@@ -623,7 +626,7 @@ const _a = new V3(), _b = new V3(), _c = new V3();
 function shotAt(e, p){ const L = SHOTS[e]; let i = 0; while (i+1 < L.length && p >= L[i+1].p) i++; const p0 = L[i].p, p1 = i+1 < L.length ? L[i+1].p : 1; return {sh:L[i], q:(p-p0)/(p1-p0)}; }
 /* the close-up of Sputnik: where it is, and the frame round it (up, towards the Sun, across). It drifts out of the night into the morning */
 const SPR = .012, sputF = {s:new V3(), a:new V3(), b:new V3(), P:new V3()};
-function sputFrame(T){ const x = T-CUM[15]-20; dirAround('earth', T, 77-2.2*x, .42, sputF.s); posAt('earth', T, sputF.P); sputF.a.copy(sputF.P).multiplyScalar(-1).normalize(); sputF.a.addScaledVector(sputF.s, -sputF.a.dot(sputF.s)).normalize(); sputF.b.copy(sputF.s).cross(sputF.a); sputF.P.addScaledVector(sputF.s, 1.17); return sputF; }
+function sputFrame(T){ const x = T-CUM[15]-20; dirAround('earth', T, -77+2.2*x, .42, sputF.s); posAt('earth', T, sputF.P); sputF.a.copy(sputF.P).multiplyScalar(-1).normalize(); sputF.a.addScaledVector(sputF.s, -sputF.a.dot(sputF.s)).normalize(); sputF.b.copy(sputF.s).cross(sputF.a); sputF.P.addScaledVector(sputF.s, 1.17); return sputF; }
 function shotPose(e, p, out){
   const {sh, q:qq} = shotAt(e, p), q = qq*qq*(3-2*qq);
   if (sh.k === 'sput') { const F = sputFrame(timeOf(e,p)), d = lerp(sh.d[0],sh.d[1],qq)*SPR*(portrait ? 1.35 : 1)*user.zoom, h = (118-16*qq)*DEG+user.yaw, v = clamp(.33-.05*qq+user.pitch*.6, -.5, 1.2);
@@ -637,12 +640,12 @@ function shotPose(e, p, out){
     return sh;
   }
   const d = lerp(sh.d[0],sh.d[1],q) * (portrait ? (sh.pf || (sh.k==='wide' ? 1.5 : 1)) : 1) * user.zoom;
-  let az = lerp(sh.az[0],sh.az[1],q)*DEG + user.yaw;
+  let az = lerp(sh.az[0],sh.az[1],q)*DEG + (sh.k === 'wide' || sh.abs ? -user.yaw : user.yaw);
   const el = clamp(lerp(sh.el[0],sh.el[1],q)*DEG + user.pitch, -1.45, 1.45);
   if (sh.k === 'wide') {
-    if (sh.azOf) { const P = planets[sh.azOf].g.position; az += Math.atan2(P.z, P.x); }
+    if (sh.azOf) { const P = planets[sh.azOf].g.position; az += Math.atan2(-P.z, P.x); }
     out.focus.copy(ORIGIN);
-    out.pos.set(Math.cos(el)*Math.cos(az), Math.sin(el), Math.cos(el)*Math.sin(az)).multiplyScalar(d);
+    out.pos.set(Math.cos(el)*Math.cos(az), Math.sin(el), -Math.cos(el)*Math.sin(az)).multiplyScalar(d);
     out.look.copy(ORIGIN);
   } else {
     const P = planets[sh.b].g.position;
@@ -683,14 +686,16 @@ function dirAround(name, T, azDeg, upK, out){ posAt(name, T, tmp); _a.copy(tmp).
   return out.copy(_a).multiplyScalar(Math.cos(azDeg*DEG)).addScaledVector(_b, Math.sin(azDeg*DEG)).addScaledVector(UP, upK).normalize(); }
 /* the surface point (in the body's own frame) that faces a given world direction at time T */
 function siteAt(name, T, azDeg, upK, out){ dirAround(name, T, azDeg, upK, out); quatAt(name, T, qA).invert(); return out.applyQuaternion(qA); }
-const SITE = { theia:new V3(), uranus:new V3(), chix:new V3() }, CR_AZ = (window.__TBY_Q && window.__TBY_Q.crAz) ?? -40, CR_UP = (window.__TBY_Q && window.__TBY_Q.crUp) ?? .3, CR_R = .1;
+const SITE = { theia:new V3(), uranus:new V3(), chix:new V3() }, CR_AZ = QO.crAz ?? -58, CR_UP = QO.crUp ?? -.1, CR_R = .1;
 const T_SUN = timeOf(1,.46), T_MERC = timeOf(3,.665), T_THEIA = timeOf(4,.37), T_UR = timeOf(5,.22), T_SAT = timeOf(13,.24), T_CHIX = timeOf(14,.36), T_PHO = timeOf(16,.5), T_SHED = timeOf(20,.165), T_CR = timeOf(7,.44);
-siteAt('earth', T_THEIA, -8, 0, SITE.theia); siteAt('uranus', T_UR, -40, .35, SITE.uranus);
+siteAt('earth', T_THEIA, -8, 0, SITE.theia); siteAt('uranus', T_UR, 40, .35, SITE.uranus);
 const TONG = {};   // where each giant impact throws out a tongue of the planet: downrange of the glancing blow, in the body's own frame
-for (const [nm,Ti,st] of [['earth',T_THEIA,SITE.theia],['uranus',T_UR,SITE.uranus]]) { quatAt(nm, Ti, qA); const w = st.clone().applyQuaternion(qA), d = w.clone().addScaledVector(new V3().copy(UP).cross(w).normalize(), -.95).normalize(); TONG[nm] = d.applyQuaternion(qA.invert()); } siteAt('earth', T_CHIX, 14, .32, SITE.chix);
+for (const [nm,Ti,st,k] of [['earth',T_THEIA,SITE.theia,-.95],['uranus',T_UR,SITE.uranus,.95]]) { quatAt(nm, Ti, qA); const w = st.clone().applyQuaternion(qA), d = w.clone().addScaledVector(new V3().copy(UP).cross(w).normalize(), k).normalize(); TONG[nm] = d.applyQuaternion(qA.invert()); } siteAt('earth', T_CHIX, 14, .32, SITE.chix);
 SITE.merc = new V3(); siteAt('mercury', T_MERC, 104, .2, SITE.merc);
 /* On the real map the Chicxulub impact lands on Yucatan and Sputnik rises from Baikonur: each site keeps the place it had in the frame and takes its true latitude; the map is turned to fit. */
 /* when the swelling Sun reaches Mercury and Venus */
+/* where on their orbits the two moons break up, so that the camera sees it */
+const thAt = (nm, T) => tableAt(planets[nm].table, T), PH_SAT = 2*thAt('saturn',T_SAT)-(T_SAT*.22+5), PH_PHO = 2*thAt('mars',T_PHO)-(T_PHO*.8+8);
 const swallowT = nm => { for (let T=CUM[19]; T<CUM[20]; T+=.05) { const s = locate(T).s, sE = Math.min(s,19.75); if (ss(K.sunR(sE), K.sunR(sE)*1.12, semiMajor(nm,sE)) < .5) return T; } return CUM[20]; }, T_SWM = swallowT('mercury'), T_SWV = swallowT('venus');
 const T_LIFT = CUM[15]+4, LL = (lat, phi, out) => out.set(-Math.cos(phi)*Math.cos(lat*DEG), Math.sin(lat*DEG), Math.sin(phi)*Math.cos(lat*DEG));
 { const phi = Math.atan2(SITE.chix.z, -SITE.chix.x); LL(21.3, phi, SITE.chix); REAL.off14 = (-89.5+180)/360-phi/(2*Math.PI); }
@@ -736,7 +741,7 @@ function applyState(T, t){
   gasU.uCollapse.value = K.collapse(s); gasU.uOpacity.value = K.diskA(s)*diskK*.6; gasU.uGapJ.value = K.gapJ(s); gasU.uClearR.value = K.clearR(s); gasU.uGain.value = K.diskGain(s);
   { const c = K.collapse(s), gl = Math.min(K.lum(s),1.4), u = diskS.u, jp = JU.g.position; gasU.uOpacity.value = K.diskA(s)*diskK*(FX.SMOKE.on.value ? 1.5 : .6);
     u.uOpacity.value = Math.min(K.diskA(s)*diskK*3.2,1)*ss(.45,.97,c)*FX.SWIRL.on.value; diskS.mesh.visible = u.uOpacity.value > .004; u.uGain.value = K.diskGain(s); u.uSide.value = camera.position.y < 0 ? -1 : 1; u.uSunK.value = .25+.75*gl; u.uHeat.value = .55*ss(.5,.9,c)*(1-ss(1.35,1.75,s));
-    u.uGaps.value = K.gaps(s); u.uGapJ.value = K.gapJ(s); u.uClearR.value = K.clearR(s); u.uWake.value.set(Math.hypot(jp.x,jp.z), Math.atan2(jp.z,jp.x), ss(2.1,2.5,s), 0);
+    u.uGaps.value = K.gaps(s); u.uGapJ.value = K.gapJ(s); u.uClearR.value = K.clearR(s); u.uWake.value.set(Math.hypot(jp.x,jp.z), Math.atan2(-jp.z,jp.x), ss(2.1,2.5,s), 0);
     const ps = ss(.3,.85,s)*(1-ss(1.4,2,s)*.4); GASL.uC1.value.setRGB(1,lerp(.62,.88,ss(1.3,1.6,s)),lerp(.36,.74,ss(1.3,1.6,s))).multiplyScalar(ps*lerp(2.2,5,ss(1.3,1.55,s))); GASL.uFall.value = lerp(26,60,ss(.6,1.5,s)); }
   // a supernova lights the birth cloud and its blast sweeps through
   { const u = e === 0 ? tEv : 99, w = u > 2.5 && u < 16 ? 230-(u-2.5)*38 : -999; diskMat.uniforms.uWave.value.set(SN_DIR.x,SN_DIR.y,SN_DIR.z,w); gasU.uWave.value.copy(diskMat.uniforms.uWave.value);
@@ -809,10 +814,10 @@ function applyState(T, t){
 
   // Moon: kept on the far side of each Earth close-up
   const mv = K.moonVis(s), mr = K.moonR(s), {sh:shM, q:qM0} = shotAt(e, p), qM = qM0*qM0*(3-2*qM0);
-  moon.visible = mv > 0.002 && E.vis > 0.5; moon.scale.setScalar(0.27*Math.max(mv,0.002));
+  moon.visible = mv > 0.002 && E.vis > 0.5 && shM.k !== 'sput'; moon.scale.setScalar(0.27*Math.max(mv,0.002));
   if (shM.k === 'body' && shM.b === 'earth') { const az = lerp(shM.az[0],shM.az[1],qM); const off = mr > 3 ? 180-Math.asin(2.78/mr)*57.2958 : 112; dirAround('earth', T, az+(shM.az[0] > 90 ? off : -off), .1, moonT); }   // a wider orbit swings further behind, so it stays in frame
   else if (shM.k === 'sky') { tmp.copy(UP).cross(A_DIR).normalize(); moonT.copy(A_DIR).multiplyScalar(0.75).addScaledVector(tmp,-0.66).normalize(); }
-  else moonT.set(Math.cos(T*0.2),0.06,Math.sin(T*0.2)).normalize();
+  else moonT.set(Math.cos(T*0.2),0.06,-Math.sin(T*0.2)).normalize();
   moonDir.copy(moonT); moon.position.copy(moonDir).multiplyScalar(mr); moon.rotation.y = Math.atan2(-moonDir.z, moonDir.x);   // the same side always faces Earth
   moonMat.uniforms.uLava.value = K.moonLava(s); moonMat.uniforms.uMare.value = HAVE.moon ? 0 : K.moonMare(s); moonMat.uniforms.uRays.value = HAVE.moon ? 0 : .9; moonMat.uniforms.uMap.value.set(HAVE.moon, 1.35, K.moonMare(s), 0);
 
@@ -833,7 +838,7 @@ function applyState(T, t){
     else { const rp = JU.R*JU.vis; streamMat.uniforms.uRp.value = rp; streamMat.uniforms.uOpacity.value = (dust ? .22 : .85)*ss(.30,.36,p)*(1-ss(.60,.78,p));
       streamS.u.uRp.value = rp; streamS.u.uOpacity.value = dust*ss(.30,.36,p)*(1-ss(.60,.78,p)); jdiskS.u.uOpacity.value = dust*ss(.36,.5,p)*(1-ss(.88,1,p)); jdiskS.u.uHeat.value = .9-.6*ss(.6,1,p); jdiskS.mesh.scale.setScalar(rp); jdiskS.u.uSide.value = streamS.u.uSide.value = camera.position.y < JU.g.position.y ? -1 : 1;
       for (const j of jmoons) { const k = ss(.47,.6,p)*(1-ss(.9,1,p)), a = j.ph+T*1.1*Math.pow(j.r,-1.5); j.o.visible = k > .003; j.m.uniforms.uAlpha.value = k*1.8; j.o.scale.setScalar(rp*(.1+.07*ss(.47,.66,p)));
-        tmp.set(Math.cos(a)*j.r*rp, 0, Math.sin(a)*j.r*rp); JU.tilt.localToWorld(tmp); j.o.position.copy(tmp); }
+        tmp.set(Math.cos(a)*j.r*rp, 0, -Math.sin(a)*j.r*rp); JU.tilt.localToWorld(tmp); j.o.position.copy(tmp); }
       jdisk.scale.setScalar(rp); jdiskMat.uniforms.uOpacity.value = (dust ? .16 : .6)*ss(.36,.5,p)*(1-ss(.88,1,p)); jdiskMat.uniforms.uSpread.value = 1; jdiskMat.uniforms.uHeat.value = 1-.6*ss(.6,1,p); }
   }
   if (e === 3) {   // Mercury: a swarm gathers into the planet, then one late, large impact on the side facing the camera
@@ -905,7 +910,7 @@ function applyState(T, t){
     { const a0 = Math.max(age,0), f = a0*.42, fr = Math.PI-Math.abs((f % (2*Math.PI))-Math.PI);   // Uranus is gas and ice: a deep dent, a slow wave, and sloshing that outlasts the tipping
       UR.u.uDef.value.set(SITE.uranus.x, SITE.uranus.y, SITE.uranus.z, age > -.15 ? 1 : 0); UR.u.uDefK.value.set(fr, .13*ss(0,.5,age)*Math.exp(-a0*.16), .34*ss(-.15,.35,age)*Math.exp(-a0*.3), .2*ss(0,.6,age)*Math.exp(-a0*.13)*Math.cos(a0*1.15)); }
     if (age < 1.2) { const u = clamp(-age/(T_UR-CUM[5]), 0, 1), k = ss(-.3,.45,age), gone = 1-ss(.45,1.2,age); striker.visible = true;
-      striker.position.copy(UR.g.position).addScaledVector(W, 2.3+u*u*40+u*4-1.1*ss(0,.6,age)).addScaledVector(_b.copy(UP).cross(W).normalize(), u*u*12);
+      striker.position.copy(UR.g.position).addScaledVector(W, 2.3+u*u*40+u*4-1.1*ss(0,.6,age)).addScaledVector(_b.copy(UP).cross(W).normalize(), -u*u*12);
       tmp.copy(striker.position).sub(UR.g.position).normalize(); striker.quaternion.setFromUnitVectors(ZAX, tmp); striker.scale.set(.8*(1+.5*k)*gone, .8*(1+.5*k)*gone, .8*(1-.6*k)*gone); }
     UR.u.uDefT.value.set(TONG.uranus.x, TONG.uranus.y, TONG.uranus.z, .7*ss(.25,1.5,age)*(1-ss(2.4,7,age)));   // a tongue of gas is thrown out and falls back
     UR.u.uScr.value = .9*ss(.3,2.5,age)*(1-ss(9,18,age));
@@ -920,11 +925,11 @@ function applyState(T, t){
     const k = Math.floor(tEv/1.3), a = tEv-k*1.3, h1 = Math.sin(k*12.9898)*43758.5453, h2 = Math.sin(k*78.233)*12543.21; dirAround('neptune', T, 20+((h1-Math.floor(h1))-.5)*110, ((h2-Math.floor(h2))-.5)*1.3, tmp);
     fA = 2.2*Math.exp(-a*5); fS = 1.1+a*1.5; flash.position.copy(NE.g.position).addScaledVector(tmp, NE.R*1.02); flashMat.uniforms.uCol.value.setRGB(.8,.92,1);
   } else if (e === 13) {
-    const age = T - T_SAT, r0 = 3.0*1.78, th = T*.22;
+    const age = T - T_SAT, r0 = 3.0*1.78, th = (T-T_SAT)*.22+PH_SAT-5;
     const q = ss(0.02,0.24,p), r = lerp(3.0*3.4, r0, q), a = th + q*5;
-    if (age < .4) { moonlet.visible = true; moonlet.scale.setScalar(0.3*(1-ss(-.2,.4,age))); tmp.set(Math.cos(a)*r, 0, Math.sin(a)*r); SA.tilt.localToWorld(tmp); moonlet.position.copy(tmp); flash.position.copy(tmp); }
+    if (age < .4) { moonlet.visible = true; moonlet.scale.setScalar(0.3*(1-ss(-.2,.4,age))); tmp.set(Math.cos(a)*r, 0, -Math.sin(a)*r); SA.tilt.localToWorld(tmp); moonlet.position.copy(tmp); flash.position.copy(tmp); }
     if (age > 0) { const fu = satFrag.m.uniforms; fu.uR0.value = r0; fu.uW.value = 3.0*.5; fu.uAge.value = age; fu.uTheta.value = th+5; fu.uShear.value = .9; fu.uPt.value = .12;
-      fu.uOpacity.value = .9*(1-ss(.42,.68,p)); satFrag.rk.u.uSz.value = .055; satFrag.rk.u.uOpacity.value = 1-ss(.46,.70,p); fA = 7*Math.exp(-age*1.6); fS = 5; tmp.set(Math.cos(th+5)*r0, 0, Math.sin(th+5)*r0); SA.tilt.localToWorld(tmp); flash.position.copy(tmp); flashMat.uniforms.uCol.value.setRGB(.9,.95,1); shake = .3*Math.exp(-age*1.2); }
+      fu.uOpacity.value = .9*(1-ss(.42,.68,p)); satFrag.rk.u.uSz.value = .055; satFrag.rk.u.uOpacity.value = 1-ss(.46,.70,p); fA = 7*Math.exp(-age*1.6); fS = 5; tmp.set(Math.cos(th+5)*r0, 0, -Math.sin(th+5)*r0); SA.tilt.localToWorld(tmp); flash.position.copy(tmp); flashMat.uniforms.uCol.value.setRGB(.9,.95,1); shake = .3*Math.exp(-age*1.2); }
   } else if (e === 14 || (e === 15 && p < .08)) {
     const age = T - T_CHIX; quatAt('earth', T, qA); const W = tmp2.copy(SITE.chix).applyQuaternion(qA);
     if (age < 0) { const u = clamp(-age/6, 0, 1.4); rock.visible = u < 1.4; rock.scale.setScalar(0.03);
@@ -943,11 +948,11 @@ function applyState(T, t){
       ejMat.uniforms.uOpacity.value = .5*(1-ss(6,12,age)); ejMat.uniforms.uColA.value.setRGB(1,.75,.45); ejMat.uniforms.uColB.value.setRGB(.5,.12,.03);
     }
   } else if (e === 16) {
-    const age = T - T_PHO, r0 = .6*1.8, th = T*.8;
+    const age = T - T_PHO, r0 = .6*1.8, th = (T-T_PHO)*.8+PH_PHO-8;
     const q = ss(0.02,0.5,p), r = lerp(.6*2.7, r0, q), a = th + q*8;
-    if (age < .3) { phobos.visible = true; phobos.scale.set(0.105,0.07,0.066).multiplyScalar(1-ss(-.1,.3,age)); tmp.set(Math.cos(a)*r, 0, Math.sin(a)*r); M.tilt.localToWorld(tmp); phobos.position.copy(tmp); phobos.rotation.y = T; }
+    if (age < .3) { phobos.visible = true; phobos.scale.set(0.105,0.07,0.066).multiplyScalar(1-ss(-.1,.3,age)); tmp.set(Math.cos(a)*r, 0, -Math.sin(a)*r); M.tilt.localToWorld(tmp); phobos.position.copy(tmp); phobos.rotation.y = T; }
     if (age > 0) { const fu = marsFrag.m.uniforms; fu.uR0.value = r0; fu.uW.value = .6*.16; fu.uAge.value = age; fu.uTheta.value = th+8; fu.uShear.value = 2.2; fu.uPt.value = .014; fu.uOpacity.value = .6*(1-ss(.7,.92,p))*clamp((.05+age*.03)/.42,.1,1); marsFrag.rk.u.uSz.value = .0065; marsFrag.rk.u.uOpacity.value = 1-ss(.72,.94,p); }   // a tight pile of points adds up to a white blob: dim until it has spread
-  } else if (e === 19 || e === 20) { { const a = T-T_SHED; shake = e === 20 ? .35*Math.exp(-Math.max(a,0)*.5)*ss(-2,0,a) : 0; } }
+  } else if (e === 19 || e === 20) { { const a = T-T_SHED; shake = e === 20 ? .10*Math.exp(-Math.max(a,0)*.7)*ss(-.6,0,a) : 0; } }
   { const L = e === 2 && p < .3 ? HITS.core : e === 3 ? HITS.mercury : e === 7 && !shS.site ? HITS.earth : null;   // small impacts get a plume and a flash of their own, when no large event is using them
     if (L && ejMat.uniforms.uOpacity.value === 0) { let best = null; for (const h of L) { const a = T-h.T; if (a >= 0 && a < 3.2 && (!best || h.T > best.T)) best = h; }
       if (best) { const a = T-best.T, body = L === HITS.core ? null : L === HITS.mercury ? 'mercury' : 'earth', R = !body ? jcore.scale.x : body === 'mercury' ? mercR : 1, C = !body ? JU.g.position : planets[body].g.position;
@@ -1276,11 +1281,13 @@ function step(dt){
   updateLabels(); updateBar();
   if (cine) cineText(L.e, L.t, jumped && L.t > T_CAP);
 }
+let coarser = false;
 function loop(now){
   if (!looping) return;
   const raw = (now-last)/1000; last = now; const dt = Math.min(0.1, raw);
+  if (coarser) { coarser = false; DPR = Math.max(1, DPR-0.25); resize(); }   // before drawing: a new size empties the canvas, and after drawing that would show as one black frame
   step(dt);
-  if (!jobs.length) { acc += raw; frames++; if (frames >= 50) { const avg = acc/frames; if (avg > 0.030 && DPR > 1) { DPR = Math.max(1, DPR-0.25); resize(); } acc = 0; frames = 0; } }
+  if (!jobs.length) { acc += raw; frames++; if (frames >= 50) { const avg = acc/frames; if (avg > 0.030 && DPR > 1) coarser = true; acc = 0; frames = 0; } }
   requestAnimationFrame(loop);
 }
 const hot = window.claude && window.claude.hot;

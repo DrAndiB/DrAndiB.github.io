@@ -392,10 +392,11 @@ uniform float uTime,uCell,uBright,uGiant; uniform vec3 uCol;
 varying vec3 vObj, vL, vV;
 ${G_HASH}
 vec2 cells(vec3 p){ vec3 ip = floor(p), f = p-ip; float a = 9., b = 9.; for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec3 o = vec3(float(i),float(j),float(k)); vec3 d = o+hash33(ip+o)*.42+.5-f; float l = dot(d,d); if(l<a){ b = a; a = l; } else if(l<b) b = l; } return sqrt(vec2(a,b)); }
-void main(){ vec3 n = normalize(vObj); vec3 V = normalize(vV); float mu = max(dot(n,V),0.), t = uTime*.06;
-  vec3 p = n*uCell; float g = fbm(p+vec3(0.,t,0.),4,.55)*1.6+.5; float g2 = gnoise(p*4.3+t*3.)*.5+.5;
-  float spots = smoothstep(.34,.2,fbm(n*2.3+vec3(t*.2),3,.5)*1.6+.5)*(1.-uGiant);
-  vec3 c = uCol*(.45+.75*g+.25*g2)*(1.-.6*spots);
+void main(){ vec3 n = normalize(vObj); vec3 V = normalize(vV); float mu = clamp(dot(n,V),0.,1.), t = uTime*.06;   // clamped at 1 as well: rounding can carry it just past, and the power of a negative number below is not a number
+  vec3 c = vec3(0.);
+  if(uGiant<.999){ vec3 p = n*uCell; float g = fbm(p+vec3(0.,t,0.),4,.55)*1.6+.5; float g2 = gnoise(p*4.3+t*3.)*.5+.5;
+    float spots = smoothstep(.34,.2,fbm(n*2.3+vec3(t*.2),3,.5)*1.6+.5)*(1.-uGiant);
+    c = uCol*(.45+.75*g+.25*g2)*(1.-.6*spots); }
   if(uGiant>0.){ vec3 q = warp(n*2.6+vec3(0.,t*.35,0.),1.7,.30); vec2 w = cells(q); float lane = smoothstep(.02,.34,w.y-w.x), heart = smoothstep(.75,.1,w.x);   // rising in the hearts of the cells, sinking in the lanes
     vec2 w2 = cells(warp(n*8.5+vec3(t*.6),4.,.10)); float fine = smoothstep(0.,.4,w2.y-w2.x)*.5+.5*gnoise(n*26.+t*2.)+.25;
     float hot = .34+.46*lane+.34*heart*lane+.20*(fine-.5)+.22*fbm(n*1.4+vec3(t*.1,4.,1.),3,.5);
@@ -431,8 +432,10 @@ export const SKY_VS = `varying vec3 vObj; void main(){ vObj = position; gl_Posit
 export const LIMIT = {
   uniforms: { tDiffuse: { value: null } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  // one invalid pixel would be spread over the whole picture by the glow, as a dark flash: it is replaced by its neighbour
   fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-    void main(){ vec4 c = texture2D(tDiffuse,vUv); float l = max(c.r,max(c.g,c.b)); if(l>5.) c.rgb *= (5.+(1.-exp(-(l-5.)/6.))*4.)/l; gl_FragColor = c; }`,
+    bool bad(vec3 c){ return any(equal(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u))); }   // asked of the bits: compilers may drop isnan()
+    void main(){ vec4 c = texture2D(tDiffuse,vUv); if(bad(c.rgb)){ c = texture2D(tDiffuse,vUv+3./vec2(textureSize(tDiffuse,0))); if(bad(c.rgb)) c = vec4(0.,0.,0.,1.); } float l = max(c.r,max(c.g,c.b)); if(l>5.) c.rgb *= (5.+(1.-exp(-(l-5.)/6.))*4.)/l; gl_FragColor = c; }`,
 };
 export const GRADE = {
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: .3 }, uGrain: { value: .02 }, uFade: { value: 1 }, uFlash: { value: 0 } },

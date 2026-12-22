@@ -41,7 +41,7 @@ export function makeFx({scene, U, quad, small, loadTex, blank}){
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = o.order || 0; (o.parent || scene).add(mesh); return {u:m.uniforms, mesh, m};
   }
 
-  /* A disk of dust: layers one above the other, each showing only the dust that reaches so high. Radius r0..r1 in the units of its parent, thickness h*r. The dust turns with the planets' law, w*r^-1.5. */
+  /* A disk of dust: layers one above the other, each showing only the dust that reaches so high. Radius r0..r1 in the units of its parent, thickness h*r. The dust turns with the planets' law, w*r^-1.5, clockwise seen from above, or counter-clockwise with ccw. */
   function sheet(o){
     const L = small ? Math.max(3, o.layers-3) : o.layers, NA = 128, NR = 28, g = new THREE.BufferGeometry(), P = [], I = [];
     for (let l=0;l<L;l++) for (let i=0;i<=NR;i++) for (let j=0;j<=NA;j++) { const k = l*(NR+1)*(NA+1)+i*(NA+1)+j; P.push(i/NR, j/NA, L > 1 ? l/(L-1)*2-1 : 0); if (i < NR && j < NA) I.push(k,k+1,k+NA+1, k+1,k+NA+2,k+NA+1); }
@@ -53,9 +53,9 @@ export function makeFx({scene, U, quad, small, loadTex, blank}){
         void main(){ float r = uR.x*pow(uR.y/uR.x,position.x)*uSpread, a = position.y*6.2831853, y = position.z*uSide; vec3 p = vec3(cos(a)*r,y*uR.z*r,sin(a)*r); vP = vec3(p.x,y,p.z); vD = p-(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz; vec4 w = modelMatrix*vec4(p,1.); vW = vec4(w.xyz-cameraPosition,0.); gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader:`precision highp float; uniform sampler2D tS; uniform float uTime,uOn,uOpacity,uGain,uTau,uWind,uSunK,uHeat,uSpread,uFlow,uFreq; uniform vec4 uR,uWake; uniform vec2 uClear,uNear; uniform vec3 uCA,uCB,uCC; varying vec3 vP; varying vec4 vW; varying vec3 vD; ${o.decls || ''}
         vec4 S(float th, float v, vec2 dx, vec2 dy){ return textureGrad(tS,vec2(th,v),dx,dy); }
-        void main(){ vec3 D = normalize(vD); float r0 = length(vP.xz), jit = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+fract(uTime*7.31)*5.588+floor((vP.y*.5+.5)*${(L > 1 ? L-1 : 1).toFixed(1)}+.5)*.61803)-.5, slab = ${(2/(L > 1 ? L-1 : 1)).toFixed(4)}*uR.z*r0, go = jit*slab/max(abs(D.y),.42); vec3 P = vec3(vP.x+D.x*go,clamp(vP.y+D.y*go/(uR.z*r0),-1.,1.),vP.z+D.z*go);
+        void main(){ vec3 D = normalize(vD); float r0 = length(vP.xz), jit = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+fract(uTime*7.31)*5.588+floor((vP.y*.5+.5)*${(L > 1 ? L-1 : 1).toFixed(1)}+.5)*.61803)-.5, slab = ${(2/(L > 1 ? L-1 : 1)).toFixed(4)}*uR.z*r0, go = jit*slab/max(abs(D.y),.42); vec3 P = vec3(vP.x+D.x*go,clamp(vP.y+D.y*go/(uR.z*r0),-1.,1.),vP.z+D.z*go);${o.ccw ? ' P.z = -P.z;' : ''}
           float r = length(P.xz)/uSpread, ang = atan(P.z,P.x), lr = log(r/uR.x), LR = log(uR.y/uR.x), v = lr/LR; if (v < 0. || v > 1. || uOpacity < .003) discard;
-          vec2 px = dFdx(vP.xz)/uSpread*1.6, py = dFdy(vP.xz)/uSpread*1.6; { float kk = clamp(slab/max(abs(D.y),.42)*length(D.xz)*.30/max(max(length(px),length(py)),1e-6),1.,7.); px *= kk; py *= kk; } float ir = 1./(r*r); vec2 q = P.xz/uSpread;   // each layer is read as softly as it is thick, or the jitter shows as a grid of dots
+          vec2 px = dFdx(vP.xz)/uSpread*1.6, py = dFdy(vP.xz)/uSpread*1.6;${o.ccw ? ' px.y = -px.y; py.y = -py.y;' : ''} { float kk = clamp(slab/max(abs(D.y),.42)*length(D.xz)*.30/max(max(length(px),length(py)),1e-6),1.,7.); px *= kk; py *= kk; } float ir = 1./(r*r); vec2 q = P.xz/uSpread;   // each layer is read as softly as it is thick, or the jitter shows as a grid of dots
          
           vec2 dx = vec2((q.x*px.y-q.y*px.x)*ir*.15915,dot(q,px)*ir*uFreq), dy = vec2((q.x*py.y-q.y*py.x)*ir*.15915,dot(q,py)*ir*uFreq);
           float w = uR.w*pow(max(r,uR.x*1.6),-1.5), T0 = 14., n = uTime/T0; vec4 s = vec4(0.); float fine = 0.;
