@@ -654,7 +654,7 @@ function boot(saved) {
   requestAnimationFrame(tick);
 }
 window.__viewer = { st, cam, setMode, setCut, setIso, runTo, select: id => select(byId[id] || null),
-  set: v => { anim = null; setE(v); }, snap: () => { cam.init = false; poke(); }, adapt: v => { adapt = v; } };
+  set: v => { anim = null; setE(v); }, snap: () => { cam.init = false; poke(); }, adapt: v => { adapt = v; if (v) frames = slowAcc = 0; } };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ E: anim ? anim.to : st.E, mode: st.mode, cut: st.cut, flow: st.flow, call: st.call, run: st.run, power: st.power, sel: st.sel?.id || null }));
 if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
