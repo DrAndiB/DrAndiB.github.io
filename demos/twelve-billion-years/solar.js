@@ -620,7 +620,6 @@ const SHOTS = [
 /* when each sentence of an event's text comes up in the tour, as a fraction of the event; without an entry the sentences share the time by length */
 const SYNC = { 0:[.16,.42], 1:[.13,.50], 2:[.15,.45], 3:[.15,.56], 4:[.11,.406,.5842], 5:[.17,.46], 6:[.13,.42], 8:[.40,.66], 12:[.19,.62], 14:[.15,.39,.80], 19:[.11,.36,.67], 20:[.10,.72] };
 const UP = new V3(0,1,0), ORIGIN = new V3();
-const user = {yaw:0, pitch:0, zoom:1};
 let portrait = false;
 const _a = new V3(), _b = new V3(), _c = new V3();
 function shotAt(e, p){ const L = SHOTS[e]; let i = 0; while (i+1 < L.length && p >= L[i+1].p) i++; const p0 = L[i].p, p1 = i+1 < L.length ? L[i+1].p : 1; return {sh:L[i], q:(p-p0)/(p1-p0)}; }
@@ -629,19 +628,19 @@ const SPR = .012, sputF = {s:new V3(), a:new V3(), b:new V3(), P:new V3()};
 function sputFrame(T){ const x = T-CUM[15]-20; dirAround('earth', T, -77+2.2*x, .42, sputF.s); posAt('earth', T, sputF.P); sputF.a.copy(sputF.P).multiplyScalar(-1).normalize(); sputF.a.addScaledVector(sputF.s, -sputF.a.dot(sputF.s)).normalize(); sputF.b.copy(sputF.s).cross(sputF.a); sputF.P.addScaledVector(sputF.s, 1.17); return sputF; }
 function shotPose(e, p, out){
   const {sh, q:qq} = shotAt(e, p), q = qq*qq*(3-2*qq);
-  if (sh.k === 'sput') { const F = sputFrame(timeOf(e,p)), d = lerp(sh.d[0],sh.d[1],qq)*SPR*(portrait ? 1.35 : 1)*user.zoom, h = (118-16*qq)*DEG+user.yaw, v = clamp(.33-.05*qq+user.pitch*.6, -.5, 1.2);
+  if (sh.k === 'sput') { const F = sputFrame(timeOf(e,p)), d = lerp(sh.d[0],sh.d[1],qq)*SPR*(portrait ? 1.35 : 1), h = (118-16*qq)*DEG, v = .33-.05*qq;
     out.focus.copy(F.P); out.pos.copy(F.P).addScaledVector(F.a, d*Math.cos(v)*Math.cos(h)).addScaledVector(F.b, d*Math.cos(v)*Math.sin(h)).addScaledVector(F.s, d*Math.sin(v)); out.look.copy(F.P).addScaledVector(F.s, portrait ? -d*.16 : -d*.10).addScaledVector(_a.copy(F.s).cross(_b.copy(out.pos).sub(F.P)).normalize(), portrait ? d*.08 : d*.02); out.up = F.s; return sh; }
   out.up = null;
   if (sh.k === 'sky') {
     out.focus.copy(E.g.position);
     _a.copy(UP).cross(A_DIR).normalize(); _b.copy(UP).addScaledVector(A_DIR,-A_DIR.dot(UP)).normalize();
-    out.pos.copy(E.g.position).addScaledVector(A_DIR,-(portrait ? 8.5 : 5.6)*user.zoom).addScaledVector(_a, portrait ? 0.9 : 2.0-0.5*q).addScaledVector(_b, portrait ? -3.0 : 1.3);
+    out.pos.copy(E.g.position).addScaledVector(A_DIR,-(portrait ? 8.5 : 5.6)).addScaledVector(_a, portrait ? 0.9 : 2.0-0.5*q).addScaledVector(_b, portrait ? -3.0 : 1.3);
     out.look.copy(out.pos).addScaledVector(A_DIR,100);
     return sh;
   }
-  const d = lerp(sh.d[0],sh.d[1],q) * (portrait ? (sh.pf || (sh.k==='wide' ? 1.5 : 1)) : 1) * user.zoom;
-  let az = lerp(sh.az[0],sh.az[1],q)*DEG + (sh.k === 'wide' || sh.abs ? -user.yaw : user.yaw);
-  const el = clamp(lerp(sh.el[0],sh.el[1],q)*DEG + user.pitch, -1.45, 1.45);
+  const d = lerp(sh.d[0],sh.d[1],q) * (portrait ? (sh.pf || (sh.k==='wide' ? 1.5 : 1)) : 1);
+  let az = lerp(sh.az[0],sh.az[1],q)*DEG;
+  const el = lerp(sh.el[0],sh.el[1],q)*DEG;
   if (sh.k === 'wide') {
     if (sh.azOf) { const P = planets[sh.azOf].g.position; az += Math.atan2(-P.z, P.x); }
     out.focus.copy(ORIGIN);
@@ -1063,13 +1062,13 @@ function cineText(e, tEv, jump){
   cEl.tag.classList.toggle('in', tEv >= t0);
   let i = -1; if (tEv >= tCap(e) && tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
   if (i >= 0 && tEv > sched.starts[i]+sched.hold[i]) i = -1;
-  const nmS = shotAt(e, clamp(tEv/DUR[e],0,1)).sh.nm; set(cEl.k, tEv >= t0 && tEv < sched.end ? (nmS ? esc(nmS) : esc(ev.title)+' · '+esc(ev.date)) : ''); set(cEl.b, i >= 0 ? esc(sched.ss[i]) : '');
+  const nmS = shotAt(e, clamp(tEv/DUR[e],0,1)).sh.nm; set(cEl.k, tEv >= t0 && tEv < sched.end ? (nmS ? esc(nmS) : esc(ev.title)+(clockOn ? '' : ' · '+esc(ev.date))) : ''); set(cEl.b, i >= 0 ? esc(sched.ss[i]) : '');
   const ck = $('cClock'), show = clockOn && tEv >= t0; ck.classList.toggle('in', show);
   if (show) { const txt = (e === YR_NONE && tEv < DUR[e]-CLOCK_RACE ? esc(ev.date) : clockText(clockYears(e, tEv)))+(ev.span && tEv < DUR[e]-CLOCK_RACE ? '<small>'+esc(ev.span)+'</small>' : ''); if (ck._t !== txt) { ck._t = txt; ck.innerHTML = txt; } }
 }
 /* the words and the clock of the cold open */
 function postText(){ cEl.title.classList.remove('in'); capSet(cEl.k, ''); capSet(cEl.b, postT > 4.5 && postT < 11.5 ? esc(TEXTS.coda || '') : ''); $('cClock').classList.remove('in'); }
-function preText(){ cEl.title.classList.remove('in'); capSet(cEl.k, preT > 3.2 && preT < 15.5 ? esc(EV[15].date) : ''); capSet(cEl.b, preT > 7 && preT < 14.5 ? esc(TEXTS.hook || '') : '');
+function preText(){ cEl.title.classList.remove('in'); capSet(cEl.k, !clockOn && preT > 3.2 && preT < 15.5 ? esc(EV[15].date) : ''); capSet(cEl.b, preT > 7 && preT < 14.5 ? esc(TEXTS.hook || '') : '');
   const ck = $('cClock'), show = clockOn && preT > 2.2 && preT < PRE-.3; ck.classList.toggle('in', show);
   if (show) { const txt = clockText(preT < 15.5 ? 0 : runYears(0, YR[0], ss(15.5, 20, preT))); if (ck._t !== txt) { ck._t = txt; ck.innerHTML = txt; } } }
 const progEls = [];
@@ -1158,15 +1157,6 @@ window.addEventListener('keydown', ev => {
   if (cine) cineBar();
 });
 
-const ptrs = new Map(); let pinch = 0, lastDrag = 0, moved = 0;
-canvas.addEventListener('pointerdown', ev => { canvas.setPointerCapture(ev.pointerId); ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY}); if (ptrs.size===1) moved = 0; if (ptrs.size===2) { const a=[...ptrs.values()]; pinch = Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); } });
-canvas.addEventListener('pointermove', ev => { const pt = ptrs.get(ev.pointerId); if (!pt) return; const dx = ev.clientX-pt.x, dy = ev.clientY-pt.y; pt.x = ev.clientX; pt.y = ev.clientY;
-  if (ptrs.size===1) { moved += Math.abs(dx)+Math.abs(dy); if (moved > 6) { user.yaw += dx*0.006; user.pitch = clamp(user.pitch+dy*0.005,-1.2,1.2); lastDrag = performance.now(); } }
-  else if (ptrs.size===2) { const a=[...ptrs.values()], d = Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); if (pinch>0) user.zoom = clamp(user.zoom*pinch/d,0.45,3); pinch = d; lastDrag = performance.now(); moved = 99; } });
-const ptrEnd = ev => { ptrs.delete(ev.pointerId); };
-canvas.addEventListener('pointerup', ptrEnd); canvas.addEventListener('pointercancel', ptrEnd);
-canvas.addEventListener('wheel', ev => { ev.preventDefault(); user.zoom = clamp(user.zoom*Math.exp(ev.deltaY*0.0012),0.45,3); lastDrag = performance.now(); }, {passive:false});
-
 /* ---------- about panel and text editing ---------- */
 /* the info panel: opened from the tour it holds the film, and closing it lets the film go on */
 function setInfo(open){ const p = $('panel'); if (open === p.classList.contains('open')) return; p.classList.toggle('open', open); refreshJson();
@@ -1174,7 +1164,8 @@ function setInfo(open){ const p = $('panel'); if (open === p.classList.contains(
 $('btnInfo').onclick = () => setInfo(!$('panel').classList.contains('open'));
 $('cInfo').onclick = () => { cineBar(); setInfo(!$('panel').classList.contains('open')); };
 $('btnClose').onclick = () => setInfo(false);
-function setClock(on){ clockOn = on; $('optClock').checked = on; try { localStorage.setItem('tby-clock', on ? '1' : '0'); } catch (e) {} }
+function setClock(on){ clockOn = on;   // the clock carries the date; without it the date joins the line above the captions
+  $('optClock').checked = on; try { localStorage.setItem('tby-clock', on ? '1' : '0'); } catch (e) {} }
 $('optClock').checked = clockOn; $('optClock').onchange = ev => setClock(ev.target.checked);
 function payload(){ return JSON.stringify({chapters:TEXTS.chapters, hook:TEXTS.hook, coda:TEXTS.coda, groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,span,body,note}) => ({id,group,conf,title,date,span:span||'',body,note}))}, null, 2); }
 const xF = {span:$('xSpan'), hook:$('xHook'), coda:$('xCoda')};   // the three lines that have no place in the log block
@@ -1275,9 +1266,8 @@ function step(dt){
   if (playing) { playT += musClock(dt); if (playT >= TOTAL) { playT = TOTAL; if (cine) { postOn = true; postT = 0; } else showEnd(); } }
   const T = Math.min(playT, TOTAL-0.002), L = locate(T);
   let jumped = false;
-  if (L.e !== curE) { const first = curE < 0; curE = L.e; showEvent(curE, first); user.yaw = user.pitch = 0; user.zoom = 1; jumped = true; }
+  if (L.e !== curE) { const first = curE < 0; curE = L.e; showEvent(curE, first); jumped = true; }
   applyState(T, simT); updateCamera(L.e, L.p, simT); applyState(T, simT);
-  if (playing && ptrs.size===0 && performance.now()-lastDrag > 2500) { const k = Math.min(1,dt*1.2); user.yaw -= user.yaw*k; user.pitch -= user.pitch*k; user.zoom += (1-user.zoom)*k; }
   composer.render(dt);
   updateLabels(); updateBar();
   if (cine) cineText(L.e, L.t, jumped && L.t > T_CAP);
@@ -1331,4 +1321,4 @@ function cues(){ const out = [], add = (t, kind, label, e) => out.push({t:+t.toF
   add(TOTAL,'coda','film time ends; the coda begins in black',N); add(TOTAL+.6,'coda','fade in on a cloud like the first one (full by 3.5 s)',N); add(TOTAL+4.5,'text',TEXTS.coda,N); add(TOTAL+11.5,'text-out','',N); add(TOTAL+POST-3.2,'fade-out','the cloud fades to black, black from '+(POST-.6)+' s',N);
   add(TOTAL+POST,'end','end card',N);
   return out.sort((x,y) => x.t-y.t); }
-window.__tby = { pre(t){ preOn = true; preT = t; }, post(t){ playT = TOTAL; postOn = true; postT = t; }, cues, total: TOTAL, pre_s: PRE, coda_s: POST, chap: CHAP, chapters: CHN, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, user, events: EV, sentences, SYNC };
+window.__tby = { pre(t){ preOn = true; preT = t; }, post(t){ playT = TOTAL; postOn = true; postT = t; }, cues, total: TOTAL, pre_s: PRE, coda_s: POST, chap: CHAP, chapters: CHN, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, events: EV, sentences, SYNC };
