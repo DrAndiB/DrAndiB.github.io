@@ -118,7 +118,9 @@ export class Game {
     await def.build(kit, settings);
     this.skids = new SkidMarks(kit.group);
     if (def.skidColor) this.skids.setColor(def.skidColor);
-    this.wet = physics.surfaces.some((q) => q.liquid) ? new WetTracks(kit.group) : null;
+    const liquids = [...new Set(physics.surfaces.map((q) => q.liquid).filter(Boolean))];
+    this.wet = liquids.length ? new WetTracks(kit.group) : null;
+    this.sound.setLiquids(liquids);
     this.particles = new Particles(kit.group);
     this.updateParticleScale();
     this.world = def;
@@ -633,7 +635,7 @@ export class Game {
     const human = (a && a.human) || (b && b.human);
     const k = clamp((s - 15) / 35, 0, 1);
     this.addShake((human ? 1 : 0.45) * (0.25 + 0.75 * k));
-    if (s > 24) this.sound.crunch(s, pan);
+    if (s > 24) this.sound.crunch(s, pan, ev.other ? (ev.car.spec.carBounce ? null : 'car') : ev.mat);
     for (const e of [a, b]) if (e && e.human) this.rumble(e, 0.25 + 0.75 * k, 90 + 170 * k);
   }
 
@@ -737,14 +739,14 @@ export class Game {
     const onScreen = ev.car ? this.onScreen(ev.car.x, ev.car.y, ev.car.z, 0.2) : true;
     if (!onScreen) return;
     switch (ev.type) {
-      case 'hit': S.bump(ev.strength, pan); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
+      case 'hit': S.bump(ev.strength, pan, null, ev.mat); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
       case 'bump':
-        S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null);
-        if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan);
+        S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null, ev.mat);
+        if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan, ev.mat);
         if (!ev.obj && ev.strength >= 14) this.sparksAt(ev.x, ev.car.y + 0.8, ev.z, ev.strength);
         this.crashJuice(ev, pan);
         break;
-      case 'clack': S.clack(ev.strength, pan); break;
+      case 'clack': S.clack(ev.strength, pan, ev.mat); break;
       case 'land': S.land(ev.strength, pan); this.particles.emit(ev.car.x, 0.3, ev.car.z, { color: this.def.dustColor ?? 0xe8e0d0, n: 8, size: 1.4, life: 0.5, spread: 10, up: 2, grav: 4, grow: 1.6, alpha: 0.5 }); break;
       case 'jump': S.jump(); break;
       case 'fall': if (ev.kind === 'hole') S.plop(); else S.fall(); break;
@@ -1221,7 +1223,7 @@ export class Game {
       syncCar(m, c, this.time);
       // ghost blink after respawn
       if (c.ghost > 0 && c.state === 'drive') showCar(m, Math.floor(this.time * 14) % 2 === 0);
-      if (this.wet) this.wadeThrough(c, dt);
+      if (this.wet) this.wadeThrough(c, dt, e.human);
       if (c.state !== 'drive' || c.airborne) { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); continue; }
       const sp = c.speed;
       const cs = Math.cos(c.angle), sn = Math.sin(c.angle);
@@ -1290,10 +1292,10 @@ export class Game {
 
   // Jam, honey, milk: wheels stir the puddle and carry some of it out. Looks and sound only, the driving is in physics.js.
   // c.liquid: name of the liquid the car's middle is in, or null.
-  wadeThrough(c, dt) {
+  wadeThrough(c, dt, human) {
     const down = c.state === 'drive' && !c.airborne, was = c.liquid ?? null, P = this.physics;
     c.liquid = down ? P.liquidAt(c.x, c.z) : null;
-    if (c.liquid !== was && down && this.onScreen(c.x, c.y, c.z, 0.2)) this.sound.liquid?.(c.liquid || was, c.liquid ? 'in' : 'out', c.speed, this.panOf(c.x, c.z));
+    if (c.liquid !== was && down && this.onScreen(c.x, c.y, c.z, 0.2)) this.sound.liquid(c.liquid || was, c.liquid ? 'in' : 'out', c.speed, this.panOf(c.x, c.z), human);
     const at = (c.wheelsAt ||= [null, null, null, null]);
     if (!down || c.spec.hover || c.spec.boat) { for (let i = 0; i < 4; i++) { at[i] = null; this.wet.lift(c.index * 4 + i); } return; }
     const cs = Math.cos(c.angle), sn = Math.sin(c.angle), ax = c.spec.axle * 1.1, wz = c.spec.wid * 0.42;
@@ -1331,6 +1333,7 @@ export class Game {
       // a bogged launch screams at high revs with little speed
       const spd = c.bog > 0 ? Math.max(0.75, Math.abs(c.fwdSpeed) / c.spec.maxSpeed) : Math.abs(c.fwdSpeed) / c.spec.maxSpeed;
       S.updateEngine(i, Math.min(1.1, spd), rev, c.airborne ? 0 : c.slip, this.panOf(c.x, c.z), vol);
+      S.updateLiquid(i, vis && !c.airborne && c.bog <= 0 ? c.liquid : null, c.speed, this.panOf(c.x, c.z), vol / (e.human ? 1 : 0.55), e.human);
     });
   }
 

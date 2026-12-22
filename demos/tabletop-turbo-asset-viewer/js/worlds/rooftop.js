@@ -744,7 +744,7 @@ export default {
       // colliders: the railings
       const [ax, az] = f.pt(-len / 2 - 0.5, hw - 0.35), [bx, bz] = f.pt(len / 2 + 0.5, hw - 0.35);
       const [cx2, cz2] = f.pt(-len / 2 - 0.5, -hw + 0.35), [dx, dz] = f.pt(len / 2 + 0.5, -hw + 0.35);
-      K.capsule(ax, az, bx, bz, 0.35, 1.6); K.capsule(cx2, cz2, dx, dz, 0.35, 1.6);
+      K.capsule(ax, az, bx, bz, 0.35, 1.6, { mat: 'metal' }); K.capsule(cx2, cz2, dx, dz, 0.35, 1.6, { mat: 'metal' });
     };
     bridge((BR1.x0 + BR1.x1) / 2, BR1.z, BR1.x1 - BR1.x0, false);
     bridge(BR2.x, (BR2.z0 + BR2.z1) / 2, BR2.z1 - BR2.z0, true);
@@ -814,7 +814,7 @@ export default {
     const parked = [];
     const CAR = (x, z, ang, col, y = 0, collide = true) => {
       parked.push({ x, y, z, ry: -ang, color: col });
-      if (collide) K.box(x, z, 2.15, 1.0, ang, 1.4);
+      if (collide) K.box(x, z, 2.15, 1.0, ang, 1.4, { mat: 'metal' });
       AO(x, z, 2.6, 1.4, 0.5, ang, y + 0.06);
     };
     const carCols = [0x9a1c22, 0x1c3a6a, 0xd8d8d2, 0x22252a, 0x6a6e76, 0x2a5a3a, 0xc8a030, 0x3a2a4a, 0xeceae2, 0x5a1a2a];
@@ -859,7 +859,7 @@ export default {
         BULB(hx, h - 0.4, hz, 0xfff0d8, 0.2, 5);
         POOL(x + Math.cos(a) * 4, z + Math.sin(a) * 4, 11 * poolK, 11 * poolK, 0xffe2b8, 0.42);
       }
-      K.circle(x, z, 0.8, h);
+      K.circle(x, z, 0.8, h, { mat: 'metal' });
       AO(x, z, 1.4, 1.4, 0.45);
     };
     const RED = (k) => (k % 2 ? 0xc8c6c0 : 0xc42a2e);
@@ -1047,7 +1047,7 @@ export default {
         for (let i = -3; i <= 3; i++) put(box(0.1, 0.5, 6), 0x5a5e66, { x: x + i * 1.2, y: 0.75, z }, M.metal, false);
         put(box(9, 0.12, 0.12), 0x5a5e66, { x, y: 1.0, z }, M.metal, false);
         }
-        K.box(x, z, 4.5, 3.3, 0, 1.0);
+        K.box(x, z, 4.5, 3.3, 0, 1.0, { mat: 'glass' });
         POOL(x, z, 7, 6, 0xffd6a0, 0.22);
       }
       // the water tower on the mall roof's south-east, outside the double-apex left
@@ -1071,7 +1071,7 @@ export default {
         f2(cyl(0.08, 0.08, leg + 8, 4), 0x6a6e76, { x: R + 0.2, y: (leg + 8) / 2 }, M.metal); // ladder rail
         }
         BLINK(wx, leg + 8.9, wz, 0.55);
-        K.circle(wx, wz, R + 0.3, leg + 7);
+        K.circle(wx, wz, R + 0.3, leg + 7, { mat: 'wood' });
         AO(wx, wz, R + 2, R + 2, 0.5);
       }
       // a rooftop terrace by the billboard: timber deck, planters, parasols and festoon lights
@@ -1131,7 +1131,7 @@ export default {
         if (dRoad(cx, cz) < 4) continue;
         put(box(len + 1.1, 1.0, 1.1), 0xa8aeb6, { x: cx, y: 1.0, z: cz, ry: -a }, M.metal);
         for (let t = 2; t < len; t += 5) put(box(0.3, 0.5, 1.3), 0x6a6e76, { x: lerp(x0, x1, t / len), y: 0.25, z: lerp(z0, z1, t / len), ry: -a }, M.metal, false);
-        K.box(cx, cz, len / 2 + 0.55, 0.55, a, 1.5);
+        K.box(cx, cz, len / 2 + 0.55, 0.55, a, 1.5, { mat: 'metal' });
         AO(cx, cz, len / 2 + 0.8, 1.0, 0.35, a);
       }
       // AC units and vents across the mall roof
@@ -1144,7 +1144,7 @@ export default {
         if (x === 34 || x === 96) A.steam.push([x, 2.0, z]);
         if (P) AT.vent.push({ x, z, ry: x });
         else { put(cyl(0.45, 0.45, 1.6, 10), 0x9aa0a8, { x, y: 0.8, z }, M.metal); put(cyl(0.75, 0.75, 0.2, 10), 0x6a6e76, { x, y: 1.7, z }, M.metal); }
-        K.circle(x, z, 0.6, 1.8); AO(x, z, 0.9, 0.9, 0.4);
+        K.circle(x, z, 0.6, 1.8, { mat: 'metal' }); AO(x, z, 0.9, 0.9, 0.4);
       }
     }
 
@@ -1204,7 +1204,7 @@ export default {
         BLINK(ax, hh + 6.2, az, 0.1); BLINK(ax + 0.8, hh * 0.55, az, 0.6);
         put(box(1.2, 1.6, 0.4), 0xe8e6de, { x: ax - 0.8, y: 12, z: az + 0.6 }, M.paint); // dish panel
         }
-        K.circle(ax, az, 1.4, hh);
+        K.circle(ax, az, 1.4, hh, { mat: 'metal' });
         AO(ax, az, 2, 2, 0.4);
       }
       // AC units and vents on the office roof
@@ -1215,7 +1215,7 @@ export default {
         if (x === 60 || x === 124) A.steam.push([x, 3.0, z]);
         if (P) AT.turbine.push({ x, z, ry: x });
         else { put(cyl(0.45, 0.45, 2.4, 10), 0x9aa0a8, { x, y: 1.2, z }, M.metal); put(new T.ConeGeometry(0.9, 0.6, 10), 0x6a6e76, { x, y: 2.6, z }, M.metal); }
-        K.circle(x, z, 0.6, 2.6); AO(x, z, 0.9, 0.9, 0.4);
+        K.circle(x, z, 0.6, 2.6, { mat: 'metal' }); AO(x, z, 0.9, 0.9, 0.4);
       }
     }
 
@@ -1300,7 +1300,7 @@ export default {
       };
       if (P) {
         const m = P.mesh(`neon_${key}`), k = key === 'cat' ? h / 6.5 : 1, W = N.W * k, H = N.H * k, cs = Math.cos(face), sn = Math.sin(face);
-        m.position.set(x, y, z); m.rotation.y = face; m.scale.setScalar(k); m.castShadow = false; if (flicker) m.material = A.flickNeon = new P.mat.constructor(); K.group.add(m);
+        m.position.set(x, y, z); m.rotation.y = face; m.scale.setScalar(k); m.castShadow = false; if (flicker) { m.material = A.flickNeon = new P.mat.constructor(); A.flickNeon.wear(m.geometry); } K.group.add(m);
         const hg = mk(W, H, N.u0, N.u1, N.v0, N.v1); hg.translate(N.mx * k, N.my * k, 0.35); hg.rotateY(face); hg.translate(x, y, z); (flicker ? flickParts : haloParts).push(prep(hg, [0.62, 0.62, 0.62], null));
         if (refl > 0) { // mirrored in the wet, drawn out towards the viewer
           const len = H * 1.5, from = Math.max(0.2, (y + N.my * k - H / 2 - gy0) * MIRROR), rg = mk(W, len, N.u0, N.u1, N.v1, N.v0);
