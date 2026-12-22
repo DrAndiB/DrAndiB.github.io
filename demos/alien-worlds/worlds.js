@@ -741,6 +741,8 @@ class World {
 /* Position of the instanced rock nearest to (x, z) but at least minD away from it: [x, z, height above ground for a marker]. */
 function nearInst(meshes, x, z, minD = 0) { let b = null, bd = 1e9; for (const S of new Set(meshes.map(m => m.userData.set))) for (let k = 0; k < S.n; k++) { _m.fromArray(S.M, k * 16).decompose(_p, _q, _s); const d = Math.hypot(_p.x - x, _p.z - z); if (d >= minD && d < bd) { bd = d; b = [_p.x, _p.z, _s.y * 1.1 + .4]; } } return b; }
 /* A direction from the ground toward the middle of a planet's ring arc: the highest sight line that meets the ring plane inside the rings. */
+/* The biggest of a few stones, the nearer to (x, z) the better, in the same form. */
+function bigInst(meshes, x = 0, z = 0, reach = 1e9) { let b = null, bs = 0; for (const S of new Set(meshes.map(m => m.userData.set))) for (let k = 0; k < S.n; k++) { const h = S.pos[k * 4 + 3], v = h / (1 + (Math.hypot(S.pos[k * 4] - x, S.pos[k * 4 + 2] - z) / reach) ** 2); if (v > bs) { bs = v; b = [S.pos[k * 4], S.pos[k * 4 + 2], h * .45]; } } return b; }
 /* The middle of the densest patch of plants within reach of a place: [x, z, height to look at]. */
 function densest(meshes, x, z, rmax, reach = 4) {
   const A = []; for (const S of new Set(meshes.map(m => m.userData.set))) for (let k = 0; k < S.n; k++) { const X = S.pos[k * 4], Z = S.pos[k * 4 + 2]; if (Math.hypot(X - x, Z - z) < rmax + reach) A.push([X, Z, S.pos[k * 4 + 3]]); }
@@ -761,33 +763,24 @@ uniform vec3 uRockA,uRockB,uDust,uLamCol; uniform vec4 uRk,uLam;
 void surface(vec3 P,vec3 N){
   vec3 Nk;vec4 k=kitMap(Nk);vec4 a=tri(tDetA,P,Nk,uRk.x*2.1),c=texture2D(tDetA,(P.xz+P.y*vec2(.7,.4))*uRk.x*.21);float to=(k.a-.5)*2.;
   vec3 alb=mix(uRockA,uRockB,clamp(smoothstep(.3,.75,c.r*.6+a.r*.4)+to*.55,0.,1.2))*(.82+.3*a.a)*(1.+to*.45);
-  if(uLam.x>0.){float l=dot(P,normalize(vec3(uLam.z,1.,uLam.z*.6)))*uLam.y+(c.r-.5)*2.6+(a.r-.5)*1.1;float band=.5+.5*sin(l*6.2831853),fine=.5+.5*sin(l*23.2+a.g*4.);
-    alb=mix(alb,uLamCol*(1.+to*.5),(smoothstep(.35,.75,band)*.65+fine*.25)*uLam.x);
+  if(uLam.x>0.){float l=dot(P,normalize(vec3(uLam.z,1.,uLam.z*.6)))*uLam.y+(c.r-.5)*1.5+(a.r-.5)*.30;float band=texture2D(tDetA,vec2(l*.052,.21)).r,fine=texture2D(tDetA,vec2(l*.23,.63)).a;   // layers of uneven thickness
+    alb=mix(alb,uLamCol*(1.+to*.5),clamp(smoothstep(.40,.54,band)*.68+smoothstep(.40,.60,fine)*.42,0.,1.)*uLam.x);
     if(uLam.w>0.){vec4 f=tri(tDetA,P,N,uRk.x*2.3);float ring=smoothstep(.035,0.,abs(f.b-.3))+smoothstep(.03,0.,abs(f.b-.16))*.6;alb=mix(alb,alb*.42,ring*uLam.w);}}
   vec3 Nn=bumpN(Nk,P,a.g*.4+a.a*.045,uRk.y*.01/uRk.x);
   float dust=smoothstep(.45,.9,Nn.y+(a.a-.5)*.5-to*.35)*uRk.z;alb=mix(alb,uDust,dust);
   sAlb=alb;sNrm=Nn;sRgh=mix(uRk.w,1.,dust);sSha=terrShadow(P,N,1.)*micro(Nn,k.b);sAO=k.b*k.b*mix(.5,1.,smoothstep(-.6,.5,Nk.y));
 }`;
 
-/* Banded giant planet with turbulent zones, storms, limb darkening and the shadow of its rings. */
-function giantMaterial(W, { sun, c1, c2, c3, pole, bands = 9, turb = 1.6, ring = [1.3, 2.3], ringOp = .85, spin = .002, additive = false, gain = 1.25, haze = rgb(.45, .65, 1), storm = 1 }) {
+/* Banded giant planet: cloud tops from a fluid simulation (art/giant-*), limb darkening, haze and the shadow of its rings. */
+function giantMaterial(W, { sun, map, ring = [1.3, 2.3], ringOp = .85, spin = .0006, additive = false, gain = 1.25, haze = rgb(.45, .65, 1) }) {
+  map.wrapS = THREE.RepeatWrapping; map.anisotropy = 8; map.needsUpdate = true;
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: W.T, tDetA: DET.A, uSun: { value: sun }, uC1: { value: c1 }, uC2: { value: c2 }, uC3: { value: c3 }, uPole: { value: pole }, uHaze: { value: haze }, uP: { value: new THREE.Vector4(bands, turb, spin, gain) }, uRing: { value: new THREE.Vector3(ring[0], ring[1], ringOp) }, uStorm: { value: storm } },
+    uniforms: { uTime: W.T, tDetA: DET.A, tMap: { value: map }, uSun: { value: sun }, uHaze: { value: haze }, uP: { value: new THREE.Vector4(0, 0, spin, gain) }, uRing: { value: new THREE.Vector3(ring[0], ring[1], ringOp) } },
     vertexShader: `varying vec3 vO,vWN,vWP;void main(){vO=position;vWN=normalize(mat3(modelMatrix)*normal);vec4 wp=modelMatrix*vec4(position,1.);vWP=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}`,
-    fragmentShader: `varying vec3 vO,vWN,vWP;uniform sampler2D tDetA;uniform float uTime,uStorm;uniform vec3 uSun,uC1,uC2,uC3,uPole,uHaze,uRing;uniform vec4 uP;\n${G_RING}
-      vec4 tg(vec2 uv,vec3 n,vec2 k){float rr=max(dot(n.xz,n.xz),1e-4);vec2 gx=vec2((n.x*dFdx(n.z)-n.z*dFdx(n.x))/rr*.15915*k.x,dFdx(n.y)*k.y),gy=vec2((n.x*dFdy(n.z)-n.z*dFdy(n.x))/rr*.15915*k.x,dFdy(n.y)*k.y);return textureGrad(tDetA,uv,gx,gy);}
-      void main(){vec3 n=normalize(vO);float lat=asin(clamp(n.y,-1.,1.)),lon=atan(n.z,n.x)*.15915494;
-        float jet=sin(lat*uP.x*1.1)*.6;float tm=uTime*uP.z;
-        vec4 t1=tg(vec2(lon*3.+tm*(1.+jet),n.y*1.6),n,vec2(3.,1.6));
-        vec4 t2=tg(vec2(lon*11.-tm*2.*(1.-jet)+t1.r*.12,n.y*6.+t1.a*.05),n,vec2(11.,6.));
-        vec4 t3=tg(vec2(lon*37.+tm*3.,n.y*19.+t2.r*.06),n,vec2(37.,19.));
-        float b=lat*uP.x+(t1.r-.5)*uP.y+(t2.r-.5)*uP.y*.45+(t3.r-.5)*.25;
-        float band=.5+.5*sin(b*2.);float fine=.5+.5*sin(b*6.3+t2.g*3.);
-        vec3 col=mix(uC1,uC2,smoothstep(.2,.8,band));col=mix(col,uC3,smoothstep(.55,.95,fine)*.45);
-        col*=.86+.28*t2.g+.16*(t3.r-.5);
-        vec2 q=(vec2(fract(lon+.31)-.5,lat+.36))/vec2(.035,.07);float st=exp(-dot(q,q)*1.4)*uStorm;col=mix(col,uC3*vec3(1.1,.7,.55),st*.8);
-        float cell=smoothstep(.2,.05,t2.b)*smoothstep(.5,.7,band)*.35;col=mix(col,vec3(1.),cell*.5);
-        col=mix(col,uPole,smoothstep(.7,1.2,abs(lat)));
+    fragmentShader: `varying vec3 vO,vWN,vWP;uniform sampler2D tDetA,tMap;uniform float uTime;uniform vec3 uSun,uHaze,uRing;uniform vec4 uP;\n${G_RING}
+      void main(){vec3 n=normalize(vO);float lat=asin(clamp(n.y,-1.,1.)),lon=atan(n.z,n.x)*.15915494,rr=max(dot(n.xz,n.xz),1e-4),cl=sqrt(max(1.-n.y*n.y,1e-4));
+        vec2 dx=vec2((n.x*dFdx(n.z)-n.z*dFdx(n.x))/rr*.15915,-dFdx(n.y)/cl*.31831),dy=vec2((n.x*dFdy(n.z)-n.z*dFdy(n.x))/rr*.15915,-dFdy(n.y)/cl*.31831);   // slopes worked out by hand, or the seam at the back would show
+        vec2 q=vec2(-lon+uTime*uP.z,.5-lat*.31831);dx.x=-dx.x;vec3 col=textureGrad(tMap,q,dx,dy).rgb;col*=.95+.1*textureGrad(tDetA,vec2(q.x*24.,q.y*46.)+col.rg*.2,dx*30.,dy*30.).r;
         float nd=dot(n,uSun);float lit=smoothstep(-.06,.22,nd)*pow(clamp(nd,0.,1.)*.75+.25,.7);
         vec3 P=n;float t=-P.y/uSun.y;float sh=1.;
         if(t>0.){vec3 hp=P+uSun*t;float x=(length(hp.xz)-uRing.x)/(uRing.y-uRing.x);if(x>0.&&x<1.)sh=1.-uRing.z*ringD(x);}
@@ -871,7 +864,7 @@ function buildRingrise(ctx) {
   const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), null); planet.rotation.set(.3, .5, .4); planet.updateMatrixWorld();
   const sunObj = SUN.clone().applyQuaternion(planet.quaternion.clone().invert());
   const qInv = planet.quaternion.clone().invert(); W.onLight(() => sunObj.copy(SUN).applyQuaternion(qInv));
-  const gm = planet.material = giantMaterial(W, { sun: sunObj, c1: rgb(.80, .64, .43), c2: rgb(.60, .43, .28), c3: rgb(.93, .85, .70), pole: rgb(.40, .44, .50), bands: 8.5, turb: 1.5, ring: [1.28, 2.32], gain: 1.5 });
+  const gm = planet.material = giantMaterial(W, { sun: sunObj, map: ctx.art.pic.giant, ring: [1.28, 2.32], gain: 1.5 });
   const rm = ringMaterial(W, { sun: sunObj, ring: [1.28, 2.32], gain: 1.45 }); planet.add(new THREE.Mesh(new THREE.RingGeometry(1.28, 2.32, 256, 1).rotateX(-Math.PI / 2), rm));
   W.body(planet, PDIR, .15); planet.scale.y *= .93;
   const MD = [dir(.12, .62, -.72), dir(-.84, .22, -.18)], MD0 = MD.map(v => v.clone());
@@ -902,7 +895,7 @@ function buildRingrise(ctx) {
   });
   const y0 = W.ground(0, 0);
   const ru = k => ({ uRockA: { value: rgb(.13, .125, .118) }, uRockB: { value: rgb(.25, .24, .225) }, uDust: { value: rgb(.17, .163, .15) }, uRk: { value: new THREE.Vector4(k, .55, .75, .96) } });
-  const lam = (k, f) => { const u = { ...ru(k), uRockB: { value: rgb(.34, .33, .31) }, uLam: { value: new THREE.Vector4(.9, f, .32, .3) }, uLamCol: { value: rgb(.05, .048, .046) } }; W.lifeFns.push(on => { u.uLam.value.x = on ? .9 : 0; }); return u; };
+  const lam = (k, f) => { const u = { ...ru(k), uRk: { value: new THREE.Vector4(k, .55, .3, .96) }, uRockA: { value: rgb(.16, .155, .15) }, uRockB: { value: rgb(.27, .265, .25) }, uLam: { value: new THREE.Vector4(.9, f, .32, .3) }, uLamCol: { value: rgb(.034, .031, .030) } }; W.lifeFns.push(on => { u.uLam.value.x = on ? .9 : 0; }); return u; };
   const { small, big } = ctx.art.shard;
   W.rocks({ geos: small, count: 3200, smin: .07, smax: .9, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: ru(1.3), key: 'rk', seed: 3 });
   W.rocks({ geos: big, count: 260, smin: .9, smax: 6, power: 2, radius: 900, inner: 6, surf: SURF_ROCK, uniforms: ru(.33), key: 'rk', seed: 4, fall: 1.5 });
@@ -923,17 +916,17 @@ function buildRingrise(ctx) {
     rm.uniforms.uRing.value.z = .92 * p.ring; gm.uniforms.uRing.value.z = .85 * p.ring; raU.value.set(p.frost, p.salt, p.dark); shine.intensity = p.shine; W.U.uAlt.value = p.old;
     moons.forEach((m, i) => { MD[i].copy(MD0[i]).applyAxisAngle(PDIR, (a - 1) * (i ? -2.6 : 1.7)); m.position.copy(MD[i]).multiplyScalar(DFAR); m.updateMatrixWorld(); });   // the giant's other moons, caught at other points of their orbits
   });
-  const blk = nearInst(ej.slice(-2), 0, 0, 6);
+  const blk = bigInst(ej.slice(-6));
   const pois = [
     { k: 'freshCrater', p: [104, -82, 3], dist: 105, el: .38, ta: 1 },
-    blk && { k: 'bandedBlock', p: blk, dist: 13, el: .22, ta: 1 },
+    blk && { k: 'bandedBlock', p: blk, dist: 8.5, el: .24, v: [SUN.x * .8 + SUN.z * .6, SUN.z * .8 - SUN.x * .6], ta: 1 },
     { k: 'wornCrater', p: [-380, 260, 4], dist: 300, el: .32, ta: 1 },
     { k: 'theGiant', d: PDIR, fov: 30, ta: 1 },
     { k: 'innerMoon', d: MD[0], fov: 16 },
   ];
   return W.finish({ pois, day: { noon: 58, min: -12, maxExpo: 2.6 }, cam: [15, y0 + 2.2, 24], target: [0, y0 + 4.2, 0], fov: 52, orbit: { minDistance: 5, maxDistance: 240, maxPolarAngle: 1.63, autoRotateSpeed: .16 } });
 }
-WORLDS.push({ id: 'ringrise', art: { kits: ['shard'], ground: ['regolith'] }, accent: '#e8c9a0', bloom: [.22, .6, 3], exposure: 1.5, build: buildRingrise,
+WORLDS.push({ id: 'ringrise', art: { kits: ['shard'], ground: ['regolith'], pics: { giant: ['giant-ringrise.webp', true] } }, accent: '#e8c9a0', bloom: [.22, .6, 3], exposure: 1.5, build: buildRingrise,
   ages: { now: 1, stops: [
     { k: 'tidalYouth', x: 1 },
     { k: 'today' },
@@ -1605,7 +1598,7 @@ function buildRimefall(ctx) {
   const axis = dir(-.45, .85, .28).addScaledVector(PDIR, .06).normalize(); erU.value.set(axis.x, axis.y, axis.z, 0); const planet = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), null); planet.quaternion.setFromUnitVectors(UP, axis); planet.updateMatrixWorld();
   const sunObj = SUN.clone().applyQuaternion(planet.quaternion.clone().invert());
   const qInv = planet.quaternion.clone().invert(); W.onLight(() => sunObj.copy(SUN).applyQuaternion(qInv));
-  planet.material = giantMaterial(W, { sun: sunObj, c1: rgb(.50, .74, .82), c2: rgb(.36, .62, .76), c3: rgb(.68, .86, .9), pole: rgb(.42, .66, .78), bands: 5, turb: .55, ring: [1.55, 2.0], ringOp: .5, gain: 1.35, haze: rgb(.55, .8, 1), storm: .25, spin: .0015 });
+  planet.material = giantMaterial(W, { sun: sunObj, map: ctx.art.pic.giant, ring: [1.55, 2.0], ringOp: .5, gain: 1.35, haze: rgb(.55, .8, 1), spin: .0005 });
   planet.add(new THREE.Mesh(new THREE.RingGeometry(1.55, 2.0, 256, 1).rotateX(-Math.PI / 2), ringMaterial(W, { sun: sunObj, ring: [1.55, 2.0], c1: rgb(.6, .64, .7), c2: rgb(.45, .5, .58), gain: 1.1, opacity: .7 })));
   W.body(planet, PDIR, .21);
   W.body(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), moonMaterial(W, { sun: SUN, color: rgb(.7, .68, .64), gain: 3 })), dir(-.75, .33, .1), .006);
@@ -1633,12 +1626,12 @@ function buildRimefall(ctx) {
         sNrm=Nn;sAlb=alb;sRgh=mix(.62,.22,bare);sSha=terrShadow(P,Nb,bk.r)*micro(sNrm,mix(g0.w,1.,.35));sEmi=vec3(9.,9.5,10.)*gl*sSha*.6*(1.-uRm.y*.8);sAO=mix(1.,bk.g,.85)*g0.w;}`   // light goes some way into snow, so its hollows stay brighter,
   });
   const y0 = W.ground(0, 0);
-  const ru = k => ({ uRockA: { value: rgb(.42, .6, .74) }, uRockB: { value: rgb(.74, .82, .88) }, uDust: { value: rgb(.87, .9, .93) }, uRk: { value: new THREE.Vector4(k, .35, .8, .35) } });
-  let lamK = 1; const lamU = [], setLam = () => lamU.forEach(u => { u.uLam.value.x = LIFE.value > .5 ? .55 * lamK : 0; }); W.lifeFns.push(setLam);
-  const banded = (k, f) => { const u = { ...ru(k), uLam: { value: new THREE.Vector4(.55, f, .22, 0) }, uLamCol: { value: rgb(.72, .46, .33) } }; lamU.push(u); return u; };
+  const ru = k => ({ uRockA: { value: rgb(.33, .49, .62) }, uRockB: { value: rgb(.60, .70, .77) }, uDust: { value: rgb(.87, .9, .93) }, uRk: { value: new THREE.Vector4(k, .35, .55, .35) } });
+  let lamK = 1; const lamU = [], setLam = () => lamU.forEach(u => { u.uLam.value.x = LIFE.value > .5 ? .75 * lamK : 0; }); W.lifeFns.push(setLam);
+  const banded = (k, f) => { const u = { ...ru(k), uLam: { value: new THREE.Vector4(.8, f, .22, 0) }, uLamCol: { value: rgb(.56, .29, .18) } }; lamU.push(u); return u; };
   const { small, big } = ctx.art.ice;
-  W.rocks({ geos: small, count: 2600, smin: .06, smax: .8, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: banded(1.2, 5), key: 'rk', seed: 3, sink: .35 });
-  const bigR = W.rocks({ geos: big, count: 320, smin: .8, smax: 7, power: 1.9, radius: 900, inner: 6, surf: SURF_ROCK, uniforms: banded(.3, 1.5), key: 'rk', seed: 4, fall: 1.4, place: (x, z) => fd(x, z) > 30 });
+  W.rocks({ geos: small, count: 2600, smin: .06, smax: .8, power: 2.3, radius: 150, surf: SURF_ROCK, uniforms: banded(1.2, 9), key: 'rk', seed: 3, sink: .35 });
+  const bigR = W.rocks({ geos: big, count: 320, smin: .8, smax: 7, power: 1.9, radius: 900, inner: 6, surf: SURF_ROCK, uniforms: banded(.3, 3.4), key: 'rk', seed: 4, fall: 1.4, place: (x, z) => fd(x, z) > 30 });
   W.sunLight(0xffffff, 10, { R: 150, hRange: 60, size: 4096, radius: 1.2, dist: 12000, normalBias: .1 }); W.midShadow({ R: 1500, hRange: 260 });
   const shine = new THREE.DirectionalLight(rgb(.5, .78, 1), .55); shine.position.copy(PDIR).multiplyScalar(100); W.scene.add(shine);
   W.scene.add(new THREE.AmbientLight(0xcfe2ff, .42));
@@ -1686,17 +1679,17 @@ function buildRimefall(ctx) {
   // deep time: an unbroken shell before the tides grew; later, a resonance that drives the jets far harder
   const AG = [{ jet: 0, jh: 1, fill: 1, fall: 0, old: 1, er: 0 }, { jet: 1, jh: 1, fill: 0, fall: 1, old: 0, er: .012 }, { jet: 2.4, jh: 1.45, fill: 0, fall: 1.9, old: 0, er: .06 }];
   W.onAge(a => { const p = ageMix(AG, a); jtU.value.set(p.jet, p.jh); W.U.uAlt.value = p.fill; rmU.value.set(p.fall, p.old, 0); erU.value.w = p.er; veilU.value = Math.min(p.jet, 1.8); lamK = Math.min(p.fall, 1.4); setLam(); });
-  const blk = nearInst(bigR, 0, -14, 5), f0 = fz(0, 0);
+  const blk = bigInst(bigR, 6, -4, 16), f0 = fz(0, 0);
   const pois = [
     { k: 'fissure', p: [0, f0, 105], dist: 190, el: .42, ta: 1 },
     { k: 'jets', p: [-250, fz(-250, 0), 700], look: true, fov: 44, ta: 1 },
-    blk && { k: 'iceBlock', p: blk, dist: 12, el: .22, ta: 1 },
+    blk && { k: 'iceBlock', p: blk, dist: 12, el: .2, v: [SUN.x * .35 + SUN.z * .94, SUN.z * .35 - SUN.x * .94], ta: 1 },
     { k: 'iceGiant', d: PDIR, fov: 36 },
     { k: 'theSun', d: SUN, fov: 30 },
   ];
   return W.finish({ pois, day: { noon: 50, min: -12, flip: true, maxExpo: 2.2 }, cam: [7, y0 + 1.9, 25], target: [0, y0 + 6, 0], fov: 54, orbit: { minDistance: 5, maxDistance: 220, maxPolarAngle: 1.64, autoRotateSpeed: .14 } });
 }
-WORLDS.push({ id: 'rimefall', art: { kits: ['ice'], ground: ['frost'], pics: { jet: ['jet.webp', false] } }, accent: '#9fe3ff', bloom: [.3, .7, 2.4], exposure: .62, build: buildRimefall,
+WORLDS.push({ id: 'rimefall', art: { kits: ['ice'], ground: ['frost'], pics: { jet: ['jet.webp', false], giant: ['giant-rimefall.webp', true] } }, accent: '#9fe3ff', bloom: [.3, .7, 2.4], exposure: .62, build: buildRimefall,
   ages: { now: 1, stops: [
     { k: 'quietShell', x: 1 },
     { k: 'today' },
@@ -2145,6 +2138,7 @@ async function go(i, instant) {
   camera.fov = 50; camera.near = .4; camera.far = 400000; camera.up.set(0, 1, 0); resize();
   let w = {}, art = null; try { art = await loadArt(def.art, renderer); } catch (e) { console.error(e); showErr('Some files of this world could not be loaded. Check the connection and reload the page.'); }
   const tb = performance.now(); ageCur = ageTo = def.ages ? (boot && boot.age !== null && def.ages.stops[+boot.age] ? +boot.age : def.ages.now) : 0;
+  if (art) for (const k in art.pic) tracked.push(art.pic[k]);
   if (art) try { w = def.build({ art, scene, camera, T, renderer, pmrem, controls, input, fovK, id: i, age: ageCur, track: x => (tracked.push(x), x) }) || {}; }
   catch (e) { console.error(e); showErr('This world failed to generate: ' + e.message); }
   console.log('BUILD ' + def.id + ' ' + Math.round(performance.now() - tb) + ' ms');
