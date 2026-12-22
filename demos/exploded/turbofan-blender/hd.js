@@ -1,7 +1,8 @@
-/* Test page: the turbofan with the parts built in Blender, see _dev/turbofan-blender. */
+/* Used by the page of the machine and by the test page beside this file: the turbofan with the parts built in Blender, see _dev/turbofan-blender. */
 import { THREE } from '../exploded.js';
 import machine from '../turbofan/turbofan.js';
 import { startBlender } from '../blender.js';
+const file = n => new URL(n, import.meta.url).href;
 
 const TURN = new THREE.Matrix4().makeRotationX(Math.PI), MIRROR = new THREE.Matrix4().makeScale(1, 1, -1), num = (name, list) => Object.fromEntries(list.map((id, i) => [id, name + i]));
 const SWAP = {
@@ -18,4 +19,4 @@ const SWAP = {
   'trf nickelDark 1': 'trf', 'trf nickel 14': 'trfstrut', 'nozzle exhaust 1': 'nozzle', 'plug exhaust 1': 'plug', 'shaft steel 1': 'shaft' };
 /* every other single mesh is contained in the first one of its assembly */
 const swap = id => id in SWAP ? SWAP[id] : / 1(#\d+)?$/.test(id) ? null : undefined;
-await startBlender(machine, { sets: ['cowl', 'fan', 'comp', 'hot', 'lp'], swap, glb: 'fan.glb', small: .035, env: '../radial-engine-blender/studio.hdr', glow: { glowing: { set: 'hot', color: 0xff4a12, heat: .5 }, warm: { set: 'hot', color: 0xff3b12, heat: .18 } } });
+await startBlender(machine, { sets: ['cowl', 'fan', 'comp', 'hot', 'lp'], swap, glb: file('fan.glb'), small: .035, env: file('../radial-engine-blender/studio.hdr'), glow: { glowing: { set: 'hot', color: 0xff4a12, heat: .5 }, warm: { set: 'hot', color: 0xff3b12, heat: .18 } } });

@@ -1,6 +1,7 @@
-/* Test page: the beam engine with the parts built in Blender, see _dev/beam-blender. */
+/* Used by the page of the machine and by the test page beside this file: the beam engine with the parts built in Blender, see _dev/beam-blender. */
 import machine from '../beam-engine/beam-engine.js';
 import { startBlender } from '../blender.js';
+const file = n => new URL(n, import.meta.url).href;
 
 const SWAP = {
   'frame stone 1': 'base', 'frame stoneDark 1': 'piers', 'frame timberV 1': 'posts', 'frame timberH 1': 'rails', 'frame iron 1': 'brackets',
@@ -15,4 +16,4 @@ const SWAP = {
   'shaft steel 1': 'shaft', 'shaft iron 1': null, 'shaft iron 1#2': 'bearings', 'shaft gold 1': null, 'fly green 1': 'flywheel', 'fly iron 1': null,
   'gov green 1': 'govstand', 'gov iron 1': null, 'gov leather 1': null, 'gov steel 1': 'govrod', 'gov steel 1#2': 'govspindle', 'gov steel 1#3': 'govarm', 'gov steel 1#4': 'govlink', 'gov steel 1#5': 'govarm', 'gov steel 1#6': 'govlink',
   'gov gold 1': 'ball', 'gov gold 1#2': 'ball', 'gov gold 1#3': 'sleeve' };
-await startBlender(machine, { sets: ['stone', 'timber', 'steam', 'motion', 'iron', 'wheel'], swap: SWAP, glb: 'beam.glb', small: .06, env: '../radial-engine-blender/studio.hdr' });
+await startBlender(machine, { sets: ['stone', 'timber', 'steam', 'motion', 'iron', 'wheel'], swap: SWAP, glb: file('beam.glb'), small: .06, env: file('../radial-engine-blender/studio.hdr') });

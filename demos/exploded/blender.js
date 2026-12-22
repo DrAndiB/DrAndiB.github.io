@@ -1,6 +1,7 @@
 /* Puts parts built in Blender into a machine, on top of its unchanged definition.
    The definition builds its meshes as always; this file swaps their geometry and material. Explode, motion, cutaway, picking and the blueprint look therefore stay those of the definition.
-   ?v=old starts with the old parts and loads nothing extra.
+   ?v=old starts with the old parts and loads nothing extra; so does a visitor's data saver.
+   A page with data-compare on <html> gets the Old/New switch and the frame rate; the others only a note while the parts load.
 
    startBlender(machine, { sets, swap, glb, env }): sets names the materials in the GLB. swap maps every mesh of the definition, written as part id + material key + instance count
    (#2: the second one like it), to the name of the mesh in the GLB, with a matrix if it has to be moved first; null hides the mesh, because another one already contains it;
@@ -66,8 +67,8 @@ export async function startBlender(machine, { sets, swap, small = 0, glow = {}, 
   }
   async function choose(v) {      // the old parts stay on screen until the new ones are here, and also if they fail to load
     if (v && !geos) {
-      bar.classList.add('busy'); note = 'loading'; window.__viewer.adapt(false);      // the stall while loading must not count as a slow device
-      try { await (loading ??= load()); note = ''; } catch (e) { console.error(e); loading = null; note = 'failed'; return; } finally { bar.classList.remove('busy'); if (!window.__measuring) setTimeout(() => window.__viewer.adapt(true), 800); }
+      bar.classList.add('busy'); note = 'loading'; if (!bar.isConnected) document.body.append(info); window.__viewer.adapt(false);      // the stall while loading must not count as a slow device
+      try { await (loading ??= load()); note = ''; } catch (e) { console.error(e); loading = null; note = 'failed'; return; } finally { bar.classList.remove('busy'); info.remove(); if (!window.__measuring) setTimeout(() => window.__viewer.adapt(true), 800); }
     }
     show(v);
   }
@@ -87,11 +88,12 @@ export async function startBlender(machine, { sets, swap, small = 0, glow = {}, 
   }
 
   const bar = document.createElement('div'); bar.id = 'ab'; bar.innerHTML = '<button type="button" data-v="old">Old</button><button type="button" data-v="new">New</button><output>– fps</output>';
-  document.body.append(bar);
+  if ('compare' in document.documentElement.dataset) document.body.append(bar);
+  const info = document.createElement('p'); info.id = 'loadnote'; info.setAttribute('role', 'status'); info.style.cssText = 'position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:8px 12px;font:400 11px/1 "IBM Plex Mono",monospace;letter-spacing:.06em;color:#cfd6e2;background:rgba(12,16,24,.8);pointer-events:none'; info.textContent = 'Loading detailed parts…';
   bar.addEventListener('click', e => { const v = e.target.dataset?.v; if (v && (v === 'new') !== on) choose(v === 'new'); });
   { let n = 0, t = performance.now(); const f = now => { requestAnimationFrame(f); n++; if (now - t > 500) { bar.lastChild.textContent = note || Math.round(n * 1000 / (now - t)) + ' fps'; n = 0; t = now; } }; requestAnimationFrame(f); }
 
   window.__ready = false;
-  const old = new URLSearchParams(location.search).get('v') === 'old';
+  const old = new URLSearchParams(location.search).get('v') === 'old' || (!bar.isConnected && navigator.connection?.saveData);
   start(wrapped); show(false); if (!old) await choose(true); window.__scene = scene; window.__ready = true;      // __scene: for measurements
 }

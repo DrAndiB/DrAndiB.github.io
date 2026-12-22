@@ -612,7 +612,8 @@ function updateMaterials(dt) {
 }
 let shadowsOn = true, adapt = true, frames = 0, slowAcc = 0, last = performance.now();
 function quality(ms) {
-  frames++; if (!adapt || frames < 20 || frames > 400) return; slowAcc = slowAcc * .9 + ms * .1; if (frames < 60 || slowAcc < 42) return;
+  frames++; if (!adapt || frames < 20 || frames > 400) return; slowAcc = slowAcc * .9 + Math.min(ms, 100) * .1;      // capped: one stutter is not a slow device
+  if (frames < 60 || slowAcc < 42) return;
   if (pixelRatio > 1) { pixelRatio = 1; renderer.setPixelRatio(1); measure(); frames = 20; slowAcc = 0; }
   else if (shadowsOn) { shadowsOn = false; key.castShadow = false; floor.visible = false; frames = 401; }
 }

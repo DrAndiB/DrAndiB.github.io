@@ -2,7 +2,7 @@
 <html lang="en" data-mode="studio" data-sheet="closed" data-three="../vendor/three.module.min.js" data-home="/demos/" data-plate="beam-engine">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.opentopomap.org; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.opentopomap.org; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Beam Engine Exploded View: Andreas Braun</title>
 <meta name="description" content="Interactive 3D exploded view of James Watt&#39;s rotative steam engine of the 1780s in 18 assemblies, with a working linkage, a cutaway and a blueprint view.">
@@ -18,16 +18,13 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../exploded.css">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js", "three/addons/": "../vendor/addons/" } }</script>
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "CreativeWork", "name": "Beam Engine Exploded View", "description": "Interactive 3D exploded view of James Watt's rotative steam engine of the 1780s in 18 assemblies, with a working linkage, a cutaway and a blueprint view.", "url": "https://andreasbraun.lu/demos/exploded/beam-engine/", "image": "https://andreasbraun.lu/demos/img/beam-engine.jpg", "inLanguage": "en", "author": {"@type": "Person", "@id": "https://andreasbraun.lu/#person", "name": "Andreas Braun", "url": "https://andreasbraun.lu/"}, "isPartOf": {"@type": "CollectionPage", "name": "Demos", "url": "https://andreasbraun.lu/demos/"}}
 </script>
 </head>
 <body>
 <noscript><div style="max-width:40rem;margin:2rem auto;padding:1rem;font-family:system-ui,sans-serif;line-height:1.5"><h1>Beam Engine Exploded View</h1><p>Interactive 3D exploded view of James Watt&#x27;s rotative steam engine of the 1780s in 18 assemblies, with a working linkage, a cutaway and a blueprint view.</p><p>This interactive demo needs JavaScript. <a href="/demos/">More demos by Andreas Braun</a></p></div></noscript>
-<script type="module">
-import { start } from '../exploded.js';
-import machine from './beam-engine.js';
-start(machine);
-</script>
+<script type="module" src="../beam-engine-blender/hd.js"></script>
 </body>
 </html>
