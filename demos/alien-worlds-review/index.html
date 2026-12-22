@@ -3,34 +3,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Alien Worlds: what to improve</title>
+<title>Alien Worlds: before and after</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#0b0d13;color:#e9ecf2;font:17px/1.5 system-ui,"Segoe UI",sans-serif}
-main{max-width:920px;margin:auto;padding:24px 16px 64px}
+main{max-width:1240px;margin:auto;padding:24px 16px 64px}
 h1{font-size:28px;line-height:1.2;margin:0 0 8px}h2{font-size:21px;margin:44px 0 4px}
-p{margin:0 0 12px}a{color:#7fd8ff}
-figure{margin:20px 0 32px}img{display:block;width:100%;height:auto;border-radius:6px}
-figcaption{margin-top:8px}figcaption b{display:block}
+p{margin:0 0 12px;max-width:760px}a{color:#7fd8ff}
+figure{margin:20px 0 40px}img{display:block;width:100%;height:auto;border-radius:6px}
+figcaption{margin-bottom:10px;max-width:760px}figcaption b{display:block}
+.pair{display:grid;gap:8px}.pair div{position:relative}
+.pair span{position:absolute;left:8px;top:8px;padding:1px 9px;border-radius:4px;background:#000b;font-size:14px}
+@media(min-width:900px){.pair{grid-template-columns:1fr 1fr}}
 </style>
 <main>
-<h1>Alien Worlds: what to improve</h1>
-<p>Pictures of <a href="/demos/alien-worlds/">the demo</a> as it was on 22 December 2026. Nothing in it has been changed yet.</p>
+<h1>Alien Worlds: before and after</h1>
+<p>The new version is live: <a href="/demos/alien-worlds/">open the demo</a>. Pictures from 22 December 2026.</p>
 
-<h2>Better with Blender or simulation</h2>
-<figure><img src="ringrise-ground.jpg" width="960" height="518" alt="Grey stones on a leathery grey surface"><figcaption><b>Stones and ground, 8 of 10 worlds</b>The stones are all lumpy balls, and one noise texture makes every ground look like leather. Shown here: Ringrise.</figcaption></figure>
-<figure><img src="gemina-plants.jpg" width="960" height="518" alt="Red plants with flat, pointed blades"><figcaption><b>Gemina: plants</b>They look like folded paper.</figcaption></figure>
-<figure><img src="ochre-mounds.jpg" width="960" height="518" alt="Brown mounds that are narrow at the base"><figcaption><b>Ochre: microbial mounds</b>They look like bowls floating above the ground.</figcaption></figure>
-<figure><img src="rimefall-jets.jpg" width="960" height="518" alt="Straight white beams crossing on black"><figcaption><b>Rimefall: ice jets</b>They look like searchlights. A simulation of flying ice grains would fit.</figcaption></figure>
-<figure><img src="cinder-fountain.jpg" width="960" height="518" alt="Round orange dots above a small volcano"><figcaption><b>Cinder: lava fountain and smoke</b>The sparks are round dots and the smoke is hardly visible.</figcaption></figure>
+<h2>New stones, plants, jets and planets</h2>
+<figure><figcaption><b>Ringrise: stones and ground</b>Stones are broken like rock, with small chips around the large ones. Seven other worlds got their own stones and ground too.</figcaption><div class="pair"><div><span>Before</span><img src="ringrise-stones-before.jpg" width="1280" height="720" loading="lazy" alt="Ringrise: stones and ground, before"></div><div><span>After</span><img src="ringrise-stones-after.jpg" width="1280" height="720" loading="lazy" alt="Ringrise: stones and ground, after"></div></div></figure>
+<figure><figcaption><b>Gemina: plants</b>Every tussock is modelled blade by blade.</figcaption><div class="pair"><div><span>Before</span><img src="gemina-plants-before.jpg" width="1280" height="720" loading="lazy" alt="Gemina: plants, before"></div><div><span>After</span><img src="gemina-plants-after.jpg" width="1280" height="720" loading="lazy" alt="Gemina: plants, after"></div></div></figure>
+<figure><figcaption><b>Terminus: fronds</b>The marker used to show only stones. Now it shows the fronds, and the star shines red through them.</figcaption><div class="pair"><div><span>Before</span><img src="terminus-fronds-before.jpg" width="1280" height="720" loading="lazy" alt="Terminus: fronds, before"></div><div><span>After</span><img src="terminus-fronds-after.jpg" width="1280" height="720" loading="lazy" alt="Terminus: fronds, after"></div></div></figure>
+<figure><figcaption><b>Ochre: microbial mounds</b>The mounds stand on the ground and show their layers. The lake floor is cracked mud.</figcaption><div class="pair"><div><span>Before</span><img src="ochre-mounds-before.jpg" width="1280" height="720" loading="lazy" alt="Ochre: microbial mounds, before"></div><div><span>After</span><img src="ochre-mounds-after.jpg" width="1280" height="720" loading="lazy" alt="Ochre: microbial mounds, after"></div></div></figure>
+<figure><figcaption><b>Erebus: towers and salt</b>The towers are built up from knobs of limestone, and the salt has raised edges.</figcaption><div class="pair"><div><span>Before</span><img src="erebus-towers-before.jpg" width="1280" height="720" loading="lazy" alt="Erebus: towers and salt, before"></div><div><span>After</span><img src="erebus-towers-after.jpg" width="1280" height="720" loading="lazy" alt="Erebus: towers and salt, after"></div></div></figure>
+<figure><figcaption><b>Rimefall: ice jets</b>The jets replay a simulation of flying ice grains.</figcaption><div class="pair"><div><span>Before</span><img src="rimefall-before.jpg" width="1280" height="720" loading="lazy" alt="Rimefall: ice jets, before"></div><div><span>After</span><img src="rimefall-after.jpg" width="1280" height="720" loading="lazy" alt="Rimefall: ice jets, after"></div></div></figure>
+<figure><figcaption><b>Cinder: fountain, lava and smoke</b>Each clot flies, cools and lands. The smoke is simulated and lit by the lava.</figcaption><div class="pair"><div><span>Before</span><img src="cinder-fountain-before.jpg" width="1280" height="720" loading="lazy" alt="Cinder: fountain, lava and smoke, before"></div><div><span>After</span><img src="cinder-fountain-after.jpg" width="1280" height="720" loading="lazy" alt="Cinder: fountain, lava and smoke, after"></div></div></figure>
+<figure><figcaption><b>Ringrise: the giant planet</b>The cloud bands come from a flow simulation. The colours are invented. Rimefall’s ice giant was made the same way.</figcaption><div class="pair"><div><span>Before</span><img src="ringrise-giant-before.jpg" width="1280" height="720" loading="lazy" alt="Ringrise: the giant planet, before"></div><div><span>After</span><img src="ringrise-giant-after.jpg" width="1280" height="720" loading="lazy" alt="Ringrise: the giant planet, after"></div></div></figure>
 
-<h2>Faults to fix</h2>
-<figure><img src="terminus-marker.jpg" width="960" height="518" alt="Stones in red evening light, no plants nearby"><figcaption><b>Terminus: the marker "Fronds"</b>It shows only stones. The nearest frond stands 7.8 m away.</figcaption></figure>
-<figure><img src="gemina-warm-age.jpg" alt="A lake whose near shore is a straight line"><figcaption><b>Gemina, warm age</b>The lake ends in a straight edge.</figcaption></figure>
-<figure><img src="gemina-ice-age.jpg" alt="View straight down on snow"><figcaption><b>Gemina, ice age, opened by a direct link</b>The view points at the ground.</figcaption></figure>
-<figure><img src="rimefall-sun.jpg" width="960" height="518" alt="A sun with a square glow"><figcaption><b>Rimefall: the sun</b>Its glow is square.</figcaption></figure>
+<h2>Faults fixed</h2>
+<figure><figcaption><b>Gemina, warm age</b>The lake no longer ends in a straight edge.</figcaption><div class="pair"><div><span>Before</span><img src="gemina-warm-before.jpg" width="1280" height="720" loading="lazy" alt="Gemina, warm age, before"></div><div><span>After</span><img src="gemina-warm-after.jpg" width="1280" height="720" loading="lazy" alt="Gemina, warm age, after"></div></div></figure>
+<figure><figcaption><b>Gemina, ice age, opened by a direct link</b>The view no longer points at the ground.</figcaption><div class="pair"><div><span>Before</span><img src="gemina-ice-before.jpg" width="1280" height="720" loading="lazy" alt="Gemina, ice age, opened by a direct link, before"></div><div><span>After</span><img src="gemina-ice-after.jpg" width="1280" height="720" loading="lazy" alt="Gemina, ice age, opened by a direct link, after"></div></div></figure>
+<figure><figcaption><b>Erebus, last age</b>The ground was as bright as day, although the disc is down to an ember. Now the light matches the text.</figcaption><div class="pair"><div><span>Before</span><img src="erebus-last-before.jpg" width="1280" height="720" loading="lazy" alt="Erebus, last age, before"></div><div><span>After</span><img src="erebus-last-after.jpg" width="1280" height="720" loading="lazy" alt="Erebus, last age, after"></div></div></figure>
+<figure><figcaption><b>Thalassa, steam age</b>The water now takes the colour meant for this age.</figcaption><div class="pair"><div><span>Before</span><img src="thalassa-before.jpg" width="1280" height="720" loading="lazy" alt="Thalassa, steam age, before"></div><div><span>After</span><img src="thalassa-after.jpg" width="1280" height="720" loading="lazy" alt="Thalassa, steam age, after"></div></div></figure>
+<p>Also fixed: the square glow around Rimefall’s sun and the direct link to Aeolus’s ages.</p>
 
-<h2>Not a job for Blender</h2>
-<figure><img src="thalassa-clouds.jpg" width="960" height="518" alt="White clouds with grainy edges"><figcaption><b>Thalassa: clouds</b>The ragged edges come from the way the clouds are drawn.</figcaption></figure>
+<h2>Not changed</h2>
+<figure><figcaption><b>Thalassa: clouds</b>Their ragged edges come from the way the clouds are drawn, so new models do not help.</figcaption><img src="thalassa-clouds.jpg" width="960" height="518" loading="lazy" alt="White clouds with grainy edges"></figure>
 </main>
