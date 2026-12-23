@@ -246,7 +246,7 @@ function barChart(rows, o, T, w) {             // rows: {key, name, v, sub}
   const X = v => l0 + (v - lo) / (hi - lo || 1) * span, svg = s('svg', {viewBox: `0 0 ${w} ${H}`, width: w, height: H, role: 'img', 'aria-label': o.label});
   rows.forEach((r, i) => {
     const y = i * rh + 3, on = r.key === o.focus, g = s('g', {}); g.append(s('rect', {x: 0, y, width: w, height: rh, fill: 'transparent'}));
-    g.append(text(ml - 10, y + 19, r.name, {'text-anchor': 'end', 'font-size': 13, fill: T.ink, 'font-weight': on ? 600 : 400}), bar(X(0), X(r.v), y + 6, 18, 4, {fill: on ? T.c[0] : T.mute}));
+    g.append(text(ml - 10, y + 19, r.name, {'text-anchor': 'end', 'font-size': 13, fill: T.ink, 'font-weight': on ? 600 : 400}), bar(X(0), X(r.v), y + 6, 18, 4, {fill: on || o.all ? T.c[0] : T.mute}));
     const v = text(r.v < 0 ? X(r.v) - 7 : X(r.v) + 7, y + 19, '', {'text-anchor': r.v < 0 ? 'end' : 'start', fill: T.ink}); v.append(s('tspan', {'font-weight': 600}, vt(r)), r.sub ? s('tspan', {fill: T.muted, dx: 6}, r.sub) : ''); g.append(v); svg.append(g);
     if (!o.still) { g.addEventListener('pointermove', e => showTip(e, r.name, [{v: fmt(r.v) + ' ' + (o.unit || ''), n: r.tip || r.sub || ''}])); g.addEventListener('pointerleave', hideTip); }
   });
@@ -469,9 +469,10 @@ let sortBy = {}; const opened = new Set(), GROUPS = ['EU', 'Europe', 'Other Euro
 function vDirectory(ctl, out) {
   const t = DIR.find(x => x.key === S.tab) || DIR[0], regs = t.region < 0 ? [] : [...new Set(t.rows.map(r => r[t.region]))].sort((a, b) => rr(a) - rr(b) || a.localeCompare(b)), body = h('div', {}); if (!regs.includes(S.reg)) S.reg = '';
   const names = [...t.cols, ...t.more], srt = sortBy[t.key] || {c: -1, d: 1};
-  add(ctl, field('List', select(DIR.map(x => [x.key, `${x.title} (${x.rows.length})`]), t.key, v => { opened.clear(); set({tab: v, reg: '', q: ''}); render(); })), field('Search', h('input', {type: 'search', value: S.q, placeholder: 'Name, city, topic…', oninput: e => { set({q: e.target.value}); draw(); }})), regs.length > 0 && field('Region', select([['', 'All regions'], ...regs.map(r => [r, r])], S.reg, v => { set({reg: v}); draw(); })),
+  add(ctl, field('List', select(DIR.map(x => [x.key, `${x.title} (${x.rows.length})`]), t.key, v => { opened.clear(); set({tab: v, reg: '', q: ''}); render(); })), field('Search', h('input', {type: 'search', value: S.q, placeholder: 'Name, city, topic…', oninput: e => { set({q: e.target.value}); draw(); }})), regs.length > 0 && field(t.regname || 'Region', select([['', t.regname ? 'All member states' : 'All regions'], ...regs.map(r => [r, r])], S.reg, v => { set({reg: v}); draw(); })),
     h('button', {class: 'btn', type: 'button', onclick: () => saveCsv(t.key + '.csv', [[...names, 'Source URL'], ...pick()])}, 'Download CSV'));
-  add(out, body);
+  if (t.charts) add(out, h('p', {}, t.lead), h('div', {class: 'two'}, t.charts.map(c => h('div', {class: 'card2'}, h('h2', {}, c.title), h('p', {class: 'mut'}, c.cap || c.unit), plot((T, w) => barChart(c.rows, {all: true, unit: c.unit, label: `${t.title}, ${c.title.toLowerCase()}: ` + c.rows.map(r => `${r.name} ${fmt(r.v)}`).join(', ')}, T, w))))));
+  add(out, body); if (t.credit) add(out, h('p', {class: 'mut small'}, t.credit[0].replace(/Tech.*/, ''), link(t.credit[1], t.credit[0].replace(/^Data: /, '')), t.credit[2]));
   const pick = () => { const w = S.q.toLowerCase().split(/\s+/).filter(Boolean); let l = t.rows.filter(r => (!S.reg || r[t.region] === S.reg) && w.every(q => r.some(c => String(c == null ? '' : c).toLowerCase().includes(q)))); if (srt.c >= 0) { const e = v => v == null || v === ''; l = [...l].sort((a, b) => { const p = a[srt.c], q = b[srt.c]; if (e(p) || e(q)) return e(p) - e(q); return (typeof p === 'number' && typeof q === 'number' ? p - q : String(p).localeCompare(String(q))) * srt.d; }); } return l; };
   function draw(n = 80) {
     const l = pick(), tb = h('tbody', {});
