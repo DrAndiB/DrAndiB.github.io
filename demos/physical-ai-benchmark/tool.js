@@ -792,7 +792,7 @@ function textBlocks(src, base) {
   const L = src.split('\n'), out = []; let i = 0; const cells = l => l.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
   while (i < L.length) {
     const l = L[i];
-    if (!l.trim()) { i++; continue; }
+    if (!l.trim() || /^<!--.*-->$/.test(l)) { i++; continue; }
     if (/^---+$/.test(l)) { out.push(h('hr', {})); i++; continue; }
     const hd = /^(#+) (.*)$/.exec(l); if (hd) { out.push(h('h' + Math.min(4, hd[1].length + base), {}, inline(hd[2]))); i++; continue; }
     if (l[0] === '|') { const r = []; while (i < L.length && L[i][0] === '|') r.push(cells(L[i++])); const head = r[0], body = r.slice(2); out.push(h('div', {class: 'tw'}, h('table', {class: 'doc'}, h('thead', {}, h('tr', {}, head.map(c => h('th', {scope: 'col'}, inline(c))))), h('tbody', {}, body.map(q => h('tr', {}, q.map((c, j) => h(j ? 'td' : 'th', j ? {} : {scope: 'row'}, inline(c))))))))); continue; }
@@ -802,9 +802,23 @@ function textBlocks(src, base) {
   }
   return out;
 }
+/* everything the method report needs: the text, a few counts and figures, and an appendix. Published values and original weights only, no interview entries */
+function methodData(d) {
+  const n = v => v.toLocaleString('en'), head = /^# (.*)$/m.exec(d.text), o = {kicker: 'Physical AI benchmark', title: head ? head[1] : d.title, text: d.text, asof: longDate(D.asof), figures: {}, small: 'Working version.'};
+  if (d.key === 'interviews') {
+    const m = /(\d+) expert interviews of (\d+) minutes/.exec(d.text) || [0, D.partners.wave, 45];
+    return {...o, tiles: [[String(m[1]), 'interviews planned'], [m[2] + ' min', 'for each interview'], [String(D.partners.groups.length), 'groups of people, each with a minimum'], [String(D.guide.length), 'questions in the guide, eight to ten for each person']],
+      questions: {title: 'All questions', intro: 'The whole guide by subject. The number links a question to the workbook and the interview sheet. Core questions come first in an interview; the others are marked “if time allows”.', rows: D.guide.map(q => ({id: q.id, group: q.module, q: q.q, follow: q.follow, who: q.who.replaceAll('; ', ', '), type: q.type, unit: /sheet/i.test(q.unit || '') ? '' : q.unit, core: q.prio === 'Core'}))}};
+  }
+  const Y = x => x.score === 'Y', x = R('B05'), l = RG.map(g => [g, val(x, g, true)]).filter(q => q[1] != null), top = Math.max(...l.map(q => q[1]));
+  return {...o, small: 'Working version. The values and their sources are in the benchmark report.', tiles: [[n(D.counts.obs), 'numbers, each with its source'], [n(D.counts.src), 'sources'], [String(D.rows.length), 'indicators in the benchmark'], [String(D.rows.filter(Y).length), 'of them count in the score']],
+    figures: {topics: {title: 'Indicators in each topic', sub: 'Indicators that are shown only give context, compare poorly between regions or repeat a subject.', rows: D.dims.map(t => { const r = D.rows.filter(q => q.dim === t); return {name: t, a: r.filter(q => Y(q) && !q.proxy).length, p: r.filter(q => Y(q) && q.proxy).length, n: r.filter(q => !Y(q)).length}; })},
+      score: {title: 'Example: ' + x.name.toLowerCase(), sub: 'The best region gets 100 points, the others their share of its value.', unit: x.unit, rows: l.sort((a, b) => b[1] - a[1]).map(([g, v]) => ({name: NM[g], v: fmt(v), p: v / top * 100, best: v === top}))}},
+    indicators: {title: 'All indicators', intro: 'What each number measures, whether it counts in the score, and how well it compares between the regions. The number (B01 and so on) is the row in the workbook. The values and their sources are in the benchmark report.', rows: D.dims.flatMap(t => D.rows.filter(q => q.dim === t)).map(q => ({id: q.id, group: q.dim, name: q.name, unit: q.unit, note: q.note, on: Y(q), score: Y(q) ? (q.proxy ? 'Proxy, half weight' : q.w === 1 ? 'Yes' : 'Yes, weight ' + q.w) : 'Shown only', comp: q.comp}))}};
+}
 function vMethod(ctl, out) {
   const l = D.docs, d = l.find(x => x.key === S.doc) || l[0];
-  add(ctl, h('div', {class: 'seg', role: 'group', 'aria-label': 'Document'}, l.map(x => h('button', {type: 'button', 'aria-pressed': String(x === d), onclick: () => { set({doc: x.key}); render(); }}, x.title))), h('button', {class: 'btn', type: 'button', onclick: () => print()}, 'Print or save as PDF'));
+  add(ctl, h('div', {class: 'seg', role: 'group', 'aria-label': 'Document'}, l.map(x => h('button', {type: 'button', 'aria-pressed': String(x === d), onclick: () => { set({doc: x.key}); render(); }}, x.title))), h('button', {class: 'btn main', type: 'button', onclick: e => makePdf(e.currentTarget, 'method', methodData(d), `Physical-AI-Benchmark-Method-${d.title.replace(/\W+/g, '-')}-${today()}.pdf`)}, 'Create report (PDF)'));
   add(out, h('article', {class: 'prose doc'}, textBlocks(d.text, 1)));
 }
 
