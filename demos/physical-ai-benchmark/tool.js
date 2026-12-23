@@ -689,13 +689,14 @@ async function reportData(o) {
     const others = RG.filter(g => g !== o.focus && g !== o.vs).map(the), changed = [...D.dims.filter(d => W.dim[d] !== 1).map(d => `${d} ${W.dim[d]}`), ...D.rows.filter(x => W.on[x.id] !== (x.score === 'Y') || (W.on[x.id] && W.row[x.id] !== x.w)).map(x => `${x.name} ${W.on[x.id] ? num(W.row[x.id]) : 'left out'}`)];
     return {focus: o.focus, vs: o.vs, regions: RG, nm: shortName, the, fmt: v => fmt(v), asof: '23 December 2026', title: o.title || autoTitle(o), sub: `Robots, companies, research, talent, money and supply chains compared, with ${others.slice(0, -1).join(', ')} and ${others[others.length - 1]} for reference.`, for: o.for, intro: o.intro, parts: o.parts, dims: o.dims, link: o.link ? location.href.split('#')[0] + hash({view: 'scorecard'}) : '',
       score: {dims: D.dims.map(d => ({d, w: W.dim[d], has: D.rows.some(x => x.dim === d && scored(x)), c: Object.fromEntries(RG.map(g => [g, dimScore(d, g, '')]))})), overall: pickV(all), scale: pickV(big), relative: pickV(rel), miss: missText(all.out), px: S.px === '0', changed: changed.length > 14 ? [...changed.slice(0, 14), `and ${changed.length - 14} more`] : changed, stable: z && {text: stableText(z), rows: z.gs.map(g => ({g, p: z.c[g].map(n => n / z.N)}))}},
-      rows, tiles: ['B05', 'B10', 'B88', 'B68', 'B34', 'B72', 'B04', 'B80', 'B60', 'B14', 'B63'].map(id => rows.find(x => x.id === id)).filter(x => x && x.v[o.focus] != null && x.v[o.vs] != null && !x.gap.none), findings: o.focus === 'EU' ? D.findings.map(f => ({...f})) : [], kinds: KIND, notes: D.notes, check: D.check,
+      rows, tiles: ['B05', 'B10', 'B88', 'B68', 'B34', 'B72', 'B04', 'B80', 'B60', 'B14', 'B63'].map(id => rows.find(x => x.id === id)).filter(x => x && x.v[o.focus] != null && x.v[o.vs] != null && !x.gap.none), picture: o.focus !== 'EU' ? null : {...D.picture, groups: D.picture.groups.map(q => ({...q, rows: q.rows.map(([id, v]) => [R(id).name, v])}))},
+      findings: o.focus !== 'EU' ? [] : D.findings.filter(f => (f.dim ? [f.dim] : f.rows.map(id => R(id).dim)).some(d => o.dims.includes(d))).map(f => { const g = f.gap && gapOf(f.gap); return {kind: f.kind, head: f.head, short: f.short, means: f.means, sure: f.sure, because: f.because, ask: g ? g.q : '', chart: {...f.chart, unit: chartUnit(f.chart)}}; }), kinds: KIND, notes: D.notes, check: D.check,
       members: o.focus !== 'EU' ? null : {cols: mc.map(i => ({...M.cols[i], max: Math.max(...M.rows.map(r => r[2 + i] || 0))})), rows: [...M.rows].sort((a, b) => b[2 + base] - a[2 + base]).map(r => [r[1], ...mc.map(i => r[2 + i])])},
       iv: {n: people([...IV.data, ...IV.ratings]), used, values: [...by.values()].map(l => ({name: R(l[0].row).name, unit: R(l[0].row).unit, region: geoName(l[0].region), desk: desk(R(l[0].row), l[0].region), v: mean(l.map(e => e.value)), n: people(l), used: l[0].use})), ratings: rate}, open: key.slice(0, 14).map(g => ({topic: g.topic, q: g.q, ask: g.who, part: g.status === 'Partly closed'})), sources: src};
   } finally { [S.focus, S.vs] = keep2; }
 }
 const autoTitle = o => `${cap(the(o.focus))} and ${the(o.vs)} in physical AI`;
-const PARTS = [['score', 'Scorecard, with the stability of the order'], ['gaps', 'Strengths and gaps'], ['topics', 'Topic by topic, with charts'], ['change', 'What has changed in five years'], ['findings', 'Findings in words', 'EU'], ['members', 'Inside the EU', 'EU'], ['open', 'Interviews and open questions'], ['method', 'Method and limits'], ['numbers', 'Appendix: all numbers'], ['sources', 'Appendix: sources with links']], SHORT = ['score', 'gaps', 'method'];
+const PARTS = [['glance', 'The picture in short', 'EU'], ['findings', 'Findings one by one, with charts', 'EU'], ['score', 'Scorecard, with the stability of the order'], ['gaps', 'Strengths and gaps'], ['topics', 'Topic by topic, with charts'], ['change', 'What has changed in five years'], ['members', 'Inside the EU', 'EU'], ['open', 'Interviews and open questions'], ['method', 'Method and limits'], ['numbers', 'Appendix: all numbers'], ['sources', 'Appendix: sources with links']], SHORT = ['glance', 'score', 'gaps', 'method'];
 const RP = {title: '', for: '', intro: '', link: false, parts: new Set(PARTS.map(p => p[0])), off: new Set()};
 function openReport() {
   let focus = S.focus, vs = S.vs; const box = h('div', {}), msg = h('p', {class: 'mut small', role: 'status'}), btn = h('button', {class: 'btn main', type: 'button'}, 'Create PDF'), text = (k, label, hint) => put(field(label, h(k === 'intro' ? 'textarea' : 'input', {type: k === 'intro' ? null : 'text', value: RP[k], placeholder: hint, oninput: e => { RP[k] = e.target.value; }})), {class: 'f wide'}, []);
@@ -716,15 +717,55 @@ function openReport() {
   draw(); panel('Create a report', h('p', {class: 'mut'}, 'A PDF for printing or sending. It uses ' + (w ? 'your changed weights' : 'the standard weights') + (S.px === '0' ? ', leaves the proxies out' : '') + (n ? ` and includes ${n} ${n === 1 ? 'value' : 'values'} from your interviews, marked and without names` : '') + '.'), regs, h('div', {class: 'form', style: {'margin-top': '.9rem'}}, ti, text('for', 'Prepared for (optional)', ''), text('intro', 'Your own introduction (optional)', 'Appears on the first page')), box, h('div', {class: 'row', style: {'margin-top': '1.2rem'}}, btn), msg);
 }
 
-/* ------------------------------------------------------------------ view: findings (sentences written from the data by scripts/findings.py) */
+/* ------------------------------------------------------------------ view: findings (sentences and charts written from the data by scripts/findings.py) */
 const KIND = {Strong: 'Where the EU is strong', Weak: 'Where it is weak', Changing: 'What is changing', Uncertain: 'What is still uncertain'};
-const SURE = {Firm: 'Good and comparable sources', Likely: 'Own counts or small numbers', Open: 'The data cannot settle it'};
+const chartUnit = c => [c.unit, c.row && years(R(c.row), RG)].filter(Boolean).join(', ');
+/* numbers in the small charts: without zeros at the end */
+const fmtS = v => fmt(v).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+const partSay = (c, r) => c.parts ? `${fmtS(Math.round((r[2] - r[3]) * 10) / 10)} ${c.say} ${fmtS(r[2])}` : fmtS(r[2]);
+/* one small chart: bars (also with an uncertain part), then and now, or a range. The EU is blue, the others grey */
+function miniChart(c, T, w) {
+  const rh = 25, nameOf = r => r[0] ? NM[r[0]] : r[1], ml = Math.min(w * .46, Math.max(...c.rows.map(r => tw(nameOf(r), 13, r[0] === 'EU'))) + 12), H = c.rows.length * rh + 6, all = c.rows.flatMap(r => r.slice(2, c.type === 'bars' ? 3 : 4)).filter(v => v != null), hi = Math.max(0, ...all), lo = Math.min(0, ...all);
+  const end = r => c.type === 'bars' ? partSay(c, r) : c.type === 'move' ? '' : `${fmtS(r[2])} to ${fmtS(r[3])}`, room = c.type === 'move' ? 40 : Math.max(...c.rows.map(r => r[2] == null ? 0 : tw(end(r), 12.5, 1))) + 12, l0 = ml + (lo < 0 ? room : c.type === 'move' ? 34 : 0), span = Math.max(30, w - l0 - room), X = v => l0 + (v - lo) / (hi - lo || 1) * span;
+  const say = r => r[2] == null ? `${nameOf(r)}: no value` : c.type === 'move' ? `${nameOf(r)}: ${c.legend[0]} ${fmtS(r[2])}, ${c.legend[1]} ${fmtS(r[3])}` : `${nameOf(r)} ${end(r)}`, svg = s('svg', {viewBox: `0 0 ${w} ${H}`, width: w, height: H, role: 'img', 'aria-label': `${c.title}, ${chartUnit(c)}. ${c.rows.map(say).join('; ')}`});
+  c.rows.forEach((r, i) => {
+    const y = i * rh + 3, m = y + rh / 2, eu = r[0] === 'EU', col = eu || c.all || c.type === 'range' ? T.c[0] : T.mute, g = s('g', {}); g.append(s('rect', {x: 0, y, width: w, height: rh, fill: 'transparent'}), text(ml - 9, m + 4.5, nameOf(r), {'text-anchor': 'end', 'font-size': 13, fill: T.ink, 'font-weight': eu ? 600 : 400}));
+    if (r[2] == null) g.append(text(X(0) + 7, m + 4.5, 'no value', {fill: T.muted}));
+    else if (c.type === 'move') { const [a, b] = [r[2], r[3]], left = b < a, near = Math.abs(X(a) - X(b)) < 13; g.append(s('line', {x1: X(a), x2: X(b), y1: m, y2: m, stroke: col, 'stroke-width': 2}), s('circle', {cx: X(a), cy: m, r: 5, fill: T.surface, stroke: col, 'stroke-width': 2}), s('circle', {cx: X(b), cy: m, r: 5.5, fill: col, stroke: T.surface, 'stroke-width': near ? 1 : 0}), text(X(b) + (left ? -10 : 10), m + 4.5, fmtS(b), {'text-anchor': left ? 'end' : 'start', fill: T.ink, 'font-weight': 600}), text(X(a) + (left ? 10 : -10), m + 4.5, fmtS(a), {'text-anchor': left ? 'start' : 'end', fill: T.muted})); }
+    else if (c.type === 'range') g.append(bar(X(r[2]), X(r[3]), m - 8, 16, 4, {fill: col}), text(X(r[3]) + 7, m + 4.5, end(r), {fill: T.ink, 'font-weight': 600}));
+    else { const f = c.parts ? r[2] - r[3] : r[2]; if (c.parts && r[3]) g.append(bar(X(0), X(r[2]), m - 8, 16, 4, {fill: col, 'fill-opacity': .32})); if (f) g.append(bar(X(0), X(f), m - 8, 16, c.parts && r[3] ? 0 : 4, {fill: col})); g.append(text(r[2] < 0 ? X(r[2]) - 7 : X(r[2]) + 7, m + 4.5, end(r), {'text-anchor': r[2] < 0 ? 'end' : 'start', fill: T.ink, 'font-weight': 600})); }
+    if (r[2] != null) { g.addEventListener('pointermove', e => showTip(e, nameOf(r), c.type === 'move' ? [{v: fmtS(r[2]), n: c.legend[0]}, {v: fmtS(r[3]), n: c.legend[1]}] : c.type === 'range' ? [{v: fmtS(r[2]), n: 'lowest count'}, {v: fmtS(r[3]), n: 'highest count'}] : c.parts ? [{v: fmtS(Math.round((r[2] - r[3]) * 10) / 10), n: c.parts[0]}, {v: fmtS(r[3]), n: c.parts[1]}] : [{v: fmtS(r[2]), n: c.unit}])); g.addEventListener('pointerleave', hideTip); }
+    svg.append(g);
+  });
+  if (c.type === 'bars') svg.append(s('line', {x1: X(0), x2: X(0), y1: 3, y2: H - 3, stroke: T.axis, 'stroke-width': 1})); return svg;
+}
+function chartBox(c) {
+  const key = c.parts ? [['full', c.parts[0]], ['part', c.parts[1]]] : c.type === 'move' ? [['ring', c.legend[0]], ['ball', c.legend[1]]] : null;
+  return h('figure', {class: 'fc'}, h('figcaption', {}, h('b', {}, c.title), c.unit && h('span', {}, chartUnit(c))), key && h('div', {class: 'ck'}, key.map(([k, t]) => h('span', {}, h('i', {class: k}), t))),
+    c.type === 'list' ? h('table', {}, h('tbody', {}, c.rows.map(r => h('tr', {}, h('th', {scope: 'row'}, r[0]), h('td', {}, r[1]))))) : plot((T, w) => miniChart(c, T, w)));
+}
+/* the EU as a share of the best region: one bar per indicator, a line at the typical value */
+function pictureBox(P) {
+  const list = q => h('div', {class: 'pl', style: {'--m': q.typical + '%'}}, h('h3', {}, q.name), h('p', {class: 'big'}, h('b', {}, q.typical + '%'), h('span', {}, 'of the best region, typically')),
+    h('details', {open: matchMedia('(min-width:901px)').matches}, h('summary', {}, `The ${q.rows.length} measures`), h('ul', {}, q.rows.map(([id, v]) => h('li', {}, h('button', {class: 'nm', type: 'button', onclick: () => openRow(R(id))}, R(id).name), h('span', {class: 'tr', 'aria-hidden': 'true'}, h('i', {style: {width: Math.max(1, v) + '%'}})), h('span', {class: 'r'}, Math.round(v) + '%'))))));
+  return h('div', {class: 'card2 pic'}, h('h2', {}, P.head), h('p', {class: 'lead'}, P.lead), h('div', {class: 'three'}, P.points.map(([a, b]) => h('div', {}, h('h3', {}, a), h('p', {}, b)))),
+    h('div', {class: 'pls'}, list(P.groups[0]), h('div', {}, list(P.groups[1]), h('table', {class: 'reg'}, h('caption', {}, 'Typical share of the best region'), h('thead', {}, h('tr', {}, h('th', {scope: 'col'}, 'Region'), h('th', {scope: 'col', class: 'r'}, 'Robotics as a whole'), h('th', {scope: 'col', class: 'r'}, 'New generation'))), h('tbody', {}, P.regions.map(([g, a, b]) => h('tr', {class: g === 'EU' ? 'me' : ''}, h('th', {scope: 'row'}, NM[g]), h('td', {class: 'r'}, a + '%'), h('td', {class: 'r'}, b + '%'))))))),
+    h('details', {}, h('summary', {}, 'How this picture is made'), h('p', {}, P.note)));
+}
 function vFindings(ctl, out) {
-  add(ctl, h('button', {class: 'btn', type: 'button', onclick: () => print()}, 'Print or save as PDF'));
-  add(out, h('p', {class: 'prose'}, 'The most important results in words. The numbers come from the benchmark; interview values are not included. Select an indicator to see its sources.'),
-    Object.entries(KIND).map(([k, t]) => h('div', {class: 'fd'}, h('h2', {}, t), h('div', {class: 'card2'}, D.findings.filter(f => f.kind === k).map(f => h('article', {}, h('h3', {}, f.head), h('p', {}, f.text),
-      h('p', {class: 'fr'}, h('span', {class: 'px', title: SURE[f.sure]}, f.sure), f.rows.map(id => { const x = D.rows.find(r => r.id === id); return h('button', {class: 'nm', type: 'button', onclick: () => openRow(x)}, x.name); }))))))),
-    h('p', {class: 'mut small prose'}, 'Firm = good and comparable sources. Likely = own counts or small numbers. Open = the data cannot settle it.'));
+  add(ctl, h('button', {class: 'btn main', type: 'button', onclick: openReport}, 'Create report (PDF)'));
+  const all = Object.entries(KIND).map(([k, t]) => [k, t, D.findings.filter(f => f.kind === k).map(f => {
+    const g = f.gap && gapOf(f.gap);
+    return h('article', {tabindex: -1}, h('div', {}, h('h3', {}, f.head), h('p', {}, f.short), h('p', {class: 'means'}, h('b', {}, 'What it means'), f.means), h('p', {class: 'mut small'}, h('span', {class: 'px'}, f.sure), ' ', f.because),
+      h('details', {}, h('summary', {}, 'All numbers' + (f.rows.length ? ' and sources' : '')), h('p', {}, f.text), f.rows.length ? h('p', {class: 'fr'}, f.rows.map(id => h('button', {class: 'nm', type: 'button', onclick: () => openRow(R(id))}, R(id).name))) : h('p', {class: 'fr'}, h('button', {class: 'nm', type: 'button', onclick: () => go({view: 'directory'})}, 'Companies in the directory'))),
+      g && h('details', {}, h('summary', {}, 'Still open'), h('p', {}, g.q), gapWho(g))), chartBox(f.chart));
+  })]);
+  const jump = a => { a.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); a.focus({preventScroll: true}); };
+  add(out, pictureBox(D.picture), h('h2', {}, `${D.findings.length} findings at a glance`), h('p', {class: 'mut'}, 'The numbers come from published sources; interview values are not included. “What it means” is our reading, not data. Select a finding to jump to it.'),
+    h('div', {class: 'glance'}, all.map(([k, t, l]) => h('div', {}, h('h3', {}, t), h('ul', {}, l.map(a => h('li', {}, h('button', {class: 'nm', type: 'button', onclick: () => jump(a)}, a.querySelector('h3').textContent))))))),
+    all.map(([k, t, l]) => h('div', {class: 'fd'}, h('h2', {}, t), h('div', {class: 'card2'}, l))),
+    h('h2', {style: {'margin-top': '1.8rem'}}, 'Dates that could change the picture'), h('ul', {class: 'prose'}, D.notes.dates.map(t => h('li', {}, t))),
+    h('p', {class: 'mut small prose'}, 'Firm = good and comparable sources. Likely = own counts, estimates or small numbers. Open = the data cannot settle it.'));
 }
 
 /* ------------------------------------------------------------------ view: inside the EU */
