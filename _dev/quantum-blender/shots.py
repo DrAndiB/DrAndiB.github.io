@@ -1,6 +1,6 @@
 """Pictures and speed of the quantum computer page, in the installed Chrome.
 
-  python shots.py shots --out <folder> [--page quantum-computer-blender] [--look model,blueprint,auto] [--only fridge,wiring] [--view desktop|phone] [--at .43]
+  python shots.py shots --out <folder> [--page quantum-computer] [--look model,blueprint,auto] [--only fridge,wiring] [--view desktop|phone] [--at .43]
   python shots.py perf  [--page ...] [--view ...] [--gpu nvidia|intel]
 
 Pictures are taken with reduced motion, so two runs show the same moment. perf runs with vsync off and prints
@@ -24,7 +24,7 @@ Quiet.extensions_map = {**Quiet.extensions_map, '.js': 'text/javascript', '.glb'
 class Server(http.server.ThreadingHTTPServer): request_queue_size = 128
 
 
-ap = argparse.ArgumentParser(); ap.add_argument('what'); ap.add_argument('--out'); ap.add_argument('--page', default='quantum-computer-blender'); ap.add_argument('--look', default='model,blueprint'); ap.add_argument('--only'); ap.add_argument('--view', default='desktop'); ap.add_argument('--gpu', default='nvidia'); ap.add_argument('--scale', type=float); ap.add_argument('--at'); ap.add_argument('--extra', default='')
+ap = argparse.ArgumentParser(); ap.add_argument('what'); ap.add_argument('--out'); ap.add_argument('--page', default='quantum-computer'); ap.add_argument('--look', default='model,blueprint'); ap.add_argument('--only'); ap.add_argument('--view', default='desktop'); ap.add_argument('--gpu', default='nvidia'); ap.add_argument('--scale', type=float); ap.add_argument('--at'); ap.add_argument('--extra', default='')
 o = ap.parse_args(); sv = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))); threading.Thread(target=sv.serve_forever, daemon=True).start(); base = f'http://127.0.0.1:{sv.server_address[1]}/demos/{o.page}/'
 names = o.only.split(',') if o.only else list(AT)
 if o.at: names = []; [AT.__setitem__(f'at{p}', float(p)) or names.append(f'at{p}') for p in o.at.split(',')]

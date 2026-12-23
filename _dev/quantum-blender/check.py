@@ -1,4 +1,4 @@
-"""Walks through the page like a visitor and reports what goes wrong.   python check.py [--page quantum-computer-blender] [--gpu nvidia|intel]
+"""Walks through the page like a visitor and reports what goes wrong.   python check.py [--page quantum-computer] [--gpu nvidia|intel]
 
 Scrolls from top to bottom and back, uses the qubit buttons, flips qubits on the chip, switches the looks,
 turns the phone view, and lets the model file fail to load once.
@@ -17,7 +17,7 @@ Quiet.extensions_map = {**Quiet.extensions_map, '.js': 'text/javascript', '.glb'
 class Server(http.server.ThreadingHTTPServer): request_queue_size = 128
 
 
-ap = argparse.ArgumentParser(); ap.add_argument('--page', default='quantum-computer-blender'); ap.add_argument('--gpu', default='nvidia'); o = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--page', default='quantum-computer'); ap.add_argument('--gpu', default='nvidia'); o = ap.parse_args()
 sv = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))); threading.Thread(target=sv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{sv.server_address[1]}/demos/{o.page}/'; bad = []
 
 

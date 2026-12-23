@@ -10,6 +10,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { setupCopy } from './copy-edit.js';
+import { loadKit } from './kit.js';
 const COPY=await setupCopy({url:new URL('copy.json',import.meta.url),demo:'quantum-computer'});
 const txt=COPY.t;
 const escHtml=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -62,8 +63,6 @@ const M={
   copper:pmat('#ead9c6','#161c2c',{rough:.5,metal:.1,stage:5}),
   pipeC:pmat('#2f7fc1','#0c2a48',{extra:glow('#2f9be6')}),
   pipeW:pmat('#d9643a','#3a1a10',{extra:glow('#ff7a3d')}),
-  coaxD:pmat('#cf7a3a','#3a1a10',{stage:5,rough:.5,extra:glow('#ff9a4d')}),
-  coaxR:pmat('#3f8ccc','#0c2a48',{stage:5,rough:.5,extra:glow('#4fc3ff')}),
   led:pmat('#58c48c','#0d3a2a',{therm:0,extra:glow('#59e0ff')}),
 };
 const groundMat=pmat('#dedad3','#050b16');groundMat.polygonOffset=false;
@@ -92,7 +91,7 @@ class Bucket{
 }
 const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
 const cyl=(rt,rb,h,s=16)=>new THREE.CylinderGeometry(rt,rb,h,s);
-const tube=(a,c,b,r,seg=20)=>new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a,c,b),seg,r,6,false);
+const hose=(a,b,c,d,r)=>new THREE.TubeGeometry(new THREE.CubicBezierCurve3(a,b,c,d),56,r,12,false);
 
 /* ---------------- textures ---------------- */
 function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
@@ -141,53 +140,20 @@ const walls=new THREE.Group();lab.add(walls);
  WB.add(box(0.15,0.9,10),wallMat,-6.575,0.45,0);
  WB.build(walls,wallEdge,false,true);}
 
-/* support frame */
-const FR=0.8;
-for(const sx of [-1,1])for(const sz of [-1,1]) B.add(box(0.09,3.1,0.09),M.grey,sx*FR,FLOOR+1.55,sz*FR);
-for(const s of [-1,1]){B.add(box(2*FR+0.09,0.09,0.09),M.grey,0,FLOOR+3.1,s*FR);B.add(box(0.09,0.09,2*FR+0.09),M.grey,s*FR,FLOOR+3.1,0);
-  B.add(box(2*FR,0.06,0.06),M.grey,0,2.675,s*0.39);}
-
+const FR=0.8;   // half the width of the support frame
 /* cryostat: plates (index 0 = room temperature flange) */
-const PY=[2.62,2.30,1.98,1.68,1.44,1.20], PR=[0.34,0.29,0.27,0.24,0.22,0.20], PT=[0.04,0.025,0.025,0.025,0.025,0.025];
-const GOLD=new THREE.Color('#dcc48f'), GOLD_NIGHT=new THREE.Color('#141d2e');
+const PY=[2.62,2.30,1.98,1.68,1.44,1.20], PR=[0.37,0.29,0.27,0.24,0.22,0.20], PT=[0.04,0.025,0.025,0.025,0.025,0.025];
 const TCOL=['#d9643a','#e9b45f','#b9d6e6','#74afe0','#3f84d2','#2a5cb5'].map(c=>new THREE.Color(c));
-// per-stage materials, so cables, rods and the dilution unit take the colour of the stage they sit in
-const GAPS=[0,1,2,3,4];
-const coaxDg=GAPS.map(i=>pmat('#cf7a3a','#3a1a10',{stage:i+.5,rough:.5,extra:glow('#ff9a4d')}));
-const coaxRg=GAPS.map(i=>pmat('#3f8ccc','#0c2a48',{stage:i+.5,rough:.5,extra:glow('#4fc3ff')}));
-const rodM=GAPS.map(i=>pmat('#bdbab4','#101b30',{stage:i+.5,rough:.4,metal:.35}));
-const cuAt=st=>pmat('#ead9c6','#161c2c',{rough:.5,metal:.1,stage:st});
-const COAX=[M.coaxD,M.coaxR,...coaxDg,...coaxRg];
-const plateM=PY.map(()=>new THREE.MeshStandardMaterial({color:'#dcc48f',roughness:.42,metalness:.25,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
-PY.forEach((y,i)=>B.add(cyl(PR[i],PR[i],PT[i],48),plateM[i],0,y,0));
-for(let i=0;i<5;i++){const y0=PY[i]-PT[i]/2,y1=PY[i+1]+PT[i+1]/2;
-  for(const a of [30,150,270]){const r=PR[i+1]-0.03;B.add(cyl(.006,.006,y0-y1,8),rodM[i],r*Math.cos(a*DEG),(y0+y1)/2,r*Math.sin(a*DEG),{edges:false});}}
-// pulse tube cooler
-const PTX=0.215*Math.cos(215*DEG),PTZ=0.215*Math.sin(215*DEG);
-B.add(cyl(.085,.085,.26,24),M.light,PTX,2.77,PTZ);
-B.add(box(.17,.12,.21),M.grey,PTX,2.96,PTZ);
-B.add(cyl(.05,.05,PY[0]-PY[1]-0.03,16),rodM[0],PTX,(PY[0]+PY[1])/2,PTZ);
-B.add(cyl(.032,.032,PY[1]-PY[2]-0.025,16),rodM[1],PTX,(PY[1]+PY[2])/2,PTZ);
-B.add(cyl(.05,.05,.02,16),cuAt(2),PTX,PY[2]+0.0225,PTZ);
-// dilution unit down the middle
-const cu3=cuAt(3),cu35=cuAt(3.5),cu45=cuAt(4.5);
-B.add(cyl(.055,.055,.06,24),cu3,0,PY[3]-0.0425,0);
-B.add(cyl(.012,.012,PY[3]-PY[5]-0.1,10),rodM[4],0,(PY[3]+PY[5])/2-0.02,0,{edges:false});
-for(let k=0;k<5;k++) B.add(cyl(.046,.046,.014,24),cu45,0,lerp(PY[4]-0.04,PY[5]+0.04,k/4),0);
-B.add(cyl(.02,.02,.09,12),cu35,0,(PY[3]+PY[4])/2,0);
-B.add(cyl(.06,.06,.06,24),M.copper,0,PY[5]-0.0425,0);
+const kit=await loadKit(TCOL,THERM).catch(e=>{document.getElementById('veil').textContent='The 3D model could not be loaded. Please reload the page.';throw e;});
+const kitPart=(name,o)=>{const p=kit.part(name,kit.material(o,name==='plates'),k=>emat(k));lab.add(p.g);return p;};
+const FADE={transparent:true}, fridgeParts=['fridge','plates','frame'].map(n=>kitPart(n)), packageParts=['pkg','board'].map(n=>kitPart(n,FADE));
+packageParts[1].g.children.forEach(c=>c.castShadow=false);
+const PTX=0.215*Math.cos(215*DEG),PTZ=0.215*Math.sin(215*DEG);   // pulse tube cooler
 // coaxial lines
 const LR=0.13, LINES=[];
-const arc=(n,a0,a1,kind)=>{for(let k=0;k<n;k++){const a=lerp(a0,a1,n>1?k/(n-1):0)*DEG;LINES.push({x:LR*Math.cos(a),z:LR*Math.sin(a),kind,a});}};
+const arc=(n,a0,a1,kind)=>{for(let k=0;k<n;k++){const a=lerp(a0,a1,n>1?k/(n-1):0)*DEG;LINES.push({kind,a});}};
 arc(12,65,175,'d');arc(6,5,55,'r');arc(8,245,345,'d');
-for(const l of LINES){const mats=l.kind==='d'?coaxDg:coaxRg;
-  for(let i=0;i<5;i++){const y0=PY[i]-PT[i]/2,y1=PY[i+1]+PT[i+1]/2;B.add(cyl(.0035,.0035,y0-y1,6),mats[i],l.x,(y0+y1)/2,l.z,{edges:false});}
-  B.add(cyl(.006,.006,.03,8),M.metal,l.x,PY[0]+0.035,l.z,{edges:false});
-  if(l.kind==='d'){for(let i=1;i<6;i++) B.add(box(.014,.03,.014),M.dark,l.x,PY[i]+PT[i]/2+0.02,l.z,{edges:false});}
-  else{B.add(box(.03,.045,.022),M.grey,l.x,PY[2]+0.04,l.z,{ry:-l.a});B.add(box(.022,.022,.022),M.grey,l.x,PY[5]+0.03,l.z,{ry:-l.a});}
-}
-// umbilical, cable tray, drop to the racks
-B.add(box(.16,.66,.16),M.dark,0.05,2.97,0.02);
+// cable tray, drop to the racks
 B.add(box(.3,.05,3.9),M.light,0.05,3.3,-1.85);
 B.add(box(.2,1.27,.12),M.dark,0.05,2.69,-3.6);
 
@@ -207,38 +173,21 @@ B.add(box(.9,1.8,.7),M.white,GX,FLOOR+0.9,GZ);
 B.add(box(.7,.5,.02),M.light,GX,FLOOR+1.35,GZ+0.36);
 for(let k=0;k<4;k++) B.add(cyl(.06,.06,.02,20),M.dark,GX-0.27+k*0.18,FLOOR+1.42,GZ+0.38,{rx:Math.PI/2});
 for(const z of [0.75,1.25]) B.add(cyl(.16,.16,.5,20),M.grey,GX,FLOOR+0.2,GZ+z,{rz:Math.PI/2});
-for(const [dx,mat] of [[-0.05,M.pipeC],[0.05,M.pipeW]]) B.add(tube(V(GX+dx,FLOOR+1.8,GZ),V(-1.5,3.5,-0.1),V(-0.12+dx*1.4,PY[0]+0.02,0.2),.02,28),mat,0,0,0,{edges:false});
+for(const [dx,mat] of [[-0.05,M.pipeC],[0.05,M.pipeW]]) {const e=V(...kit.extras.gas[dx<0?0:1]);B.add(hose(V(GX+dx,FLOOR+1.8,GZ),V(GX+dx+0.15,3.35,GZ),V(e.x,3.02,e.z),e,.02),mat,0,0,0,{edges:false});}
 B.add(box(.7,.75,.6),M.light,KX,FLOOR+0.375,KZ);
 for(let k=0;k<4;k++) B.add(box(.5,.02,.04),M.grey,KX,FLOOR+0.2+k*0.12,KZ+0.31,{edges:false});
-for(const dx of [-0.06,0.06]) B.add(tube(V(KX+dx,FLOOR+0.75,KZ),V(2.0,3.75,-1.2),V(PTX+dx*0.7,3.02,PTZ),.022,28),M.metal,0,0,0,{edges:false});
+for(const dx of [-0.06,0.06]) {const e=V(...kit.extras.helium[dx<0?0:1]);B.add(hose(V(KX+dx,FLOOR+0.75,KZ),V(KX+dx-0.2,3.1,KZ),V(e.x+1.5,3.02,e.z),e,.022),M.metal,0,0,0,{edges:false});}
 B.add(box(1.6,.04,.75),M.white,3.9,0.78,1.6);
 for(const sx of [-1,1])for(const sz of [-1,1]) B.add(box(.05,.72,.05),M.grey,3.9+sx*0.74,FLOOR+0.36,1.6+sz*0.32,{edges:false});
 B.add(box(.6,.36,.03),M.dark,3.9,1.14,1.38);B.add(box(.05,.16,.05),M.grey,3.9,0.88,1.38,{edges:false});
 B.add(new THREE.CapsuleGeometry(.14,1.08,4,12),M.white,3.0,FLOOR+0.68,0.9,{edges:false});
 B.add(new THREE.SphereGeometry(.11,16,12),M.white,3.0,FLOOR+1.55,0.9,{edges:false});
 
-/* sample stage and chip package under the mixing chamber */
-const STAGE_Y=0.992, PKG_TOP=1.005, CY=PKG_TOP+0.0006;
-B.add(cyl(.1,.1,.006,32),M.copper,0,STAGE_Y,0);
-for(const a of [90,210,330]) B.add(cyl(.004,.004,PY[5]-PT[5]/2-STAGE_Y,8),M.metal,.088*Math.cos(a*DEG),(PY[5]-PT[5]/2+STAGE_Y)/2,.088*Math.sin(a*DEG),{edges:false});
-B.add(box(.06,.01,.06),M.copper,0,1.0,0);
-{const con=[];for(let k=0;k<4;k++){const t=-0.018+k*0.012;con.push([0.036,t,-22+k*14],[-0.036,t,202-k*14],[t,-0.036,250+k*13.3]);}
- for(const [x,z,deg] of con){const horiz=Math.abs(x)>Math.abs(z);
-  B.add(cyl(.0025,.0025,.012,8),M.metal,x,1.0,z,{rz:horiz?Math.PI/2:0,rx:horiz?0:Math.PI/2,edges:false});
-  const out=V(x*1.17,1.0,z*1.17),top=V(LR*Math.cos(deg*DEG),PY[5]-PT[5]/2,LR*Math.sin(deg*DEG));
-  B.add(tube(top,V(top.x*0.95,1.03,top.z*0.95),out,.0013,16),x>0.03?M.coaxR:M.coaxD,0,0,0,{edges:false});}}
+const STAGE_Y=0.992, CY=1.0056;   // sample stage, top of the chip
 B.build(lab);
 
 /* vacuum can and radiation shields: slide down and fade */
-const CANS=[[0.345,0.62,2.60,'#f4f2ed'],[0.30,0.72,2.285,'#e9e4d8'],[0.275,0.82,1.965,'#e0d9c8']].map(([r,y0,y1,col])=>{
-  const mat=pmat(col,'#0b1424',{extra:{transparent:true}}),ed=emat(1),g=new THREE.Group();lab.add(g);
-  const cb=new Bucket();cb.add(cyl(r,r,y1-y0,48),mat,0,(y0+y1)/2,0);cb.build(g,ed);return {g,mat,ed};});
-const shieldMat=pmat('#e3e0d9','#0a1221',{stage:5,extra:{transparent:true}}),shieldEdge=emat(1);
-const shield=new THREE.Group();lab.add(shield);
-{const sb=new Bucket();sb.add(cyl(.115,.115,.22,32),shieldMat,0,1.07,0);sb.build(shield,shieldEdge);}
-const lidMat=pmat('#ead9c6','#161c2c',{rough:.5,metal:.1,stage:5,extra:{transparent:true}}),lidEdge=emat(1);
-const lid=new THREE.Group();lab.add(lid);
-{const lb=new Bucket();lb.add(box(.06,.005,.06),lidMat,0,0,0);lb.build(lid,lidEdge);}
+const CANS=['can0','can1','can2'].map(n=>kitPart(n,FADE)), shield=kitPart('shield',FADE), lid=kitPart('lid',FADE);
 const LID_Y=CY+0.0035;
 
 /* ================= CHIP ================= */
@@ -307,6 +256,7 @@ const qGlow=(()=>{const g=new THREE.BufferGeometry();const pos=new Float32Array(
   DATA.forEach((d,k)=>pos.set([d.x,0.00003,d.z],k*3));MEAS.forEach((m,k)=>pos.set([m.x,0.00003,m.z],(DATA.length+k)*3));
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(NQ*3),3));
   const p=new THREE.Points(g,new THREE.PointsMaterial({size:0.0021,map:dotTex,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0}));
+  p.material.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <logdepthbuf_vertex>','{vec4 q=projectionMatrix*vec4(mvPosition.xyz*(1.-min(.5,.0024/length(mvPosition.xyz))),1.);gl_Position.z=q.z/q.w*gl_Position.w;}\n#include <logdepthbuf_vertex>');};
   p.frustumCulled=false;chipG.add(p);return p;})();
 // couplers, in the four layers of a surface-code cycle
 const coupMat=[0,1,2,3].map(()=>new THREE.LineBasicMaterial({color:'#6fe0ff',transparent:true,opacity:0,depthWrite:false}));
@@ -373,7 +323,8 @@ const poles=pointsLayer(2,0.00009,'#d2f7ff',blochG);poles.geometry.attributes.po
 const D_LINES=LINES.filter(l=>l.kind==='d'),R_LINES=LINES.filter(l=>l.kind==='r');
 const sigD=pointsLayer(D_LINES.length*3,0.05,'#e07a2c',lab);
 const sigU=pointsLayer(R_LINES.length*3,0.05,'#3d9bf0',lab);
-function linePath(l){const pts=[V(0.05,3.3,RACK_Z),V(0.05,3.3,0.02),V(l.x,PY[0]+0.05,l.z),V(l.x,PY[5]+0.0125,l.z)];const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+pts[i].distanceTo(pts[i-1]));return {pts,c};}
+LINES.forEach((l,i)=>l.crown=kit.extras.crown[i]);
+function linePath(l){const pts=[V(0.05,3.3,RACK_Z),V(0.05,3.3,0.02),...l.crown.map(p=>V(...p)).reverse(),...kit.extras.way[l.kind].map(([r,y])=>V(r*Math.cos(l.a),y,r*Math.sin(l.a)))];const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+pts[i].distanceTo(pts[i-1]));return {pts,c};}
 D_LINES.forEach(l=>l.path=linePath(l));R_LINES.forEach(l=>l.path=linePath(l));
 function along(path,u,out){const d=u*path.c[path.c.length-1];let i=1;while(i<path.c.length-1&&d>path.c[i])i++;const t=(d-path.c[i-1])/(path.c[i]-path.c[i-1]);return out.copy(path.pts[i-1]).lerp(path.pts[i],t);}
 // heat noise between the plates: crowded and restless at the top, almost none and almost still at the bottom
@@ -468,16 +419,16 @@ function cameraAt(p,out){
 
 /* ---------------- call-outs: [label, world position, from, to] in scroll units ---------------- */
 const CP=(x,y,z)=>C.clone().add(V(x,y,z));
-const onLine=(a,y)=>V(LR*Math.cos(a*DEG),y,LR*Math.sin(a*DEG));
+const onLine=(a,y,r=LR+0.023)=>V(r*Math.cos(a*DEG),y,r*Math.sin(a*DEG));
 const CALLOUTS=[
   ['label.cryostat',V(0,2.66,0.3),.06,.19],['label.racks',V(0.05,2.08,RACK_Z),.06,.19],['label.gas',V(GX,1.88,GZ),.06,.19],
   ['label.compressor',V(KX,0.83,KZ),.06,.19],['label.cables',V(0.05,3.34,-1.9),.06,.19],['label.frame',V(FR,3.22,FR),.06,.19],
   ['label.t300',V(PR[0],PY[0],0),.25,.375],['label.t50',V(PR[1],PY[1],0),.25,.375],['label.t4',V(PR[2],PY[2],0),.25,.375],
   ['label.still',V(PR[3],PY[3],0),.25,.375],['label.cp',V(PR[4],PY[4],0),.25,.375],['label.mxc',V(PR[5],PY[5],0),.25,.375],
-  ['label.drive',onLine(130,1.86),.415,.49],['label.readout',onLine(30,1.57),.415,.49],['label.atten',onLine(95,PY[3]+0.05),.415,.49],
-  ['label.amp',onLine(20,PY[2]+0.065),.415,.49],['label.pulseTube',V(PTX,2.13,PTZ),.415,.49],['label.exchanger',V(0.046,1.33,0),.415,.49],
-  ['label.shield',V(0.115,1.1,0),.51,.55],
-  ['label.package',V(0,LID_Y+0.003,0.03),.585,.615],['label.stage',V(-0.08,STAGE_Y+0.003,0.05),.585,.635],['label.chipCables',V(0.085,1.05,0.03),.585,.635],
+  ['label.drive',onLine(125,1.84),.415,.49],['label.readout',onLine(25,1.56),.415,.49],['label.atten',onLine(95,PY[3]+0.034,LR+0.006),.415,.49],
+  ['label.amp',onLine(15,PY[2]+0.05,LR+0.015),.415,.49],['label.pulseTube',V(PTX,2.13,PTZ),.415,.49],['label.exchanger',V(0.03,1.33,0.035),.415,.49],
+  ['label.shield',V(0.15,1.1,0),.51,.55],
+  ['label.package',V(0,LID_Y+0.003,0.03),.585,.615],['label.stage',V(-0.08,STAGE_Y+0.003,0.05),.585,.635],['label.chipCables',V(0.0953,1.0312,0.0262),.585,.635],
   ['label.dataQ',CP(2*A,0,-A),.655,.715],['label.measQ',CP(-1.5*A,0,1.5*A),.655,.715],['label.pads',CP(0.0092,0,-0.002),.655,.715],
   ['label.island',CP(0,0,0.00028),.755,.82],['label.junction',CP(0,0,JZ),.755,.82],['label.resonator',CP(0.00064,0,0),.755,.82],
   ['label.driveLine',CP(-0.00072,0,0),.755,.82],['label.coupler',CP(0.00048,0,0.00048),.755,.82],
@@ -569,6 +520,7 @@ function resize(){const w=innerWidth,h=innerHeight;arrowMat.resolution.set(w,h);
 addEventListener('resize',resize);resize();
 
 const FORCE_P=QS.has('p')?parseFloat(QS.get('p')):null;
+renderer.shadowMap.autoUpdate=false;let shadowP=-1,shadowD=0;
 let pS=FORCE_P??0,night=0,last=performance.now(),frames=0;
 const cam={t:V(0,0,0),d:1,az:0,el:0};
 const tmpC=new THREE.Color(),tmpV=V(0,0,0),pv=V(0,0,0);
@@ -606,7 +558,6 @@ function frame(now){
   /* palette */
   const stageCol=st=>{const i=Math.min(4,Math.floor(st));return tmpC.copy(TCOL[i]).lerp(TCOL[i+1],st-i);};
   for(const e of pal){e.m.color.copy(e.day);if(e.stage!==undefined){e.m.color.lerp(stageCol(e.stage),thermal*0.92);if(e.glow.r+e.glow.g+e.glow.b>0)e.m.emissive.copy(e.glow).lerp(tmpC,thermal);}else e.m.color.lerp(THERM,thermal*0.7*e.therm);e.m.color.lerp(e.night,night);}
-  plateM.forEach((m,i)=>{tmpC.copy(TCOL[i]);m.color.copy(GOLD).lerp(tmpC,thermal*0.95).lerp(GOLD_NIGHT,night);m.emissive.copy(tmpC);m.emissiveIntensity=thermal*lerp(0.38,0.55,night);});
   for(const m of edgeMats){m.color.copy(EDGE_DAY).lerp(EDGE_NIGHT,night);m.opacity=lerp(.2,.85,night)*m.userData.k;m.visible=m.opacity>0.003;}
   gridMat.opacity=night*0.08*(1-sstep(0.5,2.5,1/Math.max(cam.d,1e-9)));
   scene.background.copy(DAY_BG).lerp(NIGHT_BG,night);scene.fog.color.copy(scene.background);
@@ -614,7 +565,7 @@ function frame(now){
   hemi.intensity=lerp(1.3,0.05,night);sun.intensity=lerp(2.4,0,night);
   const beat=0.5+0.5*Math.sin(time*5);
   M.pipeC.emissiveIntensity=M.pipeW.emissiveIntensity=night*0.45;
-  {const ci=night*lerp(0.1,0.42,sstep(0.25,1.6,cam.d))*(0.8+0.3*beat);for(const m of COAX)m.emissiveIntensity=ci;}
+  kit.update(thermal,night,night*lerp(0.1,0.42,sstep(0.25,1.6,cam.d))*(0.8+0.3*beat),night*0.16);
   M.led.emissiveIntensity=night*3;rackFront.emissiveIntensity=night*(1.2+0.5*beat);
   chipTop.emissiveIntensity=night*(0.85+0.25*Math.sin(time*2.2));
   {const zf=sstep(0.00004,0.0012,cam.d);heroMat.emissiveIntensity=night*(0.03+zf*(0.13+0.05*Math.sin(time*2.2)));
@@ -624,9 +575,16 @@ function frame(now){
   bloom.strength=night*(1.0-0.3*hallT);bloom.threshold=lerp(0.95,0.06,night);
 
   /* model-kit animations */
-  CANS.forEach((c,i)=>{const t=canT[i];c.g.position.y=-t*0.55;c.mat.opacity=1-t;c.mat.depthWrite=t<0.5;c.g.visible=t<0.995;c.ed.userData.k=1-t;});
-  shield.position.y=-shieldT*0.2;shieldMat.opacity=1-shieldT;shieldMat.depthWrite=shieldT<0.5;shield.visible=shieldT<0.995;shieldEdge.userData.k=1-shieldT;
-  lid.position.set(0,LID_Y+lidT*0.025,0);lidMat.opacity=1-lidT;lidMat.depthWrite=lidT<0.5;lid.visible=lidT<0.995;lidEdge.userData.k=1-lidT;
+  const detail=lerp(1,0.25,sstep(2.5,8,cam.d));
+  CANS.forEach((c,i)=>{c.g.position.y=-canT[i]*0.55;c.set(1-canT[i],detail);});
+  shield.g.position.y=-shieldT*0.2;shield.set(1-shieldT,detail);
+  lid.g.position.y=LID_Y+lidT*0.025;lid.set(1-lidT,detail);
+  // nothing above the chip is in view once the camera is this close
+  fridgeParts.forEach((f,i)=>f.set(night>0.99&&cam.d<(i<2?0.11:0.06)?0:1,detail));
+  // shadows depend on the scroll position alone, and at night there are none
+  if(night<0.99&&(Math.abs(p-shadowP)>2e-5||cam.d!==shadowD)){renderer.shadowMap.needsUpdate=true;shadowP=p;shadowD=cam.d;}else if(night>=0.99)shadowP=-1;
+  // the package stays out of the sphere's horizon
+  for(const f of packageParts)f.set(1-sstep(.76,.80,p)*(1-sstep(.998,1.03,p)),1);
   wallMat.opacity=1-hallT;wallMat.depthWrite=hallT<0.5;walls.visible=hallT<0.995;wallEdge.userData.k=1-hallT;tileMat.userData.k=0.4*(1-hallT);
 
   /* signals on the lines */

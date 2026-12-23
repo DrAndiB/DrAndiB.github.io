@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.opentopomap.org; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org https://*.tile.opentopomap.org; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Quantum Computer: Andreas Braun</title>
 <meta name="description" content="A scroll-through 3D explainer of a quantum computer, from the lab and the dilution refrigerator down to a single qubit and its Josephson junction, with a Bloch sphere you can steer and error correction you can break.">
@@ -16,6 +16,7 @@
 <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="../ai-gigafactory/fonts/fonts.css">
+<link rel="preload" href="kit.glb" as="fetch" crossorigin>
 <style>
 :root{--ink:#1c1b19;--ink2:#5f5b54;--paper:rgba(249,248,245,.80);--line:rgba(28,27,25,.13);--accent:#cf5f27;--accent2:#2f7fc1;--chip:rgba(28,27,25,.06)}
 body.night{--ink:#e9f5ff;--ink2:#8eb4cf;--paper:rgba(5,12,26,.62);--line:rgba(110,200,255,.22);--accent:#ffb35c;--accent2:#4fd1ff;--chip:rgba(110,200,255,.08)}
@@ -265,7 +266,7 @@ body.night .series a[aria-current=page]{background:var(--accent2);color:#04101e}
   <div class="kicker" data-copy="credits.kicker">About this demo</div>
   <h2 data-copy="credits.title">Built by Andreas Braun</h2>
   <p data-copy="credits.text">An experiment in explaining a machine through scroll and light. <a href="https://andreasbraun.lu/demos/">More demos</a></p>
-  <div class="small" data-copy="credits.small">three.js · procedural geometry · figures illustrative, as of late 2026</div>
+  <div class="small" data-copy="credits.small">three.js · refrigerator and chip package modelled in Blender · figures illustrative, as of late 2026</div>
   <button id="toTop" data-copy="credits.back">Back to the start ↑</button>
 </section>
 
