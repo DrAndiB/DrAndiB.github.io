@@ -3,14 +3,15 @@
 import * as THREE from '../vendor/three.bundle.js';
 import { Track } from './track.js';
 import { PhysicsWorld, Car, VEHICLES, DRIFT } from './physics.js';
-import { buildCar, syncCar, disposeCar, showCar } from './cars.js';
+import { buildCar, syncCar, disposeCar, showCar, loadCarModel } from './cars.js';
 import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
-import { SkidMarks, Particles } from './fx.js';
+import { SkidMarks, WetTracks, Particles } from './fx.js';
 import { PLAYER_COLORS, clamp, damp, smoothstep } from './util.js';
 import { loadBest, saveBest, clearBest, encodeGhost, decodeGhost, GHOST_HZ, formatTime, loadPace, savePace, awardStars } from './records.js';
 
 const STEP = 1 / 120;
+const SIMPLE_PROPS = new URLSearchParams(location.search).get('props') === 'old'; // ?props=old: scenery built in code, to compare
 const GHOST_OPACITY = 0.45;
 // seconds of the followed car's sideways speed the camera looks ahead on a phone held upright (updateCamera)
 const CAM_LEAD = 0.22;
@@ -103,6 +104,7 @@ export class Game {
     this.unloadWorld();
     this.def = def;
     const sounds = this.sound.preload(def.id, def.vehicle || 'sports'); // recordings load while the world builds
+    const cars = loadCarModel(def.vehicle || 'sports'); // so does the vehicle's model
     const track = new Track(def.track.points, { width: def.track.width ?? 14 });
     this.track = track;
     const physics = new PhysicsWorld(track, {
@@ -111,16 +113,35 @@ export class Game {
     this.physics = physics;
     const kit = makeKit({ scene: this.R.scene, track, physics, quality: this.R.quality, seed: def.seed ?? 7 });
     this.kit = kit;
+    kit.simpleProps = SIMPLE_PROPS;
     this.R.setLighting(def.lighting || {});
     await def.build(kit, settings);
     this.skids = new SkidMarks(kit.group);
     if (def.skidColor) this.skids.setColor(def.skidColor);
+    const liquids = [...new Set(physics.surfaces.map((q) => q.liquid).filter(Boolean))];
+    this.wet = liquids.length ? new WetTracks(kit.group) : null;
+    this.sound.setLiquids(liquids);
     this.particles = new Particles(kit.group);
     this.updateParticleScale();
     this.world = def;
     this.startS = def.track.startS ?? 0;
     this.camX = track.x[0]; this.camZ = track.z[0];
     await sounds;
+    await cars;
+  }
+
+  // Rebuild every car on the spot, after setSimpleCars() (?cars=switch).
+  swapCars() {
+    const scene = this.R.scene;
+    for (const e of this.cars) {
+      const old = e.model;
+      e.model = buildCar(this.def.vehicle || 'sports', e.color, e.colorIndex + 1);
+      if (this.def.headlights) addHeadlights(e.model, this.def.headlights);
+      scene.remove(old.root); scene.remove(old.shadow); disposeCar(old);
+      scene.add(e.model.root); scene.add(e.model.shadow);
+      syncCar(e.model, e.car, this.time);
+    }
+    if (this.ghostModel) this.buildGhostModel(this.cars[0].colorIndex);
   }
 
   unloadWorld() {
@@ -614,7 +635,7 @@ export class Game {
     const human = (a && a.human) || (b && b.human);
     const k = clamp((s - 15) / 35, 0, 1);
     this.addShake((human ? 1 : 0.45) * (0.25 + 0.75 * k));
-    if (s > 24) this.sound.crunch(s, pan);
+    if (s > 24) this.sound.crunch(s, pan, ev.other ? (ev.car.spec.carBounce ? null : 'car') : ev.mat);
     for (const e of [a, b]) if (e && e.human) this.rumble(e, 0.25 + 0.75 * k, 90 + 170 * k);
   }
 
@@ -718,14 +739,14 @@ export class Game {
     const onScreen = ev.car ? this.onScreen(ev.car.x, ev.car.y, ev.car.z, 0.2) : true;
     if (!onScreen) return;
     switch (ev.type) {
-      case 'hit': S.bump(ev.strength, pan); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
+      case 'hit': S.bump(ev.strength, pan, null, ev.mat); this.sparks(ev.car, ev.strength); this.crashJuice(ev, pan); break;
       case 'bump':
-        S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null);
-        if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan);
+        S.bump(ev.strength * 0.8, pan, ev.other ? (ev.car.spec.carBounce ? 'bounce' : 'car') : null, ev.mat);
+        if (ev.obj && this.def.clackOnBump) S.clack(ev.strength, pan, ev.mat);
         if (!ev.obj && ev.strength >= 14) this.sparksAt(ev.x, ev.car.y + 0.8, ev.z, ev.strength);
         this.crashJuice(ev, pan);
         break;
-      case 'clack': S.clack(ev.strength, pan); break;
+      case 'clack': S.clack(ev.strength, pan, ev.mat); break;
       case 'land': S.land(ev.strength, pan); this.particles.emit(ev.car.x, 0.3, ev.car.z, { color: this.def.dustColor ?? 0xe8e0d0, n: 8, size: 1.4, life: 0.5, spread: 10, up: 2, grav: 4, grow: 1.6, alpha: 0.5 }); break;
       case 'jump': S.jump(); break;
       case 'fall': if (ev.kind === 'hole') S.plop(); else S.fall(); break;
@@ -1195,12 +1216,14 @@ export class Game {
       }
     }
     this.updateGhost(dt);
+    this.wet?.update(dt);
     for (const e of this.cars) {
       const c = e.car, m = e.model;
       if (c.bog > 0 && c.state === 'drive') c.wheelSpin += dt * 70; // wheels spinning on the spot
       syncCar(m, c, this.time);
       // ghost blink after respawn
       if (c.ghost > 0 && c.state === 'drive') showCar(m, Math.floor(this.time * 14) % 2 === 0);
+      if (this.wet) this.wadeThrough(c, dt, e.human);
       if (c.state !== 'drive' || c.airborne) { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); continue; }
       const sp = c.speed;
       const cs = Math.cos(c.angle), sn = Math.sin(c.angle);
@@ -1256,13 +1279,31 @@ export class Game {
         this.skids.add(c.index + 'r', bx + sn * wz, c.y, bz - cs * wz, 0.45, skid);
       } else { this.skids.break(c.index + 'l'); this.skids.break(c.index + 'r'); }
       // surface particles
-      const dust = this.def.dust?.[c.surface] ?? (c.surface === 'normal' ? this.def.dust?.normal : null);
+      const dust = this.def.dust?.[c.liquid] ?? this.def.dust?.[c.surface] ?? (c.surface === 'normal' ? this.def.dust?.normal : null);
       if (dust && sp > 12 && Math.random() < dt * (sp / 6) * (dust.rate ?? 1)) {
         this.particles.emit(bx, 0.4, bz, { color: dust.color, size: dust.size ?? 1.2, life: dust.life ?? 0.6, spread: 4, up: dust.up ?? 2, grav: dust.grav ?? 3, grow: dust.grow ?? 1.8, alpha: dust.alpha ?? 0.5, vx: -c.vx * 0.15, vz: -c.vz * 0.15 });
       }
       if ((skid > 0.4 || c.bog > 0) && Math.random() < dt * (c.bog > 0 ? 40 : 20) && this.def.smoke !== false) {
         this.particles.emit(bx, 0.4, bz, { color: 0xdddddd, size: 1.4, life: 0.5, spread: 3, up: 1.5, grav: -1, grow: 2.2, alpha: 0.28 });
       }
+    }
+    for (const p of this.kit.liquids || []) p.update(dt);
+  }
+
+  // Jam, honey, milk: wheels stir the puddle and carry some of it out. Looks and sound only, the driving is in physics.js.
+  // c.liquid: name of the liquid the car's middle is in, or null.
+  wadeThrough(c, dt, human) {
+    const down = c.state === 'drive' && !c.airborne, was = c.liquid ?? null, P = this.physics;
+    c.liquid = down ? P.liquidAt(c.x, c.z) : null;
+    if (c.liquid !== was && down && this.onScreen(c.x, c.y, c.z, 0.2)) this.sound.liquid(c.liquid || was, c.liquid ? 'in' : 'out', c.speed, this.panOf(c.x, c.z), human);
+    const at = (c.wheelsAt ||= [null, null, null, null]);
+    if (!down || c.spec.hover || c.spec.boat) { for (let i = 0; i < 4; i++) { at[i] = null; this.wet.lift(c.index * 4 + i); } return; }
+    const cs = Math.cos(c.angle), sn = Math.sin(c.angle), ax = c.spec.axle * 1.1, wz = c.spec.wid * 0.42;
+    for (let i = 0; i < 4; i++) {
+      const f = i < 2 ? -ax : ax, q = i % 2 ? wz : -wz, x = c.x + cs * f - sn * q, z = c.z + sn * f + cs * q, liquid = P.liquidAt(x, z), old = at[i];
+      if (liquid && old) for (const p of this.kit.liquids || []) if (p.kind === liquid) p.wheel(old.x, old.z, x, z, dt);
+      if (i < 2) this.wet.roll(c.index * 4 + i, x, c.y + (this.kit.clothY?.(x, z) ?? 0) + 0.045, z, liquid ? this.def.wetColors?.[liquid] ?? 0xffffff : null);
+      if (old) { old.x = x; old.z = z; } else at[i] = { x, z };
     }
   }
 
@@ -1292,6 +1333,7 @@ export class Game {
       // a bogged launch screams at high revs with little speed
       const spd = c.bog > 0 ? Math.max(0.75, Math.abs(c.fwdSpeed) / c.spec.maxSpeed) : Math.abs(c.fwdSpeed) / c.spec.maxSpeed;
       S.updateEngine(i, Math.min(1.1, spd), rev, c.airborne ? 0 : c.slip, this.panOf(c.x, c.z), vol);
+      S.updateLiquid(i, vis && !c.airborne && c.bog <= 0 ? c.liquid : null, c.speed, this.panOf(c.x, c.z), vol / (e.human ? 1 : 0.55), e.human);
     });
   }
 
