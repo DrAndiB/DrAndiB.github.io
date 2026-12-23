@@ -52,7 +52,8 @@ def chips(pg, go, press):
     t = time.time()
     while pg.evaluate('__demo.fire.on') and time.time() - t < 20: time.sleep(.2)
     say(not pg.evaluate('__demo.fire.on'), 'and ends')
-    go(.745); s = pg.evaluate('__demo.layer.s'); press('#layerNext'); time.sleep(.3); say(pg.evaluate('__demo.layer.s') != s, 'Next step moves the layer on'); press('#layerReset'); time.sleep(.3); say(pg.evaluate('__demo.layer.s') == 0, 'Start again')
+    go(.745); press('#layerReset'); time.sleep(.3); say(pg.evaluate('__demo.layer.s') == 0, 'Reset starts the layer again'); time.sleep(1)          # the page ignores a click right after a step
+    press('#layerNext'); time.sleep(.3); say(pg.evaluate('__demo.layer.s') == 1, 'Next step moves the layer on')
     go(.835); press('[data-tx=fin]'); time.sleep(1); say(pg.get_attribute('[data-tx=fin]', 'aria-pressed') == 'true', 'FinFET'); press('[data-tx=gaa]')
     go(1.105); a = pg.inner_text('#supName'); n = pg.evaluate("[...document.querySelectorAll('button')].filter(b=>b.parentElement&&b.parentElement.id==='suppliers'||b.className.includes('sup')).length")
     pg.evaluate("__demo.selectSup('zeiss')"); time.sleep(.3); say(pg.inner_text('#supName') != a, f'choosing a supplier ({a} -> {pg.inner_text("#supName")}, {n} on the map)'); press('#supGo'); time.sleep(3); say(pg.evaluate('scrollY') > 0, 'and its button goes to the chapter')
