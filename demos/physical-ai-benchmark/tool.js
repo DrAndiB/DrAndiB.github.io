@@ -6,7 +6,7 @@
 const RG = ['EU', 'USA', 'CHN', 'JPN', 'KOR', 'GBR'], ALL = [...RG, 'WLD'];
 const NM = {EU: 'EU', EU27: 'EU', USA: 'US', CHN: 'China', JPN: 'Japan', KOR: 'South Korea', GBR: 'UK', WLD: 'World', EUR: 'Europe'};
 const THE = {EU: 'the EU', USA: 'the US', GBR: 'the UK'}, the = g => THE[g] || NM[g];
-const VIEWS = [['benchmark', 'Benchmark'], ['scorecard', 'Scorecard'], ['trends', 'Trends'], ['directory', 'Directory'], ['interviews', 'Interviews'], ['about', 'About the data']];
+const VIEWS = [['benchmark', 'Benchmark'], ['findings', 'Findings'], ['scorecard', 'Scorecard'], ['trends', 'Trends'], ['members', 'Inside the EU'], ['directory', 'Directory'], ['interviews', 'Interviews'], ['method', 'Method'], ['about', 'About the data']];
 const COMP = {High: 'Good comparison', Medium: 'Fair comparison', Low: 'Weak comparison, do not rank'};
 const GRADE = ['A: official source', 'B: association or research body', 'C: commercial provider, company or press', 'D: seen only in a search result'];
 const CONTEXT = 'Framework conditions', STORE = 'physical-ai-benchmark-interviews';
@@ -65,7 +65,7 @@ const keyStore = (mode, f) => new Promise((ok, no) => { const o = indexedDB.open
 const forget = () => keyStore('readwrite', k => k.delete('key')).catch(() => {});
 
 /* ------------------------------------------------------------------ state, kept in the address */
-const DEF = {focus: 'EU', vs: 'USA', dim: '', kind: '', order: 'topic', ind: 'robotics_publications_share', brk: '', mode: '', idx: '', all: '', tab: 'companies', q: '', reg: '', w: '', r: '', px: '', sub: 'enter'};
+const DEF = {focus: 'EU', vs: 'USA', dim: '', kind: '', order: 'topic', ind: 'robotics_publications_share', brk: '', mode: '', idx: '', all: '', tab: 'companies', q: '', reg: '', w: '', r: '', px: '', sub: 'enter', per: '', doc: 'data'};
 let S = {view: 'benchmark', ...DEF};
 let W = {dim: {}, row: {}, on: {}};           // weights: topic weights, indicator weights, indicator on/off
 function readHash() {
@@ -164,6 +164,14 @@ function gap(x) {
   if (r > 1 / 1.05 && r < 1.05) return {t: 'Level', s: 0, r};
   const f = q => (q >= 10 ? Math.round(q) : q.toFixed(1)) + '×';
   return r >= 1 ? {t: f(r) + ' ahead', s: 1, r} : {t: f(1 / r) + ' behind', s: -1, r};
+}
+
+/* then and now: how the distance between the two chosen regions has changed over about five years; null without a consistent series */
+function moved(x) {
+  const t = x.then, f = S.focus, u = S.vs; if (!t || x.better === '-' || [t.v0, t.v1].some(o => !(o[f] > 0) || !(o[u] > 0))) return null;
+  const r = o => x.better === 'Higher' ? o[f] / o[u] : o[u] / o[f], a = r(t.v0), b = r(t.v1), c = b / a, up = c > 1.03, down = c < 1 / 1.03;
+  const say = v => v > 1 / 1.05 && v < 1.05 ? 'level' : (v >= 1 ? v : 1 / v).toFixed(1) + '× ' + (v >= 1 ? 'ahead' : 'behind');
+  return {a, b, s: up ? 1 : down ? -1 : 0, y: t.y0, t: !up && !down ? 'no change' : up ? (b < 1 / 1.05 ? 'catching up' : a < 1 ? 'caught up' : 'pulling ahead') : b > 1.05 ? 'lead shrinking' : a > 1.05 ? 'lead lost' : 'falling back', long: `${t.y0}: ${say(a)}. ${t.y1}: ${say(b)}.`};
 }
 
 /* ------------------------------------------------------------------ tooltip */
@@ -313,29 +321,32 @@ const PHONE = () => h('p', {class: 'phone mut small', style: {margin: '.6rem 0 0
 const tint = v => v == null ? null : {background: `color-mix(in srgb, var(--heat) ${Math.round(5 + 45 * Math.max(0, Math.min(1, v)))}%, transparent)`};
 function vBenchmark(ctl, out) {
   add(ctl, regionCtl('Region', 'focus'), regionCtl('Compare with', 'vs'), field('Topic', select([['', 'All topics'], ...D.dims.filter(d => D.rows.some(x => x.dim === d)).map(d => [d, d])], S.dim, v => { set({dim: v}); draw(); })),
-    field('Kind', select(kindList, S.kind, v => { set({kind: v}); draw(); })), field('Order', select([['topic', 'By topic'], ['lead', 'Biggest lead first'], ['lag', 'Biggest gap first']], S.order, v => { set({order: v}); draw(); })),
+    field('Kind', select(kindList, S.kind, v => { set({kind: v}); draw(); })), field('Order', select([['topic', 'By topic'], ['lead', 'Biggest lead first'], ['lag', 'Biggest gap first'], ['up', 'Gaining most'], ['down', 'Losing most']], S.order, v => { set({order: v}); draw(); })),
     h('button', {class: 'btn', type: 'button', onclick: () => saveCsv('benchmark.csv', [['ID', 'Topic', 'Indicator', 'Unit', 'Kind', 'Comparability', 'Proxy for', ...ALL.map(g => NM[g]), ...ALL.map(g => 'Period ' + NM[g]), 'Note'], ...pick().map(x => [x.id, x.dim, x.name, x.unit, x.kind, x.comp, x.proxy, ...ALL.map(g => val(x, g)), ...ALL.map(g => period(x, g)), x.note])])}, 'Download CSV'));
   const pick = () => D.rows.filter(x => (!S.dim || x.dim === S.dim) && (!S.kind || x.kind === S.kind));
-  const tiles = h('div', {class: 'tiles', role: 'group', 'aria-label': 'Head to head'}), body = h('div', {}); add(out, tiles, body);
+  const tiles = h('div', {class: 'tiles', role: 'group', 'aria-label': 'Head to head'}), trend = h('p', {class: 'dirline'}), body = h('div', {}); add(out, tiles, trend, body);
   function draw() {
     tiles.replaceChildren(...RG.filter(g => g !== S.focus).map(g => {
       const keepVs = S.vs; let a = 0, e = 0, b = 0; S.vs = g; for (const x of D.rows) if (scored(x) && x.dim !== CONTEXT && x.comp !== 'Low') { const q = gap(x); if (q.none) continue; q.s > 0 ? a++ : q.s < 0 ? b++ : e++; } S.vs = keepVs; const n = a + b + e;
       return h('button', {class: 'tile', type: 'button', 'aria-pressed': String(g === S.vs), onclick: () => { set({vs: g}); render(); }}, h('span', {class: 'l'}, `${NM[S.focus]} against ${the(g)}`), h('span', {class: 'v'}, `${a} `, h('small', {}, `of ${n} ahead`)), h('span', {class: 'split', 'aria-hidden': 'true'}, a > 0 && h('i', {class: 'a', style: {flex: a}}), e > 0 && h('i', {class: 'e', style: {flex: e}}), b > 0 && h('i', {class: 'b', style: {flex: b}})), h('span', {class: 'l'}, `${e ? e + ' level, ' : ''}${b} behind`)); }));
+    const mv = D.rows.filter(x => x.dim !== CONTEXT).map(moved).filter(Boolean), up = mv.filter(m => m.s > 0).length, dn = mv.filter(m => m.s < 0).length;
+    trend.textContent = mv.length ? `Direction: over about five years ${the(S.focus)} has gained on ${the(S.vs)} on ${up} and lost ground on ${dn} of the ${mv.length} indicators with a consistent series.` : '';
     const cols = [S.focus, ...RG.filter(g => g !== S.focus), 'WLD'], cls = g => 'c' + (g === S.focus ? ' foc' : g === S.vs ? ' vs' : ' oth'), tb = h('tbody', {});
     let rows = pick(), lead = x => { const q = gap(x); return q.none || q.r == null ? null : Math.log(q.r); };
-    if (S.order !== 'topic') { const u = rows.map(x => [x, lead(x)]).filter(q => q[1] != null).sort((p, q) => S.order === 'lead' ? q[1] - p[1] : p[1] - q[1]); rows = u.map(q => q[0]); }
+    if (S.order === 'up' || S.order === 'down') { const d = S.order === 'up' ? 1 : -1; rows = rows.map(x => [x, moved(x)]).filter(q => q[1]).map(q => [q[0], Math.log(q[1].b / q[1].a)]).sort((p, q) => d * (q[1] - p[1])).map(q => q[0]); }
+    else if (S.order !== 'topic') { const u = rows.map(x => [x, lead(x)]).filter(q => q[1] != null).sort((p, q) => S.order === 'lead' ? q[1] - p[1] : p[1] - q[1]); rows = u.map(q => q[0]); }
     let dim = null;
     for (const x of rows) {
       if (S.order === 'topic' && x.dim !== dim) { dim = x.dim; tb.append(h('tr', {class: 'grp'}, h('th', {colspan: 9, scope: 'colgroup'}, dim))); }
-      const q = gap(x), len = q.r ? Math.min(1, Math.abs(Math.log10(q.r))) * 50 : 0, p = period(x, S.focus);
-      tb.append(h('tr', {class: 'it', onclick: () => openRow(x)}, h('th', {scope: 'row'}, h('button', {class: 'nm', type: 'button', onclick: e => { e.stopPropagation(); openRow(x); }}, x.name), x.proxy && [' ', h('span', {class: 'px'}, 'Proxy')], h('small', {}, x.unit + (p ? ' · ' + p : '') + (x.covers === 'EUR' ? ' · Europe, not only the EU' : '') + (x.comp === 'Low' ? ' · weak comparison' : ''))),
+      const m = moved(x), q = gap(x), len = q.r ? Math.min(1, Math.abs(Math.log10(q.r))) * 50 : 0, p = period(x, S.focus);
+      tb.append(h('tr', {class: 'it', onclick: () => openRow(x)}, h('th', {scope: 'row'}, h('button', {class: 'nm', type: 'button', onclick: e => { e.stopPropagation(); openRow(x); }}, x.name), x.proxy && [' ', h('span', {class: 'px'}, 'Proxy')], h('small', {}, x.unit + (p ? ' · ' + p : '') + (x.covers === 'EUR' ? ' · Europe, not only the EU' : x.covers === 'DEU' ? ' · Germany stands for the EU' : '') + (x.comp === 'Low' ? ' · weak comparison' : ''))),
         cols.map(g => { const v = val(x, g), t = g === 'WLD' ? null : share(x, g); return h('td', {class: 'r ' + (g === 'WLD' ? 'c oth wld' : cls(g))}, h('span', {class: 'cell num' + (v == null ? ' none' : '') + (touched(x, g) ? ' ivm' : ''), style: tint(t), title: touched(x, g) ? 'From your interviews' : null}, fmt(v))); }),
-        h('td', {}, h('div', {class: 'gap'}, h('span', {class: 'gb', 'aria-hidden': 'true'}, len > 0 && h('i', {class: q.s > 0 ? 'a' : 'b', style: {width: len + '%'}})), h('span', {class: 't' + (q.none ? ' mut' : '')}, q.t)))));
+        h('td', {}, h('div', {class: 'gap'}, h('span', {class: 'gb', 'aria-hidden': 'true'}, len > 0 && h('i', {class: q.s > 0 ? 'a' : 'b', style: {width: len + '%'}})), h('span', {class: 't' + (q.none ? ' mut' : '')}, q.t, m && h('small', {class: 'mv' + (m.s > 0 ? ' up' : m.s < 0 ? ' dn' : ''), title: `Since ${m.y}`}, m.t))))));
     }
     const head = h('thead', {}, h('tr', {}, h('th', {scope: 'col'}, 'Indicator'), cols.map(g => h('th', {scope: 'col', class: 'r ' + (g === 'WLD' ? 'c oth wld' : cls(g))}, NM[g])), h('th', {scope: 'col'}, `${NM[S.focus]} against ${the(S.vs)}`)));
     body.replaceChildren(rows.length ? h('div', {class: 'tw'}, h('table', {class: 'bm'}, head, tb)) : h('p', {class: 'mut'}, 'No indicator matches this selection.'), PHONE(),
       h('p', {class: 'key'}, h('span', {}, h('span', {class: 'sw'}), 'Darker = closer to the best region'), h('span', {class: 'bars'}, 'Bars: longer = bigger distance, full length = 10 times or more'), IV.data.some(e => e.use) && h('span', {}, h('span', {class: 'dot'}), 'From your interviews')),
-      h('p', {class: 'mut small'}, 'The tiles count only the indicators that are used in the scorecard. Values within 5% count as level. Select an indicator for its sources and history.' + (S.order === 'topic' ? '' : ' Indicators without a fair ratio are left out in this order.')));
+      h('p', {class: 'mut small'}, 'The tiles count only the indicators that are used in the scorecard. Values within 5% count as level. Select an indicator for its sources and history.' + (S.order === 'topic' ? '' : S.order === 'up' || S.order === 'down' ? ' Only indicators with a consistent series over about five years.' : ' Indicators without a fair ratio are left out in this order.')));
   }
   draw();
 }
@@ -348,7 +359,7 @@ drawer.addEventListener('keydown', e => { if (e.key === 'Escape') closeRow(); if
 function openRow(x) {
   back = document.activeElement; const wasOpen = !drawer.hidden, focus = S.focus, foot = 'Source: ', later = h('div', {}, h('p', {class: 'mut'}, 'Loading sources…'));
   const rows = RG.map(g => ({key: g, name: NM[g], v: val(x, g), sub: period(x, g)})).filter(r => r.v != null).sort((a, b) => x.better === 'Lower' ? a.v - b.v : b.v - a.v), same = new Set(rows.map(r => r.sub)).size === 1; if (same) rows.forEach(r => { r.tip = r.sub; r.sub = ''; });
-  const cov = x.covers === 'EUR' ? ' The EU value covers Europe as a whole.' : '', year = same && rows[0] && rows[0].tip ? ', ' + rows[0].tip : '', draw = still => (T, w) => barChart(rows, {focus, unit: x.unit, label: `${x.name}: ` + rows.map(r => `${r.name} ${fmt(r.v)}`).join(', '), still}, T, w);
+  const cov = x.covers === 'EUR' ? ' The EU value covers Europe as a whole.' : x.covers === 'DEU' ? ' The EU value is that of Germany.' : '', year = same && rows[0] && rows[0].tip ? ', ' + rows[0].tip : '', draw = still => (T, w) => barChart(rows, {focus, unit: x.unit, label: `${x.name}: ` + rows.map(r => `${r.name} ${fmt(r.v)}`).join(', '), still}, T, w);
   const wv = val(x, 'WLD'), qs = D.guide.filter(q => (q.rows || '').split('; ').includes(x.id));
   fill(drawer, h('button', {class: 'btn x', type: 'button', 'aria-label': 'Close', onclick: closeRow}, '×'), h('h2', {id: 'dr-h'}, x.name),
     h('p', {class: 'mut'}, x.unit + year + (x.better === 'Lower' ? ' · lower is better' : '') + ' · ' + COMP[x.comp]), x.proxy && h('p', {}, h('b', {}, `Proxy for ${x.proxy}. `), 'No public robotics figure covers the regions fairly, so this broader number stands in for it.'), h('p', {}, x.note), plot(draw(false)), wv != null && h('p', {class: 'mut'}, `World: ${fmt(wv)} ${x.unit}${period(x, 'WLD') ? ' (' + period(x, 'WLD') + ')' : ''}`),
@@ -357,13 +368,18 @@ function openRow(x) {
   if (wasOpen) back = null;
   needObs().then(() => { later.replaceChildren(...[
     x.ratio && [h('h3', {}, 'How it is calculated'), h('p', {}, h('button', {class: 'link', onclick: () => openRow(R(x.ratio[0]))}, R(x.ratio[0]).name), ' divided by ', h('button', {class: 'link', onclick: () => openRow(R(x.ratio[1]))}, R(x.ratio[1]).name.toLowerCase()), x.ratio[2] !== 1 ? `, times ${x.ratio[2]}` : '', '.')],
-    trendIn(x), ivIn(x), qs.length > 0 && [h('h3', {}, 'Ask in interviews'), ...qs.map(q => h('p', {}, q.q, ' ', h('span', {class: 'mut'}, q.who)))],
+    movedIn(x), trendIn(x), ivIn(x), qs.length > 0 && [h('h3', {}, 'Ask in interviews'), ...qs.map(q => h('p', {}, q.q, ' ', h('span', {class: 'mut'}, q.who)))],
     !x.ratio && [h('h3', {}, 'Sources'), sourceList(OBS.rows.filter(r => r[14] === x.id).sort((a, b) => order(OBS.geo[a[2]]) - order(OBS.geo[b[2]])), 20)]].flat(3).filter(Boolean)); plots.forEach(p => drawer.contains(p) && p.redraw()); }).catch(e => later.replaceChildren(h('p', {class: 'msg bad'}, e.message)));
 }
 const order = g => { const i = ['EU27', 'EUR', 'USA', 'CHN', 'JPN', 'KOR', 'GBR', 'WLD'].indexOf(g); return i < 0 ? 99 : i; };
 function srcText(x) { const l = x.ratio ? x.ratio.slice(0, 2) : [x.id]; if (!OBS) return 'see Physical AI benchmark'; return [...new Set(OBS.rows.filter(r => l.includes(r[14])).map(r => PUB(r)[1]))].slice(0, 6).join('; ') + '. Physical AI benchmark, data as of 23 December 2026.' + (RG.some(g => touched(x, g)) ? ' Includes values from interviews.' : ''); }
+function movedIn(x) {
+  if (!x.then) return null; const l = RG.filter(g => x.then.v0[g] != null), m = moved(x);
+  return [h('h3', {}, `${x.then.y0} and ${x.then.y1}`), x.then.unit !== x.unit && h('p', {class: 'mut'}, 'Shown as ' + x.then.unit + ', because totals of different years do not compare well.'), m && h('p', {}, `${NM[S.focus]} against ${the(S.vs)}: ${m.long}`), h('table', {}, h('thead', {}, h('tr', {}, h('th', {scope: 'col'}, 'Region'), h('th', {scope: 'col', class: 'r'}, String(x.then.y0)), h('th', {scope: 'col', class: 'r'}, String(x.then.y1)), h('th', {scope: 'col', class: 'r'}, 'Change'))),
+    h('tbody', {}, l.map(g => { const a = x.then.v0[g], b = x.then.v1[g], pt = /%/.test(x.then.unit); return h('tr', {}, h('th', {scope: 'row'}, NM[g]), h('td', {class: 'r'}, fmt(a)), h('td', {class: 'r'}, fmt(b)), h('td', {class: 'r'}, a > 0 ? (b >= a ? '+' : '\u2212') + (pt ? fmt(Math.abs(b - a)) + ' points' : Math.round(Math.abs(b / a - 1) * 100) + '%') : '')); })))];
+}
 function trendIn(x) {
-  if (!x.ind) return null; const i = OBS.name.get(x.ind), se = seriesOf(i, ''), eu = x.covers === 'EUR' ? 'EUR' : 'EU27', keys = [eu, 'USA', 'CHN', 'JPN', 'KOR', 'GBR'].filter(g => (se[g] || []).length > 2); if (!keys.length) return null;
+  if (!x.ind) return null; const i = OBS.name.get(x.ind), se = seriesOf(i, ''), eu = ['EUR', 'DEU'].includes(x.covers) ? x.covers : 'EU27', keys = [eu, 'USA', 'CHN', 'JPN', 'KOR', 'GBR'].filter(g => (se[g] || []).length > 2); if (!keys.length) return null;
   const l = keys.map(g => ({key: g, name: geoName(g), pts: se[g]}));
   return [h('h3', {}, 'Over time'), h('p', {class: 'mut small'}, OBS.ind[i][4]), l.length > 1 && h('div', {class: 'legend'}, l.map(q => h('span', {class: 'row small'}, h('i', {style: {background: colour(q.key, theme())}}), q.name))), plot((T, w) => lineChart(l, [], {focus: eu, label: x.name + ' over time'}, T, w)), h('p', {}, h('button', {class: 'btn sm', type: 'button', onclick: () => { closeRow(); go({view: 'trends', ind: x.ind, brk: '', mode: ''}); }}, 'Open in Trends'))];
 }
@@ -536,22 +552,73 @@ function vGaps(ctl, out) {
   draw();
 }
 
+/* ------------------------------------------------------------------ view: findings (sentences written from the data by scripts/findings.py) */
+const KIND = {Strong: 'Where the EU is strong', Weak: 'Where it is weak', Changing: 'What is changing', Uncertain: 'What is still uncertain'};
+const SURE = {Firm: 'Good and comparable sources', Likely: 'Own counts or small numbers', Open: 'The data cannot settle it'};
+function vFindings(ctl, out) {
+  add(ctl, h('button', {class: 'btn', type: 'button', onclick: () => print()}, 'Print or save as PDF'));
+  add(out, h('p', {class: 'prose'}, 'The most important results in words. The numbers come from the benchmark; interview values are not included. Select an indicator to see its sources.'),
+    Object.entries(KIND).map(([k, t]) => h('div', {class: 'fd'}, h('h2', {}, t), h('div', {class: 'card2'}, D.findings.filter(f => f.kind === k).map(f => h('article', {}, h('h3', {}, f.head), h('p', {}, f.text),
+      h('p', {class: 'fr'}, h('span', {class: 'px', title: SURE[f.sure]}, f.sure), f.rows.map(id => { const x = D.rows.find(r => r.id === id); return h('button', {class: 'nm', type: 'button', onclick: () => openRow(x)}, x.name); }))))))),
+    h('p', {class: 'mut small prose'}, 'Firm = good and comparable sources. Likely = own counts or small numbers. Open = the data cannot settle it.'));
+}
+
+/* ------------------------------------------------------------------ view: inside the EU */
+let mSort = {c: -1, d: -1};
+function vMembers(ctl, out) {
+  const M = D.members, base = M.cols.findIndex(c => c.kind === 'base'), rel = S.per === '1', cols = M.cols.map((c, i) => ({...c, i})).filter(c => c.kind !== 'base'), val = (r, c) => { const v = r[2 + c.i]; return v == null ? null : rel && c.kind === 'sum' ? v / r[2 + base] : v; };
+  add(ctl, h('div', {class: 'seg', role: 'group', 'aria-label': 'Values'}, [['', 'Totals'], ['1', 'Per million inhabitants']].map(([k, t]) => h('button', {type: 'button', 'aria-pressed': String(S.per === k), onclick: () => { set({per: k}); render(); }}, t))),
+    h('button', {class: 'btn', type: 'button', onclick: () => saveCsv('member-states.csv', [['Code', 'Member state', ...M.cols.map(c => `${c.name} (${c.unit}, ${c.per})`)], ...M.rows])}, 'Download CSV'));
+  const name = r => r[1], rows = [...M.rows].sort((a, b) => { if (mSort.c < 0) return mSort.c === -2 ? mSort.d * name(a).localeCompare(name(b)) : b[2 + base] - a[2 + base]; const c = cols[mSort.c], p = val(a, c), q = val(b, c); if (p == null || q == null) return (p == null) - (q == null); return mSort.d * (p - q); });
+  const th = (i, label, extra) => h('th', {scope: 'col', class: i >= 0 ? 'r' : '', 'aria-sort': mSort.c === i ? (mSort.d > 0 ? 'ascending' : 'descending') : null}, h('button', {type: 'button', onclick: () => { mSort = {c: i, d: mSort.c === i ? -mSort.d : i === -2 ? 1 : -1}; render(); }}, label, mSort.c === i ? (mSort.d > 0 ? ' ↑' : ' ↓') : ''), extra && h('small', {}, extra));
+  const max = cols.map(c => Math.max(...M.rows.map(r => val(r, c) || 0)));
+  add(out, h('div', {class: 'tw'}, h('table', {class: 'ms dir'}, h('thead', {}, h('tr', {}, th(-2, 'Member state'), cols.map((c, i) => th(i, c.name, `${rel && c.kind === 'sum' ? c.unit + ' per million' : c.unit}, ${c.per}`)))),
+    h('tbody', {}, rows.map(r => h('tr', {}, h('th', {scope: 'row'}, name(r)), cols.map((c, i) => { const v = val(r, c); return h('td', {class: 'r c'}, h('span', {class: 'cell num' + (v == null ? ' none' : ''), style: v ? tint(v / max[i]) : null}, fmt(v))); })))))),
+    h('p', {class: 'key'}, h('span', {}, h('span', {class: 'sw'}), 'Darker = closer to the best member state'), h('span', {}, '– = not published separately, not zero')),
+    h('p', {class: 'mut small prose'}, M.note));
+}
+
+/* ------------------------------------------------------------------ view: method (text files with a few simple marks) */
+function inline(t) {
+  const o = []; let i = 0, m; const rx = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g;
+  while ((m = rx.exec(t))) { if (m.index > i) o.push(t.slice(i, m.index)); o.push(m[1] ? h('b', {}, inline(m[1])) : link(m[3], m[2])); i = m.index + m[0].length; } if (i < t.length) o.push(t.slice(i)); return o;
+}
+function textBlocks(src, base) {
+  const L = src.split('\n'), out = []; let i = 0; const cells = l => l.replace(/^\||\|$/g, '').split('|').map(x => x.trim());
+  while (i < L.length) {
+    const l = L[i];
+    if (!l.trim()) { i++; continue; }
+    if (/^---+$/.test(l)) { out.push(h('hr', {})); i++; continue; }
+    const hd = /^(#+) (.*)$/.exec(l); if (hd) { out.push(h('h' + Math.min(4, hd[1].length + base), {}, inline(hd[2]))); i++; continue; }
+    if (l[0] === '|') { const r = []; while (i < L.length && L[i][0] === '|') r.push(cells(L[i++])); const head = r[0], body = r.slice(2); out.push(h('div', {class: 'tw'}, h('table', {class: 'doc'}, h('thead', {}, h('tr', {}, head.map(c => h('th', {scope: 'col'}, inline(c))))), h('tbody', {}, body.map(q => h('tr', {}, q.map((c, j) => h(j ? 'td' : 'th', j ? {} : {scope: 'row'}, inline(c))))))))); continue; }
+    if (l[0] === '>') { const q = []; while (i < L.length && L[i][0] === '>') q.push(L[i++].replace(/^> ?/, '')); out.push(h('blockquote', {}, textBlocks(q.join('\n'), base))); continue; }
+    const li = /^( *)(- |\d+\. )/.exec(l); if (li) { const ord = /\d/.test(li[2]), k = []; while (i < L.length && /^ *(- |\d+\. )/.test(L[i])) k.push(h('li', {}, inline(L[i++].replace(/^ *(- |\d+\. )/, '')))); out.push(h(ord ? 'ol' : 'ul', {}, k)); continue; }
+    const p = [l]; i++; while (i < L.length && L[i].trim() && !/^(#|\||>| *- |\d+\. |---)/.test(L[i])) p.push(L[i++]); out.push(h('p', {}, inline(p.join(' '))));
+  }
+  return out;
+}
+function vMethod(ctl, out) {
+  const l = D.docs, d = l.find(x => x.key === S.doc) || l[0];
+  add(ctl, h('div', {class: 'seg', role: 'group', 'aria-label': 'Document'}, l.map(x => h('button', {type: 'button', 'aria-pressed': String(x === d), onclick: () => { set({doc: x.key}); render(); }}, x.title))), h('button', {class: 'btn', type: 'button', onclick: () => print()}, 'Print or save as PDF'));
+  add(out, h('article', {class: 'prose doc'}, textBlocks(d.text, 1)));
+}
+
 /* ------------------------------------------------------------------ view: about */
 function vAbout(ctl, out) {
   const li = l => h('ul', {}, l.map(t => h('li', {}, t))), n = v => v.toLocaleString('en');
   add(out, h('div', {class: 'prose'}, h('p', {class: 'lede', style: {'margin-top': '1.6rem'}}, `${n(D.counts.obs)} data points on ${D.counts.ind} indicators from about ${n(D.counts.src)} sources, collected in December 2026.`),
     h('div', {class: 'row'}, h('button', {class: 'btn main', type: 'button', onclick: e => download(e.currentTarget, 'workbook', 'EU_Physical_AI_Benchmark.xlsx')}, 'Excel workbook'), h('button', {class: 'btn', type: 'button', onclick: e => download(e.currentTarget, 'csv', 'EU_Physical_AI_Benchmark_csv.zip')}, 'CSV files')),
     h('h2', {}, 'How the score works'), h('p', {}, 'On each indicator the best region gets 100 and the others their share of it. A topic is the weighted average of its indicators, and the overall score is the weighted average of the topics. An indicator needs values for at least three regions. The score rewards size, so look at "Scale" and "Intensity" separately.'),
-    h('p', {}, 'Policy and general economic conditions have no score, because no number compares the regions fairly on robotics. Interview ratings can fill that gap. The score for industry and companies rests on two indicators only, so treat it as a first hint.'),
-    h('h2', {}, 'What a proxy is'), h('p', {}, 'Some robotics numbers do not exist, or not for all regions. There the tool uses a broader number and marks it as a proxy: for example all patents in handling technology instead of robot patents. A proxy points in a direction but does not measure robots, so it counts half. In the scorecard you can leave the proxies out.'),
+    h('p', {}, 'Policy and general economic conditions have no score, because no number compares the regions fairly on robotics. Interview ratings can fill that gap. A score in grey italics rests on one or two indicators only, so treat it as a first hint.'),
+    h('h2', {}, 'What a proxy is'), h('p', {}, 'Some robotics numbers do not exist, or not for all regions. There the tool uses a broader number and marks it as a proxy: for example research spending of the machinery industry instead of that of robot makers. A proxy points in a direction but does not measure robots, so it counts half. In the scorecard you can leave the proxies out.'),
     h('h2', {}, 'How far to trust a number'), li(['A: official statistics, laws and government sources.', 'B: industry associations and research bodies with a stated method, such as the International Federation of Robotics (IFR), OpenAlex or Stanford.', 'C: commercial data providers, consultancies, companies and press.', 'D: seen only in a search result. Confirm before use.']),
-    h('p', {}, D.notes.check), h('h2', {}, 'Read this before you compare'), li(D.notes.compare), h('h2', {}, 'Dates to watch'), li(D.notes.dates),
+    h('p', {}, D.check), h('h2', {}, 'Read this before you compare'), li(D.notes.compare), h('h2', {}, 'Dates to watch'), li(D.notes.dates),
     h('h2', {}, 'Access'), h('p', {}, 'The data and the downloads are encrypted and open only with the passphrase. Lock the page when you have used it on a computer that is not yours. Interview entries stay in this browser until you remove them under Interviews.'),
     h('p', {}, h('button', {class: 'btn', type: 'button', onclick: async () => { await forget(); location.reload(); }}, 'Lock the page on this device'))));
 }
 
 /* ------------------------------------------------------------------ frame */
-const DRAW = {benchmark: vBenchmark, scorecard: vScorecard, trends: vTrends, directory: vDirectory, interviews: vInterviews, about: vAbout}, NEED = {trends: needObs, directory: needDir};
+const DRAW = {benchmark: vBenchmark, findings: vFindings, scorecard: vScorecard, trends: vTrends, members: vMembers, directory: vDirectory, interviews: vInterviews, method: vMethod, about: vAbout}, NEED = {trends: needObs, directory: needDir};
 let turn = 0;
 async function render() {
   const me = ++turn, ctl = $('#controls'), out = $('#view'); hideTip();
