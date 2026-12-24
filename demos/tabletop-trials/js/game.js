@@ -7,9 +7,11 @@ import { clamp, rng } from './util.js';
 import { flagURL } from './flags.js';
 import { Ceremony } from './director.js';
 import { buzz } from './haptics.js';
+import { loadModels } from './models.js';
 
 const STEP = 1 / 120;
 const EVENT_MUSIC = 0.45;   // the music during an event, relative to the menus: in the background
+const songOf = (def) => (def.season === 'Winter' ? 'winter' : 'summer');
 
 export class Game {
   constructor(R, stick, sound, hud) {
@@ -34,10 +36,12 @@ export class Game {
     this.competitors = list.map((c, i) => ({ ...c, index: i, human: c === me, flag: flagURL(c.code, 72) }));
     this.kit = makeKit({ scene: this.R.scene, quality: this.R.quality, seed });
     this.sound.setScene?.(def.id);
+    if (!def.quiet) this.sound.prepare?.(songOf(def));
+    await loadModels('figurine', 'hats', 'crowd', 'gear', ...(def.models || []));
     this.ev = def.create(this.makeContext({ lv, seed, attract, easy }));
     await this.ev.build();
     if (attract) { this.state = 'attract'; this.ev.phase = 'attract'; } else { this.state = 'ready'; this.ev.reset(); }
-    this.frame(0);
+    this.frame(0, 0, false);   // not drawn yet: that would compile the shaders one by one, R.warmUp() does them together
   }
 
   // another go in the same room, straight away
@@ -76,7 +80,8 @@ export class Game {
 
   start() {
     if (this.def.quiet) this.sound.stopMusic?.(0.3);      // the event makes its own music
-    else this.sound.playMusic?.(this.def.season === 'Winter' ? 'winter' : 'summer', EVENT_MUSIC);
+    else this.sound.playMusic?.(songOf(this.def), EVENT_MUSIC);
+    this.sound.hold?.(false);
     this.stick.enable(true);
     this.stick.range = 60;
     this.hud.begin(this.competitors);
@@ -95,13 +100,13 @@ export class Game {
 
   // the closing ceremony, at the best spot in the room of the last event; resolves when tapped away
   ceremony(medallists, title, sub) {
+    this.sound.stopMusic?.(0.4); this.sound.podium?.();
     const spot = this.ev?.ceremonySpot?.();
     if (!spot || !medallists.length) return Promise.resolve();
     this.hud.visible(false);
     this.director = new Ceremony(this.kit, this.R, spot, medallists);
     this.caption(title, sub);
     this.stick.enable(true);
-    this.sound.stopMusic?.(0.4); this.sound.fanfare?.();
     this.ceremonyT = 0;
     return new Promise((resolve) => { this.ceremonyEnd = () => { this.ceremonyEnd = null; this.stick.enable(false); this.caption(null); resolve(); }; });
   }
@@ -109,7 +114,7 @@ export class Game {
   get pace() { return this.speed * (1 - 0.85 * this.wake); }
   pause(on) {
     if (this.state !== 'running') return false;
-    this.paused = on;
+    this.paused = on; this.sound.hold?.(on);
     if (on && this.track) this.track.pauses++;
     if (!on) this.wake = 1;                       // time picks up speed again after a pause, over a second
     this.stick.enable(!on);
@@ -137,13 +142,13 @@ export class Game {
   }
 
   // dt: game seconds (slower in slow motion), real: real seconds
-  frame(dt, real = dt) {
+  frame(dt, real = dt, draw = true) {
     if (!this.ev) return;
     this.ev.frame(dt, real);
     if (this.paused) this.sound.silenceLoops();
     this.R.shake = clamp((this.R.shake || 0) * Math.exp(-7 * real), 0, 6);
     if (this.director) { this.R.shake = 0; this.R.camera.fov = 30; this.R.camera.updateProjectionMatrix(); this.director.apply(this.R, dt); }
-    this.R.render();
+    if (draw) this.R.render();
   }
 
   // tests: advance the simulation by `sec` seconds; `each(t)` runs before every step. With `frames` the picture

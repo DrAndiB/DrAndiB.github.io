@@ -30,9 +30,8 @@ class Curling extends TableStage {
     this.lay(LAID[0]);
   }
   addCap(p, x, z) {
-    const mesh = new THREE.Mesh(this.capGeo, p.mats);
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.position.set(x, 0, z);
-    this.ctx.kit.group.add(mesh);
+    const mesh = this.capMesh(p);
+    mesh.position.set(x, 0, z);
     const s = { p, mesh, x, z, vx: 0, vz: 0, spin: this.r() * 6, w: 0, live: true, gone: null, pts: 0, thrown: false };
     this.caps.push(s);
     return s;
@@ -85,7 +84,7 @@ class Curling extends TableStage {
 
   update(dt) {
     this.t += dt;
-    const { stick, hud, sound, buzz } = this.ctx, evs = this.ctx.presses(), s = this.cur;
+    const { stick, sound } = this.ctx, evs = this.ctx.presses(), s = this.cur;
     if (this.phase === 'aim') {
       for (const e of evs) if (e.k === 'down') { this.ready = true; this.kp = 0; }
       if (stick.down && this.ready) {
@@ -138,6 +137,7 @@ class Curling extends TableStage {
     if (moving) this.swept += e * dt;
     this.sweepA = damp(this.sweepA, moving ? e : 0, 12, dt); this.side = damp(this.side, side, 10, dt);
     this.ctx.sound.setLoop('hiss', moving ? 0.05 + this.sweepA * 0.28 : 0, 1800 + 900 * this.sweepA);
+    if (s.live && moving) this.ctx.sound.setLoop('hiss', clamp(Math.hypot(s.vx, s.vz) / 130, 0.05, 0.4)); this.ctx.sound.setLoop('brush', this.sweepA);
   }
   slow(s, dt, e, side) {
     const v = Math.hypot(s.vx, s.vz), nv = v - DECEL * (1 - SWEEP * e) * dt;
@@ -152,7 +152,7 @@ class Curling extends TableStage {
       const mine = s === this.cur && !this.hits;
       this.slow(s, dt, mine ? this.sweepA : 0, mine ? this.side : 0);
       s.x += s.vx * dt; s.z += s.vz * dt; s.spin += s.w * dt; s.w *= Math.exp(-0.6 * dt);
-      if (Math.abs(s.z) > SIDE + 0.6 || s.x > BACK + 1.5) { s.live = false; s.gone = 0; sound.pop(); if (!s.p.me) this.knock(s); }
+      if (Math.abs(s.z) > SIDE + 0.6 || s.x > BACK + 1.5) { s.live = false; s.gone = 0; sound.play('cap', { rate: 0.8, v: 0.8 }) || sound.pop(); if (!s.p.me) this.knock(s); }
     }
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1e-3;
@@ -162,7 +162,7 @@ class Curling extends TableStage {
       if (rv <= 0) continue;
       const k = (rv * (1 + BOUNCE)) / 2;
       a.vx -= k * nx; a.vz -= k * nz; b.vx += k * nx; b.vz += k * nz; a.w = -a.w + rv * 0.05; b.w += rv * 0.08;
-      sound.clack((a.z + b.z) / 60); if (rv > 8) sound.slam(rv > 25);
+      sound.clack((a.z + b.z) / 60, 'cap', clamp(0.35 + rv / 30, 0, 1.3)); if (rv > 25) sound.thump(0.4);
       buzz(rv > 14 ? 'good' : 'tick'); this.shake(clamp(rv / 40, 0.1, 0.8));
       if (!this.hits && rv > 10) this.ctx.slow(0.45, 0.35);
       this.hits++;
@@ -177,7 +177,7 @@ class Curling extends TableStage {
     if (s.live && s.x < TEE - 34) { s.live = false; s.gone = 0; }
     for (const c of this.caps) if (!c.p.me && c.live && this.before.get(c) && !pointsAt(c)) this.knock(c);
     this.count();
-    this.to('settled'); sound.setLoop('hiss', 0); hud.hint('');
+    this.to('settled'); sound.setLoop('hiss', 0); sound.setLoop('brush', 0); hud.hint('');
     const gain = this.score - was, old = this.place, place = this.chase(this.score);
     hud.num(`${this.score}`, 'points'); if (gain > 0) hud.bump();
     const own = s.pts;
@@ -204,7 +204,7 @@ class Curling extends TableStage {
     for (const c of this.caps) {
       if (c.gone != null) c.gone = Math.min(1, c.gone + dt * 2.2);
       const g = c.gone || 0;
-      c.mesh.position.set(c.x + (g ? Math.sign(c.vx) * g * 2 : 0), g ? -g * 1.4 : 0, c.z); c.mesh.rotation.set(g * 1.4, c.spin, 0); c.mesh.visible = g < 1;
+      c.mesh.position.set(c.x + (g ? Math.sign(c.vx) * g * 2 : 0), g ? -g * 1.4 : 0, c.z); c.mesh.rotation.set(g * 1.4, c.spin, 0); c.mesh.visible = g < 1 && !this.podiumUp;
       if (g) c.mesh.scale.setScalar(1 - g * 0.6);
     }
     // the aim: dots to where it would stop, fewer of them in the higher rounds
@@ -291,6 +291,7 @@ export default {
   id: 'curling', name: 'Curling', season: 'Winter', better: 'higher',
   how: [{ g: 'pull', text: '<b>Pull back</b> and let go. Knock the others’ caps away!' }, { g: 'rub', text: '<b>Rub</b> to carry the cap further, on one side to bend it.' }],
   goal: 'Five caps, every one on the target counts',
+  models: ['kitchen', 'home', 'garage'],
   loading: 'Polishing the kitchen table…',
   create: (ctx) => new Curling(ctx),
 };

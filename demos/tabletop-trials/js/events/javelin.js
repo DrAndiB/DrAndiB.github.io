@@ -21,14 +21,10 @@ class Javelin extends RugStage {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.62, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), DOTS);
     this.dots.frustumCulled = false; this.dots.visible = false; K.group.add(this.dots);
     // balloons: a drop shape with a knot, each on a thread
-    const body = K.merge([
-      { geo: new THREE.SphereGeometry(4.6, 24, 18).scale(1, 1.14, 1), color: 0xffffff },
-      { geo: new THREE.ConeGeometry(0.8, 1.2, 10), color: 0xffffff, pos: [0, -5.6, 0] },
-    ]);
     const thread = new THREE.MeshBasicMaterial({ color: 0xf7f2e8, transparent: true, opacity: 0.7 });
     this.balloons = [0xe8402f, 0xffc21a, 0x3d8be0].map((c) => {
       const g = new THREE.Group();
-      const b = new THREE.Mesh(body, K.phys({ color: c, roughness: 0.18, clearcoat: 0.8 })); b.castShadow = true; g.add(b);
+      K.M.place('gear/balloon', 0, 0, 0, { parent: g, color: c });
       const s = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 4).translate(0, -0.5, 0), thread); s.position.y = -6; g.add(s);
       K.group.add(g);
       return { g, s, x: 0, y: 0, up: true, col: c, ph: this.r() * 6 };
@@ -63,7 +59,7 @@ class Javelin extends RugStage {
     const { hud } = this.ctx;
     this.to('run');
     hud.num('', '');
-    hud.tries(Array.from({ length: THROWS }, (_, k) => ({ s: k < this.n ? 'done' : k === this.n ? 'now' : '', text: k < this.n ? (this.marks[k] == null ? '✕' : this.marks[k].toFixed(0)) : '' })));
+    hud.tries(Array.from({ length: THROWS }, (_, k) => ({ s: k < this.n ? (this.marks[k] == null ? 'miss' : 'done') : k === this.n ? 'now' : '', text: k < this.n ? (this.marks[k] == null ? '✕' : this.marks[k].toFixed(0)) : '' })));
     hud.hint('slidev', 'Hold, slide up and down to aim');
   }
 
@@ -75,7 +71,7 @@ class Javelin extends RugStage {
     if (this.phase === 'run') {
       this.v = lerp(VRUN[0], VRUN[1], clamp((this.x - RUN_X) / -RUN_X, 0, 1));
       this.x += this.v * dt;
-      const st = Math.floor(this.x / 5.7); if (st !== this.st) { this.st = st; sound.step(0.9); }
+      const st = Math.floor(this.x / 5.7); if (st !== this.st) { this.st = st; sound.step(0.9, 0, 'soft'); }
       for (const e of evs) {
         if (e.k === 'down' && !this.held) { this.held = true; this.a0 = this.angle; hud.hint('release', 'Let go just before the red line'); }
         if (e.k === 'up' && this.held && !e.more) { this.throw(); return; }
@@ -139,13 +135,13 @@ class Javelin extends RugStage {
       const m = Math.max(0, Math.round(((p.x + Math.cos(p.pitch) * 6) * M_PER_UNIT + p.pops * POP) * 10) / 10);
       this.marks.push(m); this.last = m; this.jot(`throw: ${this.thrown}, ${p.pops} balloons, ${m} m`);
       const better = this.best == null || m > this.best; if (better) this.best = m;
-      sound.thump(0.8); this.shake(0.7);
+      sound.land('dart'); this.shake(0.7);
       this.particles.emit(p.x + 5, RUG_Y, 0, { n: 14, spread: 7, up: 9, color: 0xc98a70, size: 0.9, life: 0.5, grav: 30 });
       this.to('landed');
       hud.num(`${m.toFixed(1)} m`, better ? 'your best' : `best ${this.best.toFixed(1)} m`); hud.bump();
       const was = this.place, place = this.chase(this.best);
       if (place === 0 && was !== 0) hud.say('In the lead!', 'gold', { big: true, dur: 1.1 }); else if (better) hud.say(['Super!', 'Far!', 'Lovely!'][this.n % 3], 'green', { dur: 0.9 });
-      hud.tries(Array.from({ length: THROWS }, (_, i) => ({ s: i <= this.n ? 'done' : '', text: i <= this.n ? (this.marks[i] == null ? '✕' : this.marks[i].toFixed(0)) : '' })));
+      hud.tries(Array.from({ length: THROWS }, (_, i) => ({ s: i <= this.n ? (this.marks[i] == null ? 'miss' : 'done') : '', text: i <= this.n ? (this.marks[i] == null ? '✕' : this.marks[i].toFixed(0)) : '' })));
       if (better) { this.me.flag.visible = true; this.me.flag.position.set(m / M_PER_UNIT, RUG_Y, 0.8); }
     }
   }
@@ -229,6 +225,7 @@ export default {
   id: 'javelin', name: 'Javelin', season: 'Summer', better: 'higher',
   how: [{ g: 'slidev', text: '<b>Hold</b> and slide to aim. Balloons give extra metres.' }, { g: 'release', text: '<b>Let go</b> just before the red line.' }],
   goal: 'Three throws, the longest counts',
+  models: ['living', 'garage'],
   loading: 'Sharpening the pencils…',
   create: (ctx) => new Javelin(ctx),
 };

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#fff4dc">
+<title>Tabletop Trials: before and after</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face { font-family: "Lilita One"; src: url(../tabletop-trials/fonts/lilita-one-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Rubik"; src: url(../tabletop-trials/fonts/rubik-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Rubik"; src: url(../tabletop-trials/fonts/rubik-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root { --ink: #1f1a17; --ink-2: #5a4f46; --cream: #fff4dc; --paper: #fffaf0; --yellow: #ffc93c; --blue: #2f6fe0; color-scheme: light; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { scroll-padding-top: 12px; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 500 16px/1.45 Rubik, system-ui, sans-serif; padding-bottom: 104px; }
+main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 0; }
+h1, h2 { font-family: "Lilita One", "Arial Rounded MT Bold", sans-serif; font-weight: 400; line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: 34px; } h2 { font-size: 25px; }
+.lead { max-width: 62ch; color: var(--ink-2); margin: 10px 0 0; }
+.lead a { color: var(--ink); font-weight: 700; }
+section { margin-top: 36px; }
+.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; max-width: 640px; }
+.pic { position: relative; padding: 0; border: 3px solid var(--ink); border-radius: 18px; overflow: hidden; background: #d9cdb4; aspect-ratio: 412 / 892; cursor: pointer; display: block; width: 100%; }
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+body.old .pic img.new, body.new .pic img.old { visibility: hidden; }
+.snds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.snd { font: 700 15px/1 Rubik, sans-serif; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; min-height: 44px; padding: 0 16px 0 12px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.snd::before { content: ""; width: 0; height: 0; border-left: 10px solid var(--ink); border-top: 7px solid transparent; border-bottom: 7px solid transparent; }
+.snd.on { background: var(--yellow); }
+.snd.on::before { width: 10px; height: 12px; border: 0; background: var(--ink); }
+.snd small { font-weight: 500; color: var(--ink-2); }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; pointer-events: none; background: linear-gradient(transparent, var(--cream) 45%); }
+.sw { pointer-events: auto; display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 380px); border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); padding: 4px; }
+.sw button { font: 400 20px/1 "Lilita One", sans-serif; color: var(--ink); min-height: 46px; border: 0; border-radius: 999px; background: none; cursor: pointer; }
+body.old .sw [data-v=old], body.new .sw [data-v=new] { background: var(--ink); color: var(--cream); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+@media (min-width: 860px) { .ev { display: grid; grid-template-columns: 560px 1fr; column-gap: 28px; } .ev h2 { grid-column: 2; align-self: end; } .ev .pics { grid-column: 1; grid-row: 1 / 3; margin: 0; } .ev .snds { grid-column: 2; align-content: start; } }
+</style>
+</head>
+<body class="new">
+<main>
+  <h1>Tabletop Trials: before and after</h1>
+  <p class="lead">The switch at the bottom changes every picture and every sound between the version before the visual and sound
+    work and the one after it. Tapping a picture does the same. A sound that is playing carries on in the other version.</p>
+  <p class="lead">The game itself: <a href="../tabletop-trials/">play the new version</a></p>
+  <section id="general"><h2>Music and sounds everywhere</h2><div class="snds"></div></section>
+</main>
+<div class="bar"><div class="sw" role="group" aria-label="Version"><button data-v="old" aria-pressed="false">Before</button><button data-v="new" aria-pressed="true">After</button></div></div>
+<script type="module">
+const GENERAL = [['menu_music', 'Title music'], ['music_in_an_event_summer', 'Summer events'], ['music_in_an_event_winter', 'Winter events'], ['win_jingle', 'You win'], ['podium', 'Podium'], ['hit_perfect', 'Perfect hit'], ['miss', 'Miss'], ['climb', 'Into the lead'], ['whistle_GO', 'Whistle'], ['slam', 'Chocolate coin']];
+const EVENTS = [
+  ['sprint', 'Sprint', [['galop_1_step', 'One step of the galop'], ['step_wood', 'Footstep'], ['room_sprint', 'The room']]],
+  ['hurdles', 'Hurdles', [['hurdle_crash', 'Into the hurdle'], ['domino', 'Dominoes fall']]],
+  ['swimming', 'Swimming', [['splash_small', 'Diving in'], ['swim', 'Water'], ['room_swimming', 'The bathroom']]],
+  ['diving', 'Diving', [['twang', 'Ruler'], ['splash_big', 'Splash'], ['room_diving', 'The bedroom']]],
+  ['javelin', 'Javelin', [['whoosh', 'The throw'], ['pop_balloon', 'Balloon'], ['javelin_lands', 'Landing'], ['room_javelin', 'The living room']]],
+  ['polevault', 'Pole vault', [['pillow', 'Pillow'], ['room_polevault', 'The playroom']]],
+  ['skijump', 'Ski jump', [['ski_jump_run', 'In-run'], ['ski_jump_flight', 'In the wind'], ['snow_landing', 'Landing'], ['room_skijump', 'The room']]],
+  ['speedskating', 'Speed skating', [['skates', 'Gliding'], ['skate_push', 'Push'], ['room_speedskating', 'The kitchen at night']]],
+  ['curling', 'Curling', [['cap_slides', 'The cap slides'], ['cap_brush', 'With rubbing'], ['cap_hit', 'Cap on cap'], ['room_curling', 'The kitchen']]],
+  ['bobsled', 'Bobsled', [['bobsled', 'The run'], ['tumble', 'Into a toy'], ['room_bobsled', 'The attic']]],
+  ['halfpipe', 'Halfpipe', [['halfpipe', 'The board'], ['room_halfpipe', 'The garage']]],
+  ['biathlon', 'Biathlon', [['biathlon_ski', 'Skiing'], ['cork_gun', 'Shot'], ['room_biathlon', 'The fireside']]],
+];
+const ONLY_NEW = ['swim'];
+const main = document.querySelector('main'), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let v = 'new', ctx = null, cur = null;
+const bufs = new Map();
+
+function set(to) {
+  v = to; document.body.className = v;
+  for (const b of document.querySelectorAll('.sw button')) b.setAttribute('aria-pressed', b.dataset.v === v);
+  if (cur) { const t = ctx.currentTime; for (const k of ['old', 'new']) cur.g[k].gain.setTargetAtTime(k === v ? 1 : 0, t, 0.015); }
+}
+function stop() { if (!cur) return; const c = cur; cur = null; c.btn.classList.remove('on'); for (const s of c.src) { s.onended = null; try { s.stop(); } catch (e) { /* not started */ } } }
+async function clip(name, k) {
+  const key = `${name}_${k}`;
+  if (!bufs.has(key)) bufs.set(key, fetch(`snd/${key}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b)).catch(() => { bufs.delete(key); return null; }));
+  return bufs.get(key);
+}
+// both versions run together and only one is heard, so the switch stays in step
+async function play(name, btn) {
+  ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume();
+  const again = cur?.btn === btn; stop(); if (again) return;
+  btn.classList.add('on');
+  const me = (cur = { btn, src: [], g: { old: ctx.createGain(), new: ctx.createGain() } });
+  const [a, b] = await Promise.all([ONLY_NEW.includes(name) ? null : clip(name, 'old'), clip(name, 'new')]);
+  if (cur !== me) return;
+  const t = ctx.currentTime + 0.05; let left = 0;
+  for (const [k, buf] of [['old', a], ['new', b]]) {
+    me.g[k].gain.value = k === v ? 1 : 0; me.g[k].connect(ctx.destination);
+    if (!buf) continue;
+    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(me.g[k]); s.start(t); me.src.push(s); left++;
+    s.onended = () => { if (--left === 0 && cur === me) stop(); };
+  }
+  if (!left) stop();
+}
+const sounds = (list) => list.map(([name, text]) => { const b = el('button', { className: 'snd', type: 'button' }, text); if (ONLY_NEW.includes(name)) b.append(el('small', {}, 'new')); b.onclick = () => play(name, b); return b; });
+
+document.querySelector('#general .snds').append(...sounds(GENERAL));
+for (const [id, title, list] of EVENTS) {
+  const pics = [0, 1].map((n) => { const b = el('button', { className: 'pic', type: 'button', ariaLabel: `${title}: switch between before and after` }, ...['old', 'new'].map((k) => el('img', { className: k, loading: 'lazy', decoding: 'async', src: `img/${id}_${n}_${k}.webp`, alt: '' }))); b.onclick = () => set(v === 'new' ? 'old' : 'new'); return b; });
+  main.append(el('section', { className: 'ev' }, el('h2', {}, title), el('div', { className: 'pics' }, ...pics), el('div', { className: 'snds' }, ...sounds(list))));
+}
+for (const b of document.querySelectorAll('.sw button')) b.onclick = () => set(b.dataset.v);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+</script>
+</body>
+</html>

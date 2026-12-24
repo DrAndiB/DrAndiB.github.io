@@ -24,12 +24,7 @@ class Bobsled extends AtticStage {
     const tex = K.TX.toTexture(c, { wrap: false });
     this.stripMat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffa800, emissiveMap: tex, emissiveIntensity: 0.55, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 });
     // toys: a brick with studs, a marble, a cotton reel
-    const brick = K.merge([{ geo: new K.RoundedBoxGeometry(2.6, 1.7, 3.6, 2, 0.15), color: 0xffffff, pos: [0, 0.85, 0] }, ...[-0.85, 0.85].map((z) => ({ geo: new THREE.CylinderGeometry(0.62, 0.62, 0.45, 14), color: 0xffffff, pos: [0, 1.9, z] }))]);
-    const reel = K.merge([{ geo: new THREE.CylinderGeometry(1.5, 1.5, 0.45, 20), color: 0xe9d3a8, pos: [0, 0.22, 0] }, { geo: new THREE.CylinderGeometry(1.5, 1.5, 0.45, 20), color: 0xe9d3a8, pos: [0, 2.6, 0] }, { geo: new THREE.CylinderGeometry(1.15, 1.15, 2.2, 20), color: 0xffffff, pos: [0, 1.4, 0] }]);
-    const ball = new THREE.SphereGeometry(1.5, 22, 16).translate(0, 1.5, 0);
-    this.toyGeo = [brick, reel, ball];
-    this.toyMat = COL.map((col) => new THREE.MeshPhysicalMaterial({ color: col, vertexColors: true, roughness: 0.3, clearcoat: 0.6 }));
-    this.ballMat = COL.map((col) => new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.1, clearcoat: 1 }));
+    this.toys = ['gear/toybrick', 'gear/reel', 'gear/marble'];
     this.items = [];
     this.f = {};
     this.sl = this.fresh(); this.gs = null;
@@ -61,7 +56,7 @@ class Bobsled extends AtticStage {
   }
   lay() {
     const G0 = this.ctx.kit.group;
-    for (const it of this.items) { it.mesh.removeFromParent(); if (it.strip) it.mesh.geometry.dispose(); }
+    for (const it of this.items) { it.mesh.removeFromParent(); if (it.strip) it.mesh.geometry.dispose(); else it.mesh.dispose(); }
     this.items = [];
     const end = this.track.finishS - 24, gap = this.at([36, 33, 30, 28]), swing = this.at([0.6, 0.78, 0.92, 1]), toys = this.at([0.35, 0.55, 0.75, 0.9]);
     let o = 0, k = 0;
@@ -82,9 +77,8 @@ class Bobsled extends AtticStage {
     this.items.sort((a, b) => a.s - b.s);
   }
   toy(s, phi) {
-    const k = Math.floor(this.r() * 3), col = Math.floor(this.r() * 4), mesh = new THREE.Mesh(this.toyGeo[k], k === 2 ? this.ballMat[col] : this.toyMat[col]);
-    mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.matrix.copy(this.sledPlace({ s, phi }, this.f, 0.1)); mesh.matrixWorldNeedsUpdate = true;
-    this.ctx.kit.group.add(mesh);
+    const k = Math.floor(this.r() * 3), col = Math.floor(this.r() * 4), mesh = this.ctx.kit.M.place(this.toys[k], 0, 0, 0, { color: COL[col] });
+    mesh.matrixAutoUpdate = false; mesh.matrix.copy(this.sledPlace({ s, phi }, this.f, 0.1)); mesh.matrixWorldNeedsUpdate = true;
     this.items.push({ strip: false, s, phi, mesh, state: 0, col: COL[col] });
   }
 
@@ -95,8 +89,8 @@ class Bobsled extends AtticStage {
     // the best rival comes along as a see-through sled
     this.ghost = this.crews.filter((c) => !c.me).sort((a, b) => a.c.value - b.c.value)[0];
     if (!this.gs) {
-      this.gs = this.buildSled(this.ctx.kit, this.ghost.c); this.ctx.kit.group.add(this.gs);
-      const m = this.gs.children[0]; m.material.transparent = true; m.material.opacity = 0.42; m.material.depthWrite = false; m.material.vertexColors = false; m.material.color.set(0x8fd4ff); m.material.emissive.set(0x2a5f80); m.castShadow = false;
+      this.gs = this.buildSled(this.ctx.kit, { paint: { shirt: 0xffffff } }); this.ctx.kit.group.add(this.gs);
+      const m = this.gs.children[0]; m.material = new THREE.MeshStandardMaterial({ color: 0x8fd4ff, emissive: 0x2a5f80, roughness: 0.4, transparent: true, opacity: 0.42, depthWrite: false }); m.castShadow = false;
     }
     this.gphi = 0;
     this.cut();
@@ -113,15 +107,15 @@ class Bobsled extends AtticStage {
     }
     if (this.phase === 'push') {
       sl.v = damp(sl.v, VRUN + 8, 1.4, dt); sl.s += sl.v * dt;
-      if (sl.s > PUSH - 9 && !sl.inside) { sl.inside = true; sound.boing(0.5); }
+      if (sl.s > PUSH - 9 && !sl.inside) { sl.inside = true; sound.clack(0, 'tumble', 0.6); }
       if (sl.s >= PUSH) { this.to('run'); stick.anchor(); sound.whoosh(0.8); buzz('go'); }
     } else if (this.phase === 'run') {
-      const steer = stick.steer(), s0 = sl.s;
+      const steer = stick.steer();
       this.steerS = damp(this.steerS || 0, steer, 12, dt);
       stepSled(this.track, sl, dt, steer);
       sl.spin = damp(sl.spin, 0, 3.2, dt);
       while (this.next < this.items.length && this.items[this.next].s < sl.s + (this.items[this.next].strip ? 0 : 3)) this.meet(this.items[this.next++]);
-      if (sl.scrape) { this.scraped += dt; this.scr = (this.scr || 0) - dt; if (this.scr <= 0) { this.scr = 0.18; sound.clack(Math.sign(sl.phi) * 0.5); buzz('tick'); this.shake(0.3); this.streak = 0; } }
+      if (sl.scrape) { this.scraped += dt; this.scr = (this.scr || 0) - dt; if (this.scr <= 0) { this.scr = 0.18; sound.clack(Math.sign(sl.phi) * 0.5, 'card', 0.8); buzz('tick'); this.shake(0.3); this.streak = 0; } }
       const t = now - this.startT;
       if (this.splitN < this.splitS.length && sl.s >= this.splitS[this.splitN]) {
         const d = t - (sl.s - this.splitS[this.splitN]) / (sl.v + sl.boost) - this.rivalWhen(this.ghost.c.value, this.splitS[this.splitN]); this.splitN++;
@@ -154,7 +148,7 @@ class Bobsled extends AtticStage {
     } else if (d < TOY * (this.ctx.easy ? 0.75 : 1)) {
       it.state = 1; this.hitN++; sl.v *= RUN.hit; sl.boost *= 0.3; sl.spin = (sl.phi > it.phi ? 1 : -1) * 1.1;
       it.fly = { t: 0, m: it.mesh.matrix.clone(), side: sl.phi > it.phi ? -1 : 1 };
-      this.miss('Ouch!', { dur: 0.6, shake: 1 }); sound.slam(true);
+      this.miss('Ouch!', { dur: 0.6, shake: 1 }); sound.clack(0); sound.thump(1);
       this.particles.emit(this.tmp.b.x, this.tmp.b.y + 1, this.tmp.b.z, { n: 16, spread: 16, up: 12, color: it.col, size: 0.8, life: 0.6, grav: 30 });
     }
   }
@@ -246,6 +240,7 @@ export default {
   id: 'bobsled', name: 'Bobsled', season: 'Winter', better: 'lower',
   how: [{ g: 'slide', text: '<b>Slide</b> to steer. Gold strips give a push, one after the other.' }],
   goal: 'One run, mind the toys and the rim',
+  models: ['attic', 'toys'],
   loading: 'Icing the poster tubes…',
   create: (ctx) => new Bobsled(ctx),
 };
