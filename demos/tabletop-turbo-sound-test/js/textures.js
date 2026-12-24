@@ -311,18 +311,11 @@ export function brushedMetalTextures({ size = 256, seed = 13, horizontal = true 
   return { roughnessMap: toTexture(rough, { srgb: false }), normalMap: toTexture(normalFromHeight(h, size, size, 0.6), { srgb: false }) };
 }
 
-// Soft radial blob used for contact shadows (white centre, transparent edge; used as alphaMap).
+// Soft round spot for contact shadows and glows: white centre, black edge. For alphaMap, which reads the green channel, not alpha.
 let blobTex = null;
 export function blobShadowTexture() {
   if (blobTex) return blobTex;
-  const s = 128;
-  const c = makeCanvas(s);
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.75)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+  const c = paint(128, 128, (x, y, u, v, o) => { const d = Math.min(1, Math.max(0, (Math.hypot(u - 0.5, v - 0.5) * 2 - 0.35) / 0.62)); o[0] = o[1] = o[2] = 255 * (1 - d * d * (3 - 2 * d)); });
   blobTex = toTexture(c, { srgb: false, wrap: false });
   return blobTex;
 }
@@ -332,4 +325,34 @@ export function labelTexture(w, h, draw, opts = {}) {
   const c = makeCanvas(w, h);
   draw(c.getContext('2d'), w, h);
   return toTexture(c, { wrap: false, ...opts });
+}
+
+// ---- cut stone
+const clampN = (v, a, b) => (v < a ? a : v > b ? b : v), mixN = (a, b, t) => a + (b - a) * t;
+// smooth sample of a tileable field of 256 x 256
+const bil256 = (f, x, y) => {
+  x = ((x % 256) + 256) % 256; y = ((y % 256) + 256) % 256;
+  const x0 = x | 0, y0 = y | 0, x1 = (x0 + 1) & 255, y1 = (y0 + 1) & 255, fx = x - x0, fy = y - y0;
+  return (f[y0 * 256 + x0] * (1 - fx) + f[y0 * 256 + x1] * fx) * (1 - fy) + (f[y1 * 256 + x0] * (1 - fx) + f[y1 * 256 + x1] * fx) * fy;
+};
+// cut blocks in courses (for the modelled version): worn edges, chisel marks, sand in the joints
+export function dressedStone(w, h, rows, seed, { NF, NF2, rng: q, base, joint, len = [1.1, 2.2], bev = 7, chisel = 0.05, vary = 0.12, line = 2 }) {
+  const rh = h / rows, map = makeCanvas(w, h), g = map.getContext('2d'), img = g.createImageData(w, h), d = img.data, hf = new Float32Array(w * h);
+  const L0 = new Float32Array(w), R0 = new Float32Array(w), B0 = new Int16Array(w);
+  for (let j = 0; j < rows; j++) {
+    const cuts = [], off = q() * w; let x = 0;
+    while (x < w) { let l = rh * mixN(len[0], len[1], q()); if (w - x - l < rh * len[0]) l = w - x; cuts.push([x, x + l, 1 + (q() - 0.5) * 2 * vary, q() * Math.PI, q()]); x += l; }
+    cuts.forEach(([a, b], k) => { for (let i = Math.ceil(a); i < b; i++) { L0[i] = a; R0[i] = b; B0[i] = k; } });
+    for (let yy = 0; yy < rh; yy++) for (let i = 0; i < w; i++) {
+      const y = Math.round(j * rh) + yy; if (y >= h) continue;
+      const n1 = bil256(NF, i * 256 / w * 2, y * 256 / w * 2 + seed) - 0.5, n2 = bil256(NF2, i * 256 / w * 4, y * 256 / w * 4 + seed * 3) - 0.5;
+      const xx = Math.min(w - 1, Math.floor((((i + off + n1 * 4) % w) + w) % w)), k = cuts[B0[xx]];
+      const e = Math.min(xx - L0[xx], R0[xx] - xx, yy, rh - yy) - line + n1 * bev * 0.5 + n2 * bev * 0.35, up = clampN(e / bev, 0, 1), top = up * (2 - up);
+      const ang = 0.5 + k[3] * 0.4, cz = Math.sin((i * Math.cos(ang) + y * Math.sin(ang)) * 0.62 * 512 / w + n1 * 9) * chisel * (0.4 + k[4]) * clampN(0.6 + n1 * 3, 0, 1);
+      const hh = top * 0.8 + n2 * 0.16 + n1 * 0.10 + cz, o = (y * w + i) * 4, c = k[2] * (0.80 + 0.20 * top) * (1 + n1 * 0.20 + n2 * 0.22 + cz * 1.4);
+      for (let m = 0; m < 3; m++) d[o + m] = clampN(mixN(joint[m] * (1 + n2 * 0.5), base[m] * c * (m === 2 ? 1 - k[4] * 0.08 : 1), Math.min(1, up * 2.2)), 0, 255);
+      d[o + 3] = 255; hf[y * w + i] = hh;
+    }
+  }
+  g.putImageData(img, 0, 0); return [map, hf];
 }
