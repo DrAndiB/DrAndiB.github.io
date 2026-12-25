@@ -13,6 +13,7 @@ picture and speed script (`shots.py`).
 | `simple.py` | plain shapes and the GPU package that both pages show |
 | `kitout.py` | baking and writing the model file |
 | `pack.mjs` | compresses the result into `demos/explainer-kit/` |
+| `preview.py` | makes the preview pictures in `demos/img/`, half Model, half Blueprint. In use: `chip-factory .48` and `quantum-computer .38 --left 225` |
 | `check.py` | walks through a page like a visitor, on a desktop and a phone view |
 
 Colours are not in the models. Every point only knows its palette entry and how shaded it is; `demos/explainer-kit/kit.js`
