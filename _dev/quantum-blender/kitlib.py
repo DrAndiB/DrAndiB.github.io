@@ -2,7 +2,7 @@
 
 A Shape holds points, normals, triangles and two sets of drawn lines (main and fine). A Group collects
 shapes and tags every point with a palette entry (ID) and a temperature stage (0 warm .. 5 cold, or None).
-The colours themselves stay in the page: demos/quantum-computer-blender/kit.js.
+The colours themselves stay in the page: demos/quantum-computer/kit.js.
 """
 import math
 import numpy as np

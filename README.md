@@ -4,9 +4,7 @@ Personal website - andreasbraun.lu
 `demos/tabletop-turbo/` is a published copy of the game. Its source, history and developer tools live in
 [DrAndiB/TabletopTurbo](https://github.com/DrAndiB/TabletopTurbo); see its `_dev/README.md` for how to publish a new version here.
 
-`demos/tabletop-trials/` is an unlisted test copy of Tabletop Trials (`noindex`, no link, not in the sitemap): `index.html`, `css`, `js`, `fonts` and `vendor` from the `rework` branch of [DrAndiB/TabletopTrials](https://github.com/DrAndiB/TabletopTrials).
-
-`unlisted/` is the overview of everything that is online but not linked: unlisted pages, before/after pages and app downloads (`noindex`, no link, not in the sitemap). Its entries are in `unlisted/list.json`, pictures (720 x 405) in `unlisted/img/`. Whoever publishes an unlisted page adds an entry there in the same commit; files that are not web pages and app downloads appear only that way. A page without an entry still shows up under "New" by itself, because the overview compares the files in this repository with the sitemap. When a page becomes a listed demo, put it in the sitemap and take its entry out.
+Unlisted pages do not go into this repository, because it is public. They live in the private repository `DrAndiB/unlisted`, which publishes itself; see the README there. The three `demos/exploded/*-blender/` folders stay here, because the listed engine pages load their parts from them.
 
 `demos/exploded/` holds the 3D exploded views. `exploded.js` and `exploded.css` are the shared viewer; each machine is one folder with a page and a definition file (`turbofan/`, `beam-engine/`). three.js and the fonts are self-hosted in `vendor/` and `fonts/`.
 

@@ -1,7 +1,6 @@
 # Blender parts for The AI Gigafactory and The Chip Factory
 
-Used by `demos/ai-gigafactory/` and `demos/chip-factory/` since 25 December 2026. `demos/ai-gigafactory-blender/` and
-`demos/chip-factory-blender/` are the unlisted test pages from before the switch. Nothing depends on them.
+Used by `demos/ai-gigafactory/` and `demos/chip-factory/` since 25 December 2026.
 
 The Quantum Computer page has its own folder, `../quantum-blender/`. This one reuses its shape tools (`kitlib.py`) and its
 picture and speed script (`shots.py`).

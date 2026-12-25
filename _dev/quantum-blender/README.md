@@ -2,8 +2,6 @@
 
 Used by `demos/quantum-computer/` since 23 December 2026. Modelled in Blender: the refrigerator with its frame, plates and cables, the three cans, the magnetic shield, the sample stage, the chip package with its lid. The lab, the hall, the chip, the qubit, the Bloch sphere and the error correction are code in `quantum.js`.
 
-`demos/quantum-computer-blender/` is the unlisted test page from before the switch. Nothing depends on it.
-
 `WORK` is any folder outside the site.
 
 | Step | Command |

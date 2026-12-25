@@ -2,7 +2,7 @@
 
   blender --background --factory-startup --python build.py -- <work folder> [--quick] [--nobake]
 
-Sizes and places follow demos/quantum-computer-blender/quantum.js (plate heights PY, cable circle LR, chip height CY).
+Sizes and places follow demos/quantum-computer/quantum.js (plate heights PY, cable circle LR, chip height CY).
 """
 import bpy, json, os, struct, sys, time, zlib
 import numpy as np
