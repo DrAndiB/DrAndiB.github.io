@@ -22,6 +22,14 @@
           "img": "tabletop-trials.webp"
         },
         {
+          "title": "CADA Capacity Monitor: first stop",
+          "url": "/demos/cada-capacity-monitor/first-stop/",
+          "kicker": "Report",
+          "added": "2026-12-25",
+          "text": "Data centre capacity and demand in the 27 EU countries: findings, a screen sketch with real numbers and the data model, before anything is built.",
+          "img": "cada-capacity-monitor.webp"
+        },
+        {
           "title": "Physical AI benchmark",
           "url": "/demos/physical-ai-benchmark/",
           "kicker": "Tool",
