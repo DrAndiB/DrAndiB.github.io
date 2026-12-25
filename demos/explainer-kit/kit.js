@@ -79,3 +79,10 @@ export async function loadKit(name, palette, { tint = '#bcc4ce', picture = true 
     /* thermal, night: 0..1. glow: { palette name: strength } */
     update(thermal, night, glow = {}) { u.kThermal.value = thermal; u.kShade.value.copy(SHADE).lerp(SHADE_COOL, thermal); u.kNightK.value = night; for (const n in glow) u.kLevel.value[id[n]] = glow[n]; } };
 }
+
+/* Draws everything once, hidden things too, while the page is still covered. Otherwise a part is prepared at the moment it first
+   comes into view, and the picture stops for up to half a second on weak graphics. */
+export function warmUp(renderer, scene, draw) {
+  const was = []; scene.traverse(o => { if (!o.isLight) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } });
+  renderer.shadowMap.needsUpdate = true; draw(); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } renderer.shadowMap.needsUpdate = true;
+}

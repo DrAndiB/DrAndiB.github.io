@@ -84,7 +84,7 @@
   "credits.kicker": "About this demo",
   "credits.title": "Built by Andreas Braun",
   "credits.text": "An experiment in explaining infrastructure through scroll and light. [More demos](https://andreasbraun.lu/demos/)",
-  "credits.small": "three.js · procedural geometry · figures illustrative",
+  "credits.small": "three.js · racks, compute tray and GPU package modelled in Blender · figures illustrative",
   "credits.back": "Back to the start ↑",
   "label.dataHalls": "Data halls",
   "label.dryCoolers": "Dry coolers",

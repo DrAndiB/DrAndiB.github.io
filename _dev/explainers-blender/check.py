@@ -18,7 +18,7 @@ class Server(http.server.ThreadingHTTPServer): request_queue_size = 128
 
 
 ap = argparse.ArgumentParser(); ap.add_argument('which', choices=['giga', 'chips']); ap.add_argument('--page'); ap.add_argument('--gpu', default='nvidia'); o = ap.parse_args()
-page = o.page or dict(giga='ai-gigafactory-blender', chips='chip-factory-blender')[o.which]
+page = o.page or dict(giga='ai-gigafactory', chips='chip-factory')[o.which]
 sv = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))); threading.Thread(target=sv.serve_forever, daemon=True).start(); url = f'http://127.0.0.1:{sv.server_address[1]}/demos/{page}/'; bad = []
 
 

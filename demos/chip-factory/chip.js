@@ -10,6 +10,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { DOTS, COAST, BORDERS } from './europe.js';
+import { loadKit, warmUp } from '../explainer-kit/kit.js';
 import { setupCopy } from './copy-edit.js';
 const COPY=await setupCopy({url:new URL('copy.json',import.meta.url),demo:'chip-factory'});
 const txt=COPY.t;
@@ -77,6 +78,17 @@ function emat(k=1){const m=new THREE.LineBasicMaterial({color:'#7d796f',transpar
 const E=emat(1);
 const EDGE_DAY=new THREE.Color('#77736a'), EDGE_NIGHT=new THREE.Color('#46c8ff');
 
+/* ---------------- parts modelled in Blender ---------------- */
+const kit=await loadKit('chips',[
+  // name, model colour, blueprint colour, glow, roughness, metalness
+  ['white','#f4f2ed','#0b1424','#000000',.86,0],['light','#e3e0d9','#0a1221','#000000',.86,0],['grey','#c8c4bc','#0d182b','#000000',.86,0],['dark','#9a968e','#13213a','#000000',.8,0],
+  ['metal','#cfccc6','#101b30','#000000',.42,.08],['gap','#948e83','#050b16','#000000',.85,0],['mirror','#d5d3e6','#1d3557','#9b7dff',.22,.15],['collector','#d9dbe3','#141e3a','#9b7dff',.25,.15],
+  ['pod','#c3ccd4','#0f1d33','#000000',.5,0],['hero','#cf5f27','#3a1a10','#ffb35c',.5,0],['silicon','#bcc3ce','#13213a','#000000',.35,.1],['led','#58c48c','#0d3a2a','#59e0ff',.6,0],
+  ['hbm','#d6d9de','#13213a','#59e0ff',.4,.1],['substrate','#a59f91','#0b1424','#000000',.7,0],['interposer','#bfc6cf','#0d1a30','#000000',.45,.1],['screen','#8aa3b5','#0c2438','#8fe6ff',.4,0],
+],{picture:false}).catch(e=>{document.getElementById('veil').textContent='The 3D model could not be loaded. Please reload the page.';throw e;});
+const at=(x,y,z,ry=0)=>new THREE.Matrix4().makeRotationY(ry).setPosition(x,y,z);
+function put(parent,name,o,x=0,y=0,z=0,ry=0,how){const k=kit.part(name,emat,o,how);k.g.position.set(x,y,z);k.g.rotation.y=ry;parent.add(k.g);return k;}
+
 /* ---------------- geometry bucket: merges static parts + their edges ---------------- */
 class Bucket{
   constructor(){this.parts=new Map();this.edges=[];}
@@ -111,17 +123,6 @@ function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');
 const dotTex=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.9)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
 const starTex=canvasTex(128,128,(g,w)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.12,'rgba(255,255,255,.95)');r.addColorStop(.35,'rgba(255,255,255,.25)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);
   g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;g.beginPath();g.moveTo(4,64);g.lineTo(124,64);g.moveTo(64,4);g.lineTo(64,124);g.stroke();});
-function toolFace(g,w,h,em){
-  g.fillStyle=em?'#000':'#f6f5f1';g.fillRect(0,0,w,h);
-  if(!em){g.fillStyle='#e4e1da';g.fillRect(8,8,w-16,h*0.38);g.fillStyle='#cfcbc3';g.fillRect(8,h*0.5,w-16,4);}
-  g.fillStyle=em?'#9ff0ff':'#5fbf8a';g.fillRect(14,14,10,5);g.fillRect(30,14,10,5);
-  g.fillStyle=em?'#bff3ff':'#8aa3b5';g.fillRect(w*0.55,16,w*0.35,h*0.22);
-  if(!em){g.strokeStyle='#cfcbc3';g.lineWidth=3;g.strokeRect(2,2,w-4,h-4);}
-}
-const toolMap=canvasTex(128,128,(g,w,h)=>toolFace(g,w,h,false));
-const toolEm=canvasTex(128,128,(g,w,h)=>toolFace(g,w,h,true));
-const toolFront=pmat('#ffffff','#0c1628',{extra:{map:toolMap,emissiveMap:toolEm,...glow('#59e0ff')}});
-const toolSide=pmat('#f5f3ee','#0b1424');
 
 /* ---------------- lights ---------------- */
 const hemi=new THREE.HemisphereLight('#ffffff','#d5d0c6',1.3);scene.add(hemi);
@@ -198,15 +199,7 @@ for(const [z,face] of rowZ)for(let x=-2;x<=72;x+=6.2){
   if(z>25&&x<0)continue;
   const w=3.6+rnd()*1.6,h=2.4+rnd()*1.4,d=2.6+rnd()*1;TOOLS.push({x,z,face,w,h,d});}
 for(const [z,face] of [[-25.5,1],[-31,-1],[-45,1],[-10.5,-1],[-5,1]])for(let x=-74;x<=-36;x+=6.2){const w=3.6+rnd()*1.6,h=2.4+rnd()*1.4,d=2.6+rnd()*1;TOOLS.push({x,z,face,w,h,d});}
-{const geo=box(1,1,1),m4=new THREE.Matrix4(),eg=[],base=new THREE.EdgesGeometry(geo);
- for(const face of [1,-1]){const list=TOOLS.filter(t=>t.face===face);
-  const mats=face>0?[toolSide,toolSide,toolSide,toolSide,toolFront,toolSide]:[toolSide,toolSide,toolSide,toolSide,toolSide,toolFront];
-  const im=new THREE.InstancedMesh(geo,mats,list.length);im.castShadow=im.receiveShadow=true;
-  list.forEach((t,i)=>{m4.compose(V(t.x,FLOOR+t.h/2,t.z),new THREE.Quaternion(),V(t.w,t.h,t.d));im.setMatrixAt(i,m4);eg.push(base.clone().applyMatrix4(m4));});
-  fab.add(im);}
- fab.add(new THREE.LineSegments(mergeGeometries(eg,false),E));}
-// load-port boxes in front of each tool on the north row (under the rail)
-for(const t of TOOLS.filter(t=>t.z===31))bx(FB,M.grey,t.x-0.5,FLOOR,29.1,t.x+0.5,FLOOR+1.0,29.9);
+const toolK=kit.copies('tool',TOOLS.map(t=>new THREE.Matrix4().compose(V(t.x,FLOOR,t.z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),t.face>0?0:Math.PI),V(t.w,t.h,t.d))),emat);fab.add(toolK.g);
 
 /* overhead rail loop and its carriers */
 const RAIL_Y=18.2, LOOP=[];
@@ -230,7 +223,6 @@ for(let x=-30;x<=60;x+=8){for(const z of [29,-36,8])FB.add(box(.06,CEIL-RAIL_Y-0
 
 /* the lithography bay: the hero scanner plus two simpler siblings */
 const SC=V(-22,FLOOR,21.5);
-for(const z of [10.5,-0.5]){bx(FB,M.white,SC.x-5.7,FLOOR,z-1.5,SC.x-2.9,FLOOR+3.5,z+1.5);bx(FB,M.white,SC.x-3,FLOOR,z-1.9,SC.x+4.9,FLOOR+5,z+1.9);bx(FB,M.grey,SC.x+5,FLOOR,z-0.4,SC.x+5.6,FLOOR+1,z+0.4);}
 // spur rail over the scanner load port
 const SPUR_X=SC.x+5.3;
 railSeg(FB,V(SPUR_X,RAIL_Y,29),V(SPUR_X,RAIL_Y,SC.z));
@@ -238,8 +230,11 @@ railSeg(FB,V(SPUR_X,RAIL_Y,8),V(SPUR_X,RAIL_Y,SC.z));
 
 /* the wafer start station: a stocker on the north row */
 const WS=V(-8,FLOOR,29);
-bx(FB,M.white,WS.x-2.2,FLOOR,30,WS.x+2.2,FLOOR+3.2,32.5);
-bx(FB,M.grey,WS.x-0.55,FLOOR,28.7,WS.x+0.55,FLOOR+1.0,29.9);
+const SIB=[10.5,-0.5],ROW=TOOLS.filter(t=>t.z===31).map(t=>t.x);
+const roomK=[kit.copies('shell',SIB.map(z=>at(SC.x,FLOOR,z)),emat),kit.copies('shellsrc',SIB.map(z=>at(SC.x,FLOOR,z)),emat),
+  kit.copies('port',[...SIB.map(z=>at(SC.x+5.3,FLOOR,z,-Math.PI/2)),...ROW.map(x=>at(x,FLOOR,29)),at(WS.x,FLOOR,29)],emat),
+  kit.copies('pod',ROW.filter(x=>![10.4,29,47.6].some(s=>Math.abs(x-s)<1)&&x>3).map(x=>at(x,FLOOR+1.17,29)),emat)];roomK.forEach(k=>fab.add(k.g));
+const startK=put(fab,'start',{},WS.x,FLOOR,WS.z);
 FB.build(fab);
 
 /* roof, front wall and the filter ceiling: these come off */
@@ -288,71 +283,25 @@ const lightPath=mkPath(LPATH);
 const mirrorN=i=>{const a=LPATH[i-1].clone().sub(LPATH[i]).normalize(),b=LPATH[i+1].clone().sub(LPATH[i]).normalize();return a.add(b).normalize();};
 const qUp=n=>new THREE.Quaternion().setFromUnitVectors(V(0,1,0),n);
 
-/* modules, each its own group so the machine can come apart */
+/* modules, each its own group so the machine can come apart; box: a closed housing that fades once the light is on */
 const MOD={};
-const housingMat=pmat('#f1efea','#0b1424',{extra:{transparent:true}}),housingEdge=emat(1);
-const mirMat=pmat('#d9dde4','#1d3557',{rough:.15,metal:.6,extra:{side:THREE.DoubleSide,...glow('#9b7dff')}});
-const colMat=pmat('#d9dde4','#141e3a',{rough:.15,metal:.6,extra:{side:THREE.DoubleSide,...glow('#9b7dff')}});
-function mod(name,build,housing){const g=new THREE.Group();scn.add(g);const b=new Bucket();build(b);b.build(g);
-  if(housing){const h=new Bucket();housing(h);h.build(g,housingEdge,false,false);}MOD[name]={g};return g;}
-// source: frame, vessel, collector, droplet generator and catcher
-mod('src',b=>{
-  for(const sx of [-5.6,-3.05])for(const sz of [-1.35,1.35])bx(b,M.grey,sx-0.06,0,sz-0.06,sx+0.06,3.4,sz+0.06);
-  bx(b,M.grey,-5.66,0,-1.41,-2.99,0.18,1.41);bx(b,M.grey,-5.66,3.3,-1.41,-2.99,3.42,1.41);
-  b.add(new THREE.SphereGeometry(0.62,40,12,0,Math.PI*2,0,0.56),colMat,P0.x,P0.y,0,{q:qUp(FAX.clone().negate()),edges:false});
-  b.add(cyl(.05,.05,.32,12),M.metal,P0.x,2.42,0);b.add(cyl(.11,.11,.2,16),M.grey,P0.x,2.66,0);
-  b.add(cyl(.09,.12,.22,16),M.grey,P0.x,0.86,0);
-  {const n=CA.clone().addScaledVector(FAX,-0.3);b.add(cyl(.06,.06,.55,12),M.metal,n.x,n.y,0,{q:qUp(FAX),edges:false});}
-},h=>{h.add(cyl(.45,.8,1.7,40),housingMat,-4.05,1.6,0,{rz:-Math.PI/2});});
-// illuminator
-mod('ill',b=>{
-  for(const [p,i] of [[FFM,3],[PFM,4]]){b.add(new THREE.BoxGeometry(0.36,0.035,0.28,6,1,5),mirMat,p.x,p.y,p.z,{q:qUp(mirrorN(i))});bx(b,M.grey,p.x-0.05,p.y-0.36,-0.05,p.x+0.05,p.y-0.06,0.05,{edges:false});}
-  b.add(cyl(.11,.11,.03,24),mirMat,GM.x,GM.y,0,{q:qUp(mirrorN(5))});
-  b.add(new THREE.TorusGeometry(.07,.012,8,24),M.metal,IF0.x,IF0.y,0,{q:qUp(FAX)});
-},h=>{bx(h,housingMat,-3.0,2.5,-1.0,0.1,4.35,1.0);});
-// reticle stage and the mask
-const retG=new THREE.Group();
-mod('ret',b=>{bx(b,M.white,-0.4,4.52,-1.1,2.4,4.95,1.1);bx(b,M.grey,-0.4,4.95,-0.3,2.4,5.05,0.3);});
-MOD.ret.g.add(retG);
-{const b=new Bucket();bx(b,M.dark,RET.x-0.11,RET.y+0.004,-0.11,RET.x+0.11,4.52,0.11);
- b.add(box(.152,.006,.152),mirMat,RET.x,RET.y+0.003,0);b.build(retG);}
-// projection optics: six mirrors in a tower
-mod('pob',b=>{
-  POBM.forEach((p,k)=>{const n=mirrorN(7+k);b.add(cyl(.17,.17,.05,32),mirMat,p.x,p.y,p.z,{q:qUp(n)});bx(b,M.grey,p.x-0.04,p.y-0.04,-0.6,p.x+0.04,p.y+0.04,-0.15,{edges:false});});
-  b.add(new THREE.TorusGeometry(.86,.05,8,48),M.grey,0.9,4.25,0,{rx:Math.PI/2});b.add(new THREE.TorusGeometry(.86,.05,8,48),M.grey,0.9,1.28,0,{rx:Math.PI/2});
-  for(let k=0;k<6;k++){const a=k*60*DEG;b.add(cyl(.035,.035,2.95,8),M.grey,0.9+0.86*Math.cos(a),2.77,0.86*Math.sin(a),{edges:false});}
-},h=>{h.add(cyl(.9,.9,2.95,48,1),housingMat,0.9,2.77,0);});
-// wafer stage: base, two chucks, the hero wafer with its exposure fields
-const wafG=new THREE.Group();
-mod('ws',b=>{bx(b,M.white,-0.7,0,-1.5,3.0,0.86,1.5);bx(b,M.grey,-0.7,0.86,-1.5,3.0,0.92,1.5,{edges:false});
-  b.add(cyl(.19,.19,.06,40),M.metal,2.3,1.07,0);b.add(cyl(.15,.15,.003,48),pmat('#5d6b86','#0b1730',{rough:.25,metal:.5}),2.3,1.1015,0,{edges:false});
-  bx(b,M.grey,2.1,1.12,-0.5,2.5,1.4,-0.42);});
-MOD.ws.g.add(wafG);wafG.position.set(WAF.x,0,0);
-const waferMat=pmat('#5d6b86','#0b1730',{rough:.22,metal:.55,extra:glow('#7fdcff')});
-{const b=new Bucket();b.add(cyl(.19,.19,.06,40),M.metal,0,1.07,0);b.add(cyl(.15,.15,.003,64),waferMat,0,1.1015,0,{edges:false});b.build(wafG);}
+for(const [n,box] of [['src','vessel'],['ill','illbox'],['ret'],['pob','pobcan'],['ws'],['wh'],['rh']]){const g=new THREE.Group();scn.add(g);MOD[n]={g,k:put(g,n),box:box&&put(g,box,{transparent:true})};}
+put(MOD.wh.g,'port',{},5.3,0,0,-Math.PI/2);const postK=put(MOD.src.g,'posts',{transparent:true});   // front posts, which would stand before the light source
+const retG=new THREE.Group();MOD.ret.g.add(retG);const maskK=put(retG,'mask');
+const wafG=new THREE.Group();MOD.ws.g.add(wafG);wafG.position.set(WAF.x,0,0);const chuckK=[put(wafG,'chuck'),put(MOD.ws.g,'chuck',{},2.3)];
+const waferMat=pmat('#6f7b91','#0b1730',{rough:.28,metal:.15,extra:glow('#7fdcff')});
+for(const g of [wafG,chuckK[1].g]){const m=new THREE.Mesh(cyl(.15,.15,.003,96),waferMat);m.position.y=1.1015;m.receiveShadow=true;g.add(m);}
 const FIELDS=[];
 for(let i=-6;i<=6;i++)for(let j=-5;j<=5;j++){const x=i*0.026,z=j*0.033;if(Math.hypot(Math.abs(x)+0.013,Math.abs(z)+0.0165)<0.147)FIELDS.push({x,z});}
 FIELDS.sort((a,b)=>(a.z-b.z)||((Math.round(a.z/0.033)%2?-1:1)*(a.x-b.x)));
 const fieldMesh=new THREE.InstancedMesh(box(0.0254,0.0006,0.0324),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false}),FIELDS.length);
 {const o=new THREE.Object3D();FIELDS.forEach((f,k)=>{o.position.set(f.x,1.1035,f.z);o.updateMatrix();fieldMesh.setMatrixAt(k,o.matrix);fieldMesh.setColorAt(k,new THREE.Color(0,0,0));});}
 fieldMesh.frustumCulled=false;wafG.add(fieldMesh);
-// wafer handler with its load port and a pod, reticle handler
-mod('wh',b=>{bx(b,M.white,2.95,0,-1.25,4.9,2.2,1.25);bx(b,M.grey,4.95,0,-0.45,5.6,1.0,0.45);});
-mod('rh',b=>{bx(b,M.white,2.5,3.0,-1.0,3.8,4.9,1.0);});
-// the shells: these lift off
-const shellMain=fadeGroup(scn,(b,m)=>{bx(b,m,-3.0,0,-1.9,4.95,5.15,1.9);
-  for(let k=0;k<6;k++)bx(b,m,-2.7+k*1.25,0.4,1.9,-2.0+k*1.25,4.6,1.96);
-  bx(b,m,-0.8,5.15,-1.2,2.8,5.6,1.2);});
-const shellSrc=fadeGroup(scn,(b,m)=>{bx(b,m,-5.75,0,-1.55,-2.95,3.6,1.55);
-  for(let k=0;k<3;k++)bx(b,m,-5.5+k*0.9,0.4,1.55,-4.9+k*0.9,3.2,1.61);});
+// the covers: these lift off
+const shellK=['shell','shellsrc'].map(n=>put(scn,n,{transparent:true}));
 // the laser: an amplifier in the subfab and a beam duct up into the source
 const LASER_B=CA.clone().addScaledVector(FAX,-0.9);
-{const b=new Bucket();
- bx(b,M.white,-12.5,-FLOOR+0.15,-0.9,-2.5,-FLOOR+1.75,0.9);
- for(let k=0;k<5;k++)bx(b,M.light,-12+k*1.95,-FLOOR+1.75,-0.7,-10.6+k*1.95,-FLOOR+2.15,0.7);
- bx(b,M.grey,-6.2,-FLOOR+1.75,-0.2,-5.8,LASER_B.y+0.2,0.2);
- b.add(box(LASER_B.x+6.0,0.4,0.4),M.grey,(LASER_B.x-6.0)/2,LASER_B.y,0);
- b.build(scn);}
+const laserK=put(scn,'laser');
 const LASER_PTS=[L(-12,-FLOOR+0.95),L(-6.0,-FLOOR+0.95),L(-6.0,LASER_B.y),LASER_B.clone(),P0.clone()];
 const laserLine=fatLine(LASER_PTS,0xff7a3d,3,scn);
 // light path as a fat glowing line, drawn progressively
@@ -361,19 +310,14 @@ const beamPrev=fatLine(LPATH,0x9b7dff,1.5,scn);
 
 /* ================= PODS ON THE RAIL ================= */
 const FOUP_Y=RAIL_Y-0.85, PORT_Y=FLOOR+1.17;
-const podMat=pmat('#c3ccd4','#0f1d33',{rough:.5});
-const heroPodMat=pmat('#cf5f27','#3a1a10',{rough:.5,extra:glow('#ffb35c')});
-const carrierGeo=box(0.7,0.42,0.55),podGeo=box(0.42,0.34,0.36);
 const N_CAR=isMobile?22:34;
-const carriers=new THREE.InstancedMesh(carrierGeo,M.white,N_CAR),pods=new THREE.InstancedMesh(podGeo,podMat,N_CAR);
-carriers.castShadow=pods.castShadow=true;carriers.frustumCulled=pods.frustumCulled=false;fab.add(carriers,pods);
+const still=Array.from({length:N_CAR},()=>new THREE.Matrix4()),carK=kit.copies('car',still),podK=kit.copies('pod',still),carriers=carK.mesh,pods=podK.mesh;
+carriers.frustumCulled=pods.frustumCulled=false;fab.add(carK.g,podK.g);
 const carSeed=[];seed=23;for(let i=0;i<N_CAR;i++)carSeed.push([i/N_CAR+rnd()*0.01,0.8+rnd()*0.4]);
 // the hero pod
 const heroG=new THREE.Group();fab.add(heroG);
 const heroCar=new THREE.Group();fab.add(heroCar);
-{const b=new Bucket();b.add(podGeo,heroPodMat,0,0,0);bx(b,M.dark,-0.18,0.17,-0.05,0.18,0.2,0.05);b.build(heroG);
- const c=new Bucket();c.add(carrierGeo,M.white,0,0,0);c.build(heroCar);}
-const heroDoor=new THREE.Mesh(box(0.38,0.3,0.02),heroPodMat);heroG.add(heroDoor);
+put(heroG,'hpod');put(heroCar,'car');const heroDoor=put(heroG,'hdoor').g;
 const cableMat=new THREE.LineBasicMaterial({color:'#5f5b54',transparent:true,opacity:.8});
 const cable=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([V(-0.15,0,0),V(-0.15,1,0),V(0.15,0,0),V(0.15,1,0)]),cableMat);cable.frustumCulled=false;fab.add(cable);
 // the route the hero pod takes: scanner, three tools, once round the loop, back to the scanner
@@ -392,10 +336,8 @@ const trail=fatLine(ROUTE,0xcf5f27,2.5,fab);
 /* wafer start: an ingot sliced into wafers that fly into the open pod */
 const IV=V(WS.x+0.2,FLOOR+2.4,27.2);
 const ingotG=new THREE.Group();ingotG.position.copy(IV);fab.add(ingotG);
-const siMat=pmat('#c2c9d3','#13213a',{rough:.35,metal:.15});
 const ingot=new THREE.Group();ingotG.add(ingot);
-{const b=new Bucket();b.add(cyl(.15,.15,1,40),siMat,0,0,0,{rz:Math.PI/2});b.build(ingot);
- const c=new Bucket();c.add(cyl(.02,.15,.22,40),siMat,-0.11,0,0,{rz:Math.PI/2});c.add(cyl(.012,.012,.12,8),M.metal,-0.28,0,0,{rz:Math.PI/2,edges:false});const cone=new THREE.Group();ingotG.add(cone);c.build(cone);ingotG.userData.cone=cone;}
+put(ingot,'ingot');{const cone=new THREE.Group();ingotG.add(cone);put(cone,'seed');ingotG.userData.cone=cone;}
 const N_WAF=25;
 const slices=new THREE.InstancedMesh(cyl(.15,.15,.003,40),waferMat,N_WAF);slices.frustumCulled=false;fab.add(slices);
 
@@ -434,8 +376,8 @@ const KEEP=[[-120,-82],[-62,-34],[-14,14],[34,62],[82,120]];
 {const b=new Bucket();
  bx(b,oldMat,-120,-90,-30,120,-40,30);
  bx(b,ndMat,-120,-40,-30,120,0,30);
- for(const x of [-96,-48,0,48,96])bx(b,cuMat,x-9,-32,-30,x+9,-6,30);
- for(const x of [-72,24])bx(b,cuMat,x-7,-6,-7,x+7,0,7);
+ for(const x of [-96,-48,0,48,96])bx(b,cuMat,x-9,-32,-30.25,x+9,-6,30.25);
+ for(const x of [-72,24])bx(b,cuMat,x-7,-6,-7,x+7,.25,7);
  b.build(LB);}
 function slab(mat,x0,x1,parent=LB){const m=new THREE.Mesh(box(1,1,1),mat);const e=new THREE.LineSegments(new THREE.EdgesGeometry(box(1,1,1)),E);m.add(e);m.userData={x0,x1};m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
 function setSlab(m,y0,y1,z0=-30,z1=30){const h=Math.max(1e-3,y1-y0);m.visible=y1-y0>0.05;m.scale.set(m.userData.x1-m.userData.x0,h,z1-z0);m.position.set((m.userData.x0+m.userData.x1)/2,(y0+y1)/2,(z0+z1)/2);}
@@ -526,8 +468,7 @@ const dieEm=canvasTex(256,320,(g,w,h)=>dieDraw(g,w,h,true));
 const dieTop=pmat('#f2f3f6','#0b1730',{rough:.3,metal:.5,extra:{map:dieMap,emissiveMap:dieEm,...glow('#47d2ff')}});
 const dieSide=pmat('#8e96a3','#0a1428');
 const WC=V(-0.2,0,0);                                    // wafer on its frame
-{const b=new Bucket();b.add(new THREE.RingGeometry(0.19,0.23,64),M.metal,WC.x,0.001,WC.z,{rx:-Math.PI/2});b.add(cyl(.2,.2,.0006,64),pmat('#dfe3e8','#0a1426'),WC.x,0.0003,WC.z,{edges:false});
- b.add(cyl(.15,.15,.0005,64),waferMat,WC.x,0.0008,WC.z,{edges:false});b.build(pkg);}
+put(pkg,'ring',{},WC.x,0,WC.z);{const m=new THREE.Mesh(cyl(.15,.15,.0005,96),waferMat);m.position.set(WC.x,0.0008,WC.z);m.receiveShadow=true;pkg.add(m);}
 const DIES=FIELDS.map((f,k)=>({x:f.x,z:f.z,k,bad:false}));
 {seed=5;for(const d of DIES)d.bad=rnd()<0.12;}
 const HERO_D=[DIES.reduce((a,d)=>Math.hypot(d.x+0.013,d.z)<Math.hypot(a.x+0.013,a.z)?d:a,DIES[0])];
@@ -538,16 +479,10 @@ const dieTest=new THREE.InstancedMesh(cyl(0.0035,0.0035,0.0003,16),new THREE.Mes
 {const o=new THREE.Object3D();DIES.forEach((d,k)=>{o.position.set(0,0,0);o.updateMatrix();dieTest.setMatrixAt(k,o.matrix);dieTest.setColorAt(k,new THREE.Color(d.bad?'#ff3b30':'#58c48c'));});}
 // the package: substrate, interposer, two compute dies, eight memory stacks
 const PKC=V(0.16,0,0);
-const subMat=pmat('#cfc8bd','#0b1424'),ipMat=pmat('#bfc6cf','#0d1a30',{rough:.4,metal:.3});
-const hbmMat=pmat('#d6d9de','#13213a',{rough:.35,metal:.4,extra:glow('#59e0ff')});
-{const b=new Bucket();bx(b,subMat,PKC.x-0.055,0,PKC.z-0.055,PKC.x+0.055,0.004,PKC.z+0.055);
- for(let i=0;i<10;i++)for(let j=0;j<10;j++)b.add(cyl(.0012,.0012,.0008,8),M.metal,PKC.x-0.045+i*0.01,0.0044,PKC.z-0.045+j*0.01,{edges:false});
- b.build(pkg);}
+put(pkg,'sub',{},PKC.x,0,PKC.z);
 const ipG=new THREE.Group();pkg.add(ipG);
-{const b=new Bucket();bx(b,ipMat,PKC.x-0.04,0.004,PKC.z-0.03,PKC.x+0.04,0.0055,PKC.z+0.03);b.build(ipG);}
-const HBM=[];for(const sx of [-1,1])for(let k=0;k<4;k++)HBM.push(V(PKC.x+sx*0.0318,0.0055,PKC.z-0.0225+k*0.015));
-const hbmG=HBM.map(p=>{const g=new THREE.Group();pkg.add(g);const b=new Bucket();
-  for(let l=0;l<8;l++)bx(b,hbmMat,-0.0055,l*0.0005,-0.0042,0.0055,l*0.0005+0.00045,0.0042);b.build(g);g.userData.p=p;return g;});
+put(ipG,'ip',{},PKC.x,0,PKC.z);
+const HBM=kit.extras.hbm.map(([x,z])=>V(PKC.x+x,0.0055,PKC.z+z)),hbmG=HBM.map(p=>{const g=put(pkg,'hbm').g;g.userData.p=p;return g;});
 const heroDies=HERO_D.map(()=>{const m=new THREE.Mesh(dieGeo,[dieSide,dieSide,dieTop,dieSide,dieSide,dieSide]);m.castShadow=true;pkg.add(m);return m;});
 const DIE_SLOT=[V(PKC.x-0.0135,0.0059,PKC.z),V(PKC.x+0.0135,0.0059,PKC.z)];
 
@@ -632,7 +567,7 @@ const KEYS=[
   [0.456,'fab',LW(P0),1.8,30,8],
   [0.500,'fab',LW(P0),1.05,42,10],
   [0.536,'fab',LW(P0.clone().add(V(0.4,0.3,0))),2.0,24,10],
-  [0.560,'fab',LW(V(-1.6,3.3,0)),3.4,18,10],
+  [0.560,'fab',LW(V(-1.7,3.45,0)),2.9,-3,6],
   [0.596,'fab',LW(V(0.9,3.0,0)),3.9,14,6],
   [0.626,'fab',LW(V(1.0,1.5,0)),2.0,20,18],
   [0.655,'fab',LW(WAF),0.5,22,42],
@@ -674,7 +609,7 @@ function cameraAt(p,out){
 }
 
 /* ---------------- call-outs: [label, world, position, from, to] in scroll units ---------------- */
-const EXP={src:V(-2.2,0,0),ill:V(-0.6,1.4,0),ret:V(0,2.4,0),pob:V(0,0.7,0),ws:V(1.4,0,0),wh:V(3.4,0,0),rh:V(2.4,2.0,0)};
+const EXP={src:V(-3.5,0,0),ill:V(-0.6,1.4,0),ret:V(0,2.4,0),pob:V(0,0.7,0),ws:V(1.4,0,0),wh:V(3.4,0,0),rh:V(2.4,2.0,0)};
 const mp=(name,v)=>()=>SC.clone().add(MOD[name].g.position).add(v);
 const stackPos=(x,y,z)=>()=>stack.localToWorld(V(x,y,z));
 const CALLOUTS=[
@@ -693,7 +628,7 @@ const CALLOUTS=[
   ['label.sheets','nano',stackPos(-14,31,15),.812,.866],['label.gate','nano',stackPos(0,48,-12),.812,.866],['label.sd','nano',stackPos(-56,40,0),.812,.866],
   ['label.drain','nano',stackPos(56,40,0),.812,.866],['label.contact','nano',stackPos(-41,66,0),.812,.866],
   ['label.m0','nano',stackPos(0,WL[1].y1,0),.888,.905],['label.global','nano',stackPos(0,WL[11].y1,0),.908,.93],['label.backside','nano',stackPos(0,BACK_BOT,0),.936,.957],
-  ['label.dies','pkg',WC.clone().add(V(0.08,0.002,-0.11)),.984,1.008],['label.computeDie','pkg',DIE_SLOT[0].clone().add(V(0,0.001,0)),1.03,1.047],['label.hbm','pkg',HBM[0].clone().add(V(0,0.004,0)),1.034,1.047],
+  ['label.dies','pkg',WC.clone().add(V(0.08,0.002,-0.11)),.984,1.008],['label.computeDie','pkg',DIE_SLOT[0].clone().add(V(0,0.001,0)),1.03,1.047],['label.hbm','pkg',HBM[0].clone().add(V(0,0.0026,0)),1.034,1.047],
   ['label.interposer','pkg',PKC.clone().add(V(0.035,0.0055,0.028)),1.034,1.047],
   ['label.toAsia','map',EAST_TAG,1.08,1.14],['label.toUS','map',WEST_TAG,1.08,1.14],
 ].map(([key,world,pos,a,b])=>({key,world,pos,a,b}));
@@ -804,17 +739,19 @@ function frame(now){
 
   /* palette */
   for(const e of pal){e.m.color.copy(e.day).lerp(e.night,night);}
-  for(const m of edgeMats){m.color.copy(EDGE_DAY).lerp(EDGE_NIGHT,night);m.opacity=lerp(.2,.85,night)*m.userData.k;m.visible=m.opacity>0.003;}
+  for(const m of edgeMats){m.color.copy(EDGE_DAY).lerp(EDGE_NIGHT,night);m.opacity=lerp(.2,.85,night)*m.userData.k;m.visible=m.opacity>0.045;}
   scene.background.copy(DAY_BG).lerp(NIGHT_BG,night);scene.fog.color.copy(scene.background);
   document.body.classList.toggle('night',night>0.5);
   hemi.intensity=lerp(1.3,0.05,night);sun.intensity=lerp(2.4,0,night);
   const beat=0.5+0.5*Math.sin(time*5);
-  toolFront.emissiveIntensity=night*(1.0+0.3*beat);ffuMat.emissiveIntensity=night*0.55;
+  ffuMat.emissiveIntensity=night*0.55;
   M.pipeC.emissiveIntensity=M.pipeW.emissiveIntensity=night*0.4;
-  mirMat.emissiveIntensity=night*(0.06+0.12*runT);colMat.emissiveIntensity=night*(0.03+0.05*runT);waferMat.emissiveIntensity=night*0.03;heroPodMat.emissiveIntensity=night*0.7;
+  kit.update(0,night,{mirror:night*(0.06+0.12*runT),collector:night*(0.03+0.05*runT),hero:night*lerp(.22,.7,sstep(7,30,cam.d)),led:night*(2.4+0.6*beat),screen:night*.5,hbm:night*.08});
+  renderer.shadowMap.autoUpdate=night<.99||frames<2;   // no sun, no shadows to draw
+  waferMat.emissiveIntensity=night*(p<.2?.22:0.03);
   cuMat.emissiveIntensity=night*0.3;cuSigMat.emissiveIntensity=night*0.1;powMat.emissiveIntensity=night*0.16;ndMat.emissiveIntensity=night*0.12;
   resistMat.emissiveIntensity=night*0.22;siNMat.emissiveIntensity=night*0.28;sdMat.emissiveIntensity=night*0.06;hkMat.emissiveIntensity=night*0.14;
-  gateMat.emissiveIntensity=gateFrontMat.emissiveIntensity=night*0.14;hbmMat.emissiveIntensity=night*0.4;dieTop.emissiveIntensity=night*(0.3+0.08*Math.sin(time*2.2));
+  gateMat.emissiveIntensity=gateFrontMat.emissiveIntensity=night*0.14;dieTop.emissiveIntensity=night*(0.3+0.08*Math.sin(time*2.2));
   gridMat.opacity=W==='fab'?night*0.07:0;
   bloom.strength=night*0.95;bloom.threshold=lerp(0.95,0.06,night);
 
@@ -838,7 +775,7 @@ function frame(now){
     {const wf=sstep(.152,.18,p),doorT=sstep(.18,.186,p),hoist=sstep(.186,.2,p);
      if(p<.2){loopT0=null;heroG.position.set(WS.x,lerp(PORT_Y,FOUP_Y,hoist),WS.z);heroG.rotation.set(0,0,0);}
      else{if(loopT0===null)loopT0=time;const u=(ROUTE_U0+(reduceMotion?0:(time-loopT0))*8/routePath.len)%1;along(routePath,u,pv);heroG.position.copy(pv);}
-     heroDoor.position.set(0,0,lerp(-0.6,-0.19,doorT));heroDoor.visible=doorT>0.01;
+     heroDoor.position.set(0,0,lerp(-0.6,-0.172,doorT));heroDoor.visible=doorT>0.01;
      heroCar.position.set(heroG.position.x,RAIL_Y-0.25,heroG.position.z);
      const ca=cable.geometry.attributes.position.array,hx=heroG.position.x,hz=heroG.position.z,y0=heroG.position.y+0.17,y1=RAIL_Y-0.46;
      ca.set([hx-0.15,y0,hz,hx-0.15,y1,hz,hx+0.15,y0,hz,hx+0.15,y1,hz]);cable.geometry.attributes.position.needsUpdate=true;cable.visible=y1-y0>0.05;
@@ -846,7 +783,7 @@ function frame(now){
      // ingot and slices
      const vig=sstep(.14,.152,p)*(1-sstep(.186,.196,p));ingotG.visible=slices.visible=vig>0.01;
      if(ingotG.visible){ingotG.scale.setScalar(Math.max(1e-3,vig));const len=lerp(1,0.25,wf);ingot.scale.set(len,1,1);ingot.position.x=-0.5+len/2;ingotG.userData.cone.position.x=-0.5;
-       for(let i=0;i<N_WAF;i++){const k=clamp(wf*1.7-i*0.028,0,1),e=k*k*(3-2*k);
+       for(let i=0;i<N_WAF;i++){const k=clamp(wf*1.96-i*0.04,0,1),e=k*k*(3-2*k);
          const from=pv.set(IV.x-0.5+lerp(1,0.25,clamp((i+1)/N_WAF,0,1)),IV.y,IV.z),to=pv2.set(WS.x,PORT_Y-0.12+i*0.0105,WS.z);
          o3.position.copy(from).lerp(to,e);o3.position.y+=Math.sin(Math.PI*e)*0.35;o3.rotation.set(0,0,lerp(Math.PI/2,0,e));
          o3.scale.setScalar(k>0&&doorT<0.5?vig:1e-4);o3.updateMatrix();slices.setMatrixAt(i,o3.matrix);}
@@ -854,9 +791,11 @@ function frame(now){
     // the route trail
     {const tr=sstep(.2,.215,p)*(1-sstep(.252,.272,p));trail.visible=tr>0.01;trail.material.opacity=tr*lerp(.75,.95,night);trail.material.color.set(night>.5?0xffb35c:0xcf5f27);}
     // scanner: shells off, modules apart and back
-    fadeTo(shellMain,shellT,V(0,1.4,0));fadeTo(shellSrc,shellT,V(0,1.4,0));
+    {const open=roofT>.01||frontT>.01,far=sstep(8,60,cam.d),fine=1-far,main=1-.55*far,inside=open&&shellT>.005?1:0,ghost=1-sstep(.445,.46,p),mist=sstep(.29,.325,p)*(1-sstep(.66,.672,p));
+     for(const k of shellK){k.g.position.y=1.4*shellT;k.set(open?1-shellT:0,fine,main);k.g.children[0].castShadow=shellT<.3;}
+     for(const n in MOD){const m=MOD[n];m.k.set(n==='wh'?+open:inside,(1-sstep(4,16,cam.d))*(n==='ill'?1-.75*night:1),main);if(m.box){m.box.set(inside*lerp(1,.1,housingT)*ghost,1-housingT,lerp(main,3.5,housingT));m.box.g.children[0].castShadow=housingT<.5;}}
+     postK.set(inside*ghost,1,main);postK.g.children[0].castShadow=ghost>.5;maskK.set(inside,1,main);for(const k of chuckK)k.set(inside,1,main);laserK.set(+open,fine,main);startK.set(+open,1-sstep(6,30,cam.d),main);toolK.set(+open,fine*(1-.6*mist),(1-.2*far)*(1-.6*mist));roomK.forEach((k,i)=>{k.set(+open,fine*.6*(1-.6*mist),main*.8*(1-.6*mist));k.mat.userData.mist.value=.5*mist;});toolK.mat.userData.mist.value=.35*mist;}
     for(const k in EXP)MOD[k].g.position.copy(EXP[k]).multiplyScalar(explode);
-    housingMat.opacity=lerp(1,0.1,housingT);housingMat.depthWrite=housingT<0.5;housingEdge.userData.k=lerp(1,0.55,housingT);
     // the laser and the light path
     laserLine.visible=runT>0.01;laserLine.material.opacity=runT*lerp(.5,.85,night)*(0.75+0.25*Math.sin(time*40));
     {let D;if(p<.44)D=lightPath.len*sstep(.39,.425,p);else if(p<.555)D=lightPath.c[2];else D=lerp(lightPath.c[2],lightPath.len,sstep(.555,.64,p));
@@ -974,7 +913,7 @@ function frame(now){
 
   /* shadow frustum follows the subject */
   {const s=W==='fab'?clamp(cam.d*1.1,0.5,320):cam.d*1.1;const L2=cam.d*3+(W==='fab'?12:cam.d);
-   sun.target.position.copy(cam.t);sun.position.copy(cam.t).addScaledVector(SUN_DIR,L2);
+   sun.target.position.copy(cam.t);sun.position.copy(cam.t).addScaledVector(tmpV.copy(SUN_DIR).setZ(lerp(SUN_DIR.z,-SUN_DIR.z*1.3,sstep(.135,.15,p)*(1-sstep(.2,.222,p)))).normalize(),L2);
    const sc=sun.shadow.camera;sc.left=-s;sc.right=s;sc.top=s;sc.bottom=-s;sc.near=Math.max(L2*0.001,L2-s*2.5);sc.far=L2+s*2.5;sc.updateProjectionMatrix();
    sun.shadow.normalBias=s*0.0015;sun.castShadow=W!=='map';}
 
@@ -1011,6 +950,7 @@ function frame(now){
   const sv='≈ '+fmtLen(fw);if(scaleVal.textContent!==sv)scaleVal.textContent=sv;
 
   composer.render(dt);
+  if(!frames)warmUp(renderer,scene,()=>composer.render(0));
   if(++frames===3){document.getElementById('veil').classList.add('gone');window.__ready=true;
     if(QS.has('go')&&FORCE_P===null)setTimeout(()=>{pS=parseFloat(QS.get('go'));goTo(pS,false);},60);}
   requestAnimationFrame(frame);

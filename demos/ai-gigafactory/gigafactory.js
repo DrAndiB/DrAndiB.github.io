@@ -10,6 +10,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import LAND_B64 from './land.js';
+import { loadKit, warmUp } from '../explainer-kit/kit.js';
 import { setupCopy } from './copy-edit.js';
 const COPY=await setupCopy({url:new URL('copy.json',import.meta.url),demo:'ai-gigafactory'});
 const txt=COPY.t;
@@ -77,6 +78,16 @@ function emat(k=1){const m=new THREE.LineBasicMaterial({color:'#7d796f',transpar
 const E=emat(1);
 const EDGE_DAY=new THREE.Color('#77736a'), EDGE_NIGHT=new THREE.Color('#46c8ff');
 
+/* ---------------- parts modelled in Blender ---------------- */
+const kit=await loadKit('giga',[
+  // name, model colour, blueprint colour, glow, roughness, metalness, share of the temperature tint
+  ['white','#f4f2ed','#0b1424','#000000',.86,0,1],['light','#e3e0d9','#0a1221','#000000',.86,0,1],['grey','#c8c4bc','#0d182b','#000000',.86,0,1],['dark','#9a968e','#13213a','#000000',.8,0,1],
+  ['metal','#cfccc6','#101b30','#000000',.42,.08,1],['plate','#e0cdb8','#161c2c','#000000',.5,.1,1],['board','#dcd8ca','#0a1426','#000000',.7,0,1],['gap','#948e83','#050b16','#000000',.85,0,1],
+  ['cold','#2f7fc1','#0c2a48','#2f9be6',.5,0,0],['warm','#d9643a','#3a1a10','#ff7a3d',.5,0,0],['led','#58c48c','#0d3a2a','#59e0ff',.6,0,0],['chip','#aaa8a6','#13213a','#000000',.55,0,1],
+  ['hbm','#d6d9de','#13213a','#59e0ff',.4,.1,0],['substrate','#a59f91','#0b1424','#000000',.7,0,0],['interposer','#bfc6cf','#0d1a30','#000000',.45,.1,0],['cable','#b4b2ab','#0d2036','#000000',.7,0,1],
+]).catch(e=>{document.getElementById('veil').textContent='The 3D model could not be loaded. Please reload the page.';throw e;});
+const SLOT=kit.extras,at=(x,y,z)=>new THREE.Matrix4().makeTranslation(x,y,z);
+
 /* ---------------- geometry bucket: merges static parts + their edges ---------------- */
 class Bucket{
   constructor(){this.parts=new Map();this.edges=[];}
@@ -100,20 +111,18 @@ const cyl=(rt,rb,h,s=16)=>new THREE.CylinderGeometry(rt,rb,h,s);
 /* ---------------- textures ---------------- */
 function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
 const dotTex=canvasTex(64,64,(g,w)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.9)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
+const SLOT_KIND=[...Array(2).fill('p'),...Array(8).fill('c'),...Array(9).fill('s'),...Array(10).fill('c'),...Array(2).fill('p'),'n','b'];
 function rackFace(g,w,h,em){
-  g.fillStyle=em?'#000':'#f6f5f1';g.fillRect(0,0,w,h);
-  const n=18;
-  for(let i=0;i<n;i++){
-    const y=8+i*(h-16)/n;
-    if(!em){g.fillStyle=(i===8||i===9)?'#bdb9b1':'#e6e3dc';g.fillRect(6,y+2,w-12,(h-16)/n-4);}
-    g.fillStyle=em?((i===8||i===9)?'#7fffd4':'#bff3ff'):'#5fbf8a';
-    g.fillRect(12,y+5,4,3);
-    if(i%3===0){g.fillRect(20,y+5,4,3);}
-  }
-  if(!em){g.strokeStyle='#cfcbc3';g.lineWidth=3;g.strokeRect(2,2,w-4,h-4);}
+  g.fillStyle=em?'#000':'#f4f2ed';g.fillRect(0,0,w,h);const X=x=>(x+.5)*w,Y=y=>(1-y/2.3)*h,R=(x0,y0,x1,y1,c)=>{g.fillStyle=c;g.fillRect(X(x0),Y(y1),X(x1)-X(x0),Y(y0)-Y(y1));};
+  if(!em)R(-.456,.09,.456,2.21,'#8d877d');
+  SLOT_KIND.forEach((k,i)=>{const y=SLOT.slot0+i*SLOT.pitch,m=y+.029,led=()=>{for(const x of [-.392,-.372])R(x-.007,m+.006,x+.007,m+.017,em?'#bff3ff':'#58c48c');};
+    if(em){led();return;}
+    R(-.45,y,.45,y+.0576,{c:'#e3e0d9',s:'#9a968e',p:'#c8c4bc',n:'#c8c4bc',b:'#c8c4bc'}[k]);
+    if(k==='c'){for(const x of [-.33,-.286,.286,.33])R(x-.014,m-.009,x+.014,m+.009,'#8a857c');for(let j=0;j<8;j++)R(-.0955+j*.025,m-.019,-.0795+j*.025,m+.019,'#c3bfb6');for(const s of [-.19,.19])R(s-.055,m-.018,s+.055,m+.018,'#b9b5ac');}
+    if(k==='s')R(-.33,m-.014,.33,m+.014,'#7b776f');if(k==='p')for(let j=0;j<6;j++)R(-.385+j*.132,m-.018,-.275+j*.132,m+.018,'#aeaaa1');if(k==='n')R(-.3,m-.02,.3,m+.02,'#8a857c');led();});
 }
-const rackMap=canvasTex(128,256,(g,w,h)=>rackFace(g,w,h,false));
-const rackEm=canvasTex(128,256,(g,w,h)=>rackFace(g,w,h,true));
+const rackMap=canvasTex(512,1024,(g,w,h)=>rackFace(g,w,h,false));
+const rackEm=canvasTex(256,512,(g,w,h)=>rackFace(g,w,h,true));
 function dieDraw(g,w,h,em){
   seed=42;
   g.fillStyle=em?'#000':'#aab2bf';g.fillRect(0,0,w,h);
@@ -189,14 +198,11 @@ B.add(box(0.5,9,32),M.white,HX+41.75,4.7,HZ);
 const PAIRS=[-10.5,-3.5,3.5,10.5];
 const HERO_WALL=HX-42.6,HERO_DROP=HX-59,HERO_IN_L=HX+35-HERO_WALL;
 const ROWS=[];for(const c of PAIRS)for(const s of [-1,1])ROWS.push(HZ+c+s*1.2);
-for(const z of ROWS) B.add(box(1,2.3,1.2),M.dark,HX+36.2,FLOOR+1.15,z);
 yard(HX-64,HZ,4,PAIRS.map(c=>HZ+c));
 // interior: CDUs, cable trays, pipes
 for(const c of PAIRS){
-  B.add(box(1.4,2.2,2.2),M.grey,HX-39.6,FLOOR+1.1,HZ+c);
-  for(const s of [-1,1]) B.add(box(70,0.08,0.55),M.light,HX,FLOOR+2.55,HZ+c+s*1.2,{edges:false});
   for(const [dz,mat] of [[-0.35,M.pipeC],[0.35,M.pipeW]]){
-    B.add(cyl(.14,.14,HERO_IN_L,10),mat,(HX+35+HERO_WALL)/2,3.3,HZ+c+dz,{rz:Math.PI/2,edges:false});
+    B.add(cyl(.14,.14,HERO_IN_L,28),mat,(HX+35+HERO_WALL)/2,3.3,HZ+c+dz,{rz:Math.PI/2,edges:false});
     pipeBridge(HERO_WALL+0.6,HERO_DROP,HZ+c+dz,mat,3.3,.14);}
   bridgePosts(HERO_WALL+0.6,HZ+c);
 }
@@ -218,58 +224,32 @@ const rackGeo=box(1,2.3,1.2);
 const racks=new THREE.InstancedMesh(rackGeo,[rackSide,rackSide,rackSide,rackSide,rackFront,rackFront],RACKS.length);
 racks.castShadow=racks.receiveShadow=true;
 {const m4=new THREE.Matrix4(),eg=[];const base=new THREE.EdgesGeometry(rackGeo);
- RACKS.forEach((r,i)=>{ if(r.hero){m4.makeScale(0,0,0);} else {m4.makeTranslation(r.x,FLOOR+1.15,r.z); eg.push(base.clone().translate(r.x,FLOOR+1.15,r.z));} racks.setMatrixAt(i,m4); racks.setColorAt(i,new THREE.Color(1,1,1)); });
+ RACKS.forEach((r,i)=>{ r.near=!r.hero&&r.z===HZ+11.7&&Math.abs(r.x-HX+4.5)<8.5;if(r.hero){m4.makeScale(0,0,0);} else if(r.near){m4.makeScale(.99,.925,.95).setPosition(r.x,FLOOR+1.15,r.z-.03);} else {m4.makeTranslation(r.x,FLOOR+1.15,r.z); eg.push(base.clone().translate(r.x,FLOOR+1.15,r.z));} racks.setMatrixAt(i,m4); racks.setColorAt(i,new THREE.Color(1,1,1)); });
  campus.add(new THREE.LineSegments(mergeGeometries(eg,false),E));}
 campus.add(racks);
 
-/* hero rack, detailed */
+/* the open rack, its tray and the GPU package */
 const RACK=V(HX-4.5,FLOOR,HZ+11.7);
 const heroRack=new THREE.Group();heroRack.position.copy(RACK);campus.add(heroRack);
-const TRAY_I=12,TRAY_DY=0.118,TRAY_Y=0.15+TRAY_I*TRAY_DY,SLIDE=0.75;
-{const RB=new Bucket();
- for(const sx of [-1,1]) RB.add(box(0.02,2.3,1.2),M.white,sx*0.49,1.15,0);
- RB.add(box(1,0.05,1.2),M.white,0,0.025,0);RB.add(box(1,0.05,1.2),M.white,0,2.275,0);
- for(const sx of [-1,1])for(const sz of [-1,1]) RB.add(box(0.05,2.3,0.05),M.grey,sx*0.465,1.15,sz*0.575);
- for(let i=0;i<18;i++){ if(i===TRAY_I) continue; const y=0.15+i*TRAY_DY, sw=(i===8||i===9);
-   RB.add(box(0.9,0.09,1.1),M.light,0,y,0);
-   RB.add(box(0.9,0.09,0.02),sw?M.dark:M.grey,0,y,0.555);
-   RB.add(box(0.025,0.012,0.01),M.led,-0.38,y+0.02,0.567,{edges:false});
-   if(i%3===0) RB.add(box(0.025,0.012,0.01),M.led,-0.34,y+0.02,0.567,{edges:false});}
- // manifolds at the back
- RB.add(cyl(.025,.025,2.1,10),M.pipeC,0.38,1.15,-0.56,{edges:false});
- RB.add(cyl(.025,.025,2.1,10),M.pipeW,0.3,1.15,-0.56,{edges:false});
- RB.build(heroRack);}
+const TRAY_Y=SLOT.slot0+SLOT.hero*SLOT.pitch,SLIDE=0.75,GPU_L=V(...SLOT.gpu);
+const NEAR=RACKS.filter(r=>r.near),near=kit.copies('near',NEAR.map(r=>at(r.x,FLOOR,r.z)),emat);campus.add(near.g);NEAR.forEach((r,i)=>near.mesh.setColorAt(i,new THREE.Color(1,1,1)));
+const rackK=kit.part('rack',emat);heroRack.add(rackK.g);
+near.mesh.renderOrder=-3;rackK.g.children[0].renderOrder=-3;   // front row first, so that nothing behind it is painted for nothing
 const tray=new THREE.Group();tray.position.set(0,TRAY_Y,0);heroRack.add(tray);
-const GPU_L=V(0.2,0,0.22);
-const plateMat=pmat('#bdbab4','#101b30',{rough:.4,metal:.35,extra:{transparent:true}});
-const plateEdge=emat(1);
-let heroPlate;
-{const TB=new Bucket();
- TB.add(box(0.9,0.02,1.1),M.metal,0,0,0);
- TB.add(box(0.9,0.09,0.02),M.grey,0,0.035,0.555);
- TB.add(box(0.025,0.012,0.01),M.led,-0.38,0.055,0.567,{edges:false});
- for(const sx of [-1,1]) TB.add(box(0.02,0.06,1.1),M.grey,sx*0.44,0.03,0);
- TB.add(box(0.86,0.004,1.06),M.board,0,0.012,0);
- const gpus=[[-0.2,-0.18],[0.2,-0.18],[-0.2,0.22],[0.2,0.22]];
- for(const [x,z] of gpus){
-   const hero=(x===0.2&&z===0.22);
-   if(!hero) TB.add(box(0.13,0.025,0.13),M.metal,x,0.031,z);
-   for(const [dx,mat] of [[-0.03,M.tubeC],[0.03,M.tubeW]]){const len=z+0.5-0.07;TB.add(box(0.012,0.012,len),mat,x+dx,0.046,z-0.065-len/2,{edges:false});}
- }
- for(const x of [-0.2,0.2]){TB.add(box(0.09,0.02,0.09),M.metal,x,0.026,-0.43);for(const o of [-0.1,-0.085,-0.07,0.07,0.085,0.1]) TB.add(box(0.006,0.03,0.1),M.grey,x+o,0.029,-0.43);}
- TB.add(box(0.8,0.035,0.03),M.dark,0,0.03,-0.53);
- for(const x of [-0.33,-0.27,0.27,0.33]) TB.add(box(0.035,0.02,0.05),M.grey,x,0.024,0.45);
- for(const x of [0,0.06,-0.06]) TB.add(box(0.03,0.012,0.14),M.grey,x,0.02,0.02);
- // hero GPU package
- const gx=GPU_L.x,gz=GPU_L.z;
- TB.add(box(0.11,0.004,0.11),M.dark,gx,0.016,gz);
- for(const dx of [-0.0145,0.0145]) TB.add(box(0.026,0.002,0.034),dieMat,gx+dx,0.019,gz);
- for(const sx of [-1,1])for(const dz of [-0.021,-0.007,0.007,0.021]) TB.add(box(0.016,0.003,0.012),M.grey,gx+sx*0.042,0.0195,gz+dz);
- TB.build(tray);
- const pg=box(0.13,0.025,0.13);heroPlate=new THREE.Group();heroPlate.position.set(gx,0.031,gz);
- const pm=new THREE.Mesh(pg,plateMat);pm.castShadow=true;heroPlate.add(pm);heroPlate.add(new THREE.LineSegments(new THREE.EdgesGeometry(pg),plateEdge));tray.add(heroPlate);}
-const GPU_W=RACK.clone().add(V(GPU_L.x,TRAY_Y+0.02,GPU_L.z+SLIDE));
+const trayK=['tray','boards','under'].map(n=>{const k=kit.part(n,emat,{},{pictured:n==='boards',cast:n==='tray'});tray.add(k.g);return k;});
+const pkgG=new THREE.Group();pkgG.position.copy(GPU_L);tray.add(pkgG);
+const pkgK=['pkg','base'].map(n=>{const k=kit.part(n,emat,{},{pictured:n==='base',cast:n==='pkg'});pkgG.add(k.g);return k;});
+{const TB=new Bucket();for(const [x,y,z] of SLOT.die)TB.add(box(.0254,.0013,.0324),dieMat,x,y+.00065,z);TB.build(pkgG);}
+const heroPlate=kit.part('plate',emat,{transparent:true});heroPlate.g.position.set(GPU_L.x,SLOT.plate,GPU_L.z);tray.add(heroPlate.g);
+const GPU_W=RACK.clone().add(V(GPU_L.x,TRAY_Y+GPU_L.y+.0048,GPU_L.z+SLIDE));
 const TRAY_W=RACK.clone().add(V(0,TRAY_Y,SLIDE));
+
+/* hall fittings: hoses to the racks, pipe stands, flanges, cable trays, cooling units, leaf switches */
+const FAR=PAIRS.slice(0,3),LAST=PAIRS.slice(3),span=(n,x0,dx,pairs=PAIRS)=>pairs.flatMap(c=>Array.from({length:n},(_,i)=>at(HX+x0+i*dx,FLOOR,HZ+c)));
+const fittings=[['drop',span(35,-34,2,LAST)],['dropfar',span(35,-34,2,FAR)],['flangefar',span(6,-25,10,FAR)],['stand',span(7,-30,10)],['flange',span(6,-25,10,LAST)],['cdu',span(1,-39.6,0)],
+  ['ctray',ROWS.flatMap(z=>Array.from({length:14},(_,i)=>at(HX-32.5+i*5,FLOOR,z)))],['leaf',ROWS.map(z=>at(HX+36.2,FLOOR,z))]].map(([n,m])=>{const k=kit.copies(n,m,emat,{},{cast:!n.startsWith('drop')});k.far=n.endsWith('far');k.mesh.renderOrder=-2;campus.add(k.g);return k;});
+const tileMat=emat(0);
+{const pts=[];for(let x=-41;x<=41;x+=1.2)pts.push(V(HX+x,FLOOR+.003,HZ-15),V(HX+x,FLOOR+.003,HZ+15.6));for(let z=-15;z<=15.6;z+=1.2)pts.push(V(HX-41.4,FLOOR+.003,HZ+z),V(HX+41.4,FLOOR+.003,HZ+z));campus.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),tileMat));}
 
 /* substation, pylons, buildings */
 for(let i=0;i<4;i++){const x=30+i*15,z=-100;B.add(box(6,5,4),M.grey,x,2.7,z);for(let f=-2;f<=2;f++)B.add(box(0.3,4,4.6),M.dark,x+f*1.1,2.4,z,{edges:false});
@@ -457,9 +437,9 @@ const CALLOUTS=[
   ['label.gpuRacks',V(HX+22,FLOOR+2.3,HZ+4.7),.285,.455],['label.hotAisle',V(HX+8,FLOOR+1.6,HZ-3.5),.285,.455],['label.coldAisle',V(HX+14,FLOOR+0.2,HZ+7),.285,.455],
   ['label.supply',V(HX-24,3.3,HZ-10.85),.285,.455],['label.return',V(HX+4,3.3,HZ+3.85),.285,.455],['label.cdu',V(HX-39.6,FLOOR+2.2,HZ-3.5),.285,.455],
   ['label.cableTray',V(HX+3,FLOOR+2.6,HZ+9.3),.49,.535],['label.rackRow',V(HX-9,FLOOR+2.3,HZ+11.7),.49,.535],
-  ['label.computeTrays',RACK.clone().add(V(0.25,0.15+3*TRAY_DY+0.05,0.57)),.565,.6],['label.switchTrays',RACK.clone().add(V(0.25,0.15+8.5*TRAY_DY+0.05,0.57)),.565,.6],
-  ['label.gpu',TL(-0.2,0.045,-0.18),.645,.705],['label.coldPlate',TL(0.2,0.045,0.22),.645,.67],['label.cpu',TL(-0.2,0.037,-0.43),.645,.705],['label.memory',TL(0.3,0.045,-0.43),.645,.705],['label.coolantLines',TL(-0.17,0.052,0.0),.645,.705],
-  ['label.die',GPU_W.clone().add(V(-0.0145,0,-0.008)),.725,.81],['label.hbm',GPU_W.clone().add(V(0.042,-0.0005,0.021)),.725,.785],['label.substrate',GPU_W.clone().add(V(-0.047,-0.002,-0.046)),.725,.775],
+  ['label.computeTrays',RACK.clone().add(V(0.21,SLOT.slot0+6.8*SLOT.pitch,0.575)),.565,.6],['label.switchTrays',RACK.clone().add(V(0.21,SLOT.slot0+15.8*SLOT.pitch,0.575)),.565,.6],
+  ['label.gpu',TL(-0.2,0.034,-0.18),.645,.705],['label.coldPlate',TL(0.2,0.034,0.22),.645,.67],['label.cpu',TL(-0.2,0.034,-0.43),.645,.705],['label.memory',TL(0.283,0.0135,-0.43),.645,.705],['label.coolantLines',TL(-0.118,0.053,0.0),.645,.705],
+  ['label.die',GPU_W.clone().add(V(-0.0145,0,-0.008)),.725,.81],['label.hbm',GPU_W.clone().add(V(0.033,0.0005,0.0225)),.725,.785],['label.substrate',GPU_W.clone().add(V(-0.046,-0.0015,-0.046)),.725,.775],
   ['label.spine',SPINES[2].clone().add(V(0,0.5,0)),.9,.985],['label.leaf',LEAF_TOP[3].clone(),.9,.985],['label.uplinks',V(HX-12,TRUNK_Y,ROWS[5]),.9,.985],
   ['label.checkpoint',V(LX0+0.12*72,LY0,LZ),1.04,1.13],['label.steps',V(LX0+64,LY0,LZ),1.04,1.13],
 ].map(([key,pos,a,b])=>({key,pos,a,b}));
@@ -502,6 +482,7 @@ addEventListener('resize',resize);resize();
 
 const params=new URLSearchParams(location.search);
 const FORCE_P=params.has('p')?parseFloat(params.get('p')):null;
+renderer.shadowMap.autoUpdate=false;let shadowP=-1,shadowD=0;
 let pS=FORCE_P??0,night=0,liquidT=1,last=performance.now(),frames=0;
 const cam={t:V(0,0,0),d:1,az:0,el:0};
 const tmpC=new THREE.Color(),tmpV=V(0,0,0),dummy=new THREE.Object3D();
@@ -529,17 +510,22 @@ function frame(now){
   const fabricT=sstep(.86,.9,p)*(1-sstep(1.15,1.19,p));
   const trainT=sstep(1.0,1.035,p)*(1-sstep(1.125,1.16,p));
 
+  /* modelled parts: shown only where the camera can see them; fine lines fade from afar */
+  {const far=sstep(5,45,cam.d),mid=sstep(1.2,5,cam.d),open=roofT>.01,hall=open&&!(p>.625&&p<.835);
+   near.set(open?1:0,.45*(1-far),1-.45*far);rackK.set(open?1:0,.8*(1-sstep(4,14,cam.d)));trayK.forEach((k,i)=>k.set(open&&cam.d<30&&(i===0||trayT>.001)?1:0,1-sstep(1.5,6,cam.d)));for(const k of pkgK)k.set(plateT>.001?1:0,1);heroPlate.set(open?1-plateT:0,1-sstep(1.5,6,cam.d));
+   for(const k of fittings)k.set(hall&&!(k.far&&p>.57)||hall&&p>.8?1:0,.6*(1-far),1-.65*far);tileMat.userData.k=hall?.5*(1-far)*mid:0;}
   /* palette */
   for(const e of pal){e.m.color.copy(e.day).lerp(THERM,thermal*0.42*e.therm).lerp(e.night,night);}
-  for(const m of edgeMats){m.color.copy(EDGE_DAY).lerp(EDGE_NIGHT,night);m.opacity=lerp(.2,.85,night)*m.userData.k;m.visible=m.opacity>0.003;}
-  roofEdge.userData.k=1-roofT;plateEdge.userData.k=1-plateT;
+  for(const m of edgeMats){m.color.copy(EDGE_DAY).lerp(EDGE_NIGHT,night);m.opacity=lerp(.2,.85,night)*m.userData.k;m.visible=m.opacity>0.055;}
+  roofEdge.userData.k=1-roofT;
   cableMat.color.copy(EDGE_DAY).lerp(EDGE_NIGHT,night);cableMat.opacity=lerp(.55,.8,night);
   gridMat.opacity=night*0.09*(1-sstep(0,.15,globeT))*(1-sstep(.99,1.03,p)*(1-sstep(1.13,1.17,p)));
   scene.background.copy(DAY_BG).lerp(NIGHT_BG,night);scene.fog.color.copy(scene.background);
   document.body.classList.toggle('night',night>0.5);
   hemi.intensity=lerp(1.3,0.05,night);sun.intensity=lerp(2.4,0,night);
   const pg=thermal*0.5+night*lerp(0.35,0.9,sstep(1.14,1.19,p));M.pipeC.emissiveIntensity=pg;M.pipeW.emissiveIntensity=pg;
-  M.tubeC.emissiveIntensity=M.tubeW.emissiveIntensity=night*0.12;/* training simulation */
+  {const w=lerp(night*.12,pg*.7,sstep(1.5,4,cam.d));kit.update(thermal,night,{cold:w,warm:w,led:night*3,hbm:night*.10});}
+  /* training simulation */
   let compute=0,comm=0,commU=0;
   if(fabricT>0.001){
     if(sim.state==='run'||sim.state==='resume'){const ph=(time%1.7)/1.7;compute=sstep(0,.06,ph)*(1-sstep(.42,.5,ph));comm=sstep(.5,.55,ph)*(1-sstep(.93,1,ph));commU=clamp((ph-.5)/.5,0,1);}
@@ -561,13 +547,16 @@ function frame(now){
   roof.position.y=9.2+roofT*14;roofMat.opacity=1-roofT;roofMat.depthWrite=roofT<0.5;roof.visible=roofT<0.995;
   frontWall.rotation.x=wallT*Math.PI/2*0.985;
   tray.position.z=trayT*SLIDE;
-  heroPlate.position.y=0.031+plateT*0.12;plateMat.opacity=1-plateT;heroPlate.visible=plateT<0.995;
+  heroPlate.g.position.y=SLOT.plate+plateT*0.12;
+  // the shadows change only with the scroll position, or while the trucks are in view
+  if(night<.99&&(Math.abs(p-shadowP)>2e-5||cam.d!==shadowD||p<.27||p>.98)){renderer.shadowMap.needsUpdate=true;shadowP=p;shadowD=cam.d;}else if(night>=.99)shadowP=-1;
 
   /* racks: thermal colours */
   for(let i=0;i<RACKS.length;i++){const r=RACKS[i];
     tmpC.copy(HEAT_A1).lerp(HEAT_A2,r.r);const a=tmpC.clone();tmpC.copy(HEAT_L1).lerp(HEAT_L2,r.r*0.8);a.lerp(tmpC,liquidT);
     racks.setColorAt(i,a.lerp(WHITE,1-thermal));}
   racks.instanceColor.needsUpdate=true;
+  NEAR.forEach((r,i)=>{const k=RACKS.indexOf(r);racks.getColorAt(k,tmpC);near.mesh.setColorAt(i,tmpC);});near.mesh.instanceColor.needsUpdate=true;
 
   /* moving things */
   const tt=reduceMotion?0:time;
@@ -641,6 +630,7 @@ function frame(now){
   camera.position.set(cam.t.x+cam.d*Math.cos(el)*Math.sin(az),cam.t.y+cam.d*Math.sin(el),cam.t.z+cam.d*Math.cos(el)*Math.cos(az));
   camera.lookAt(cam.t);
   if(!isMobile&&!QS.has('noshift')){const w=innerWidth,h=innerHeight;camera.setViewOffset(w,h,-w*0.13*(1-0.5*sstep(.75,.8,p)*(1-sstep(.81,.85,p))),0,w,h);}
+  else if(isMobile)camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.23*trainT,innerWidth,innerHeight);
   camera.near=Math.max(0.0005,cam.d*0.02);camera.far=cam.d*60+60;camera.updateProjectionMatrix();
   scene.fog.near=cam.d*1.5;scene.fog.far=cam.d*(globeT>0?9:7);
 
@@ -682,6 +672,7 @@ function frame(now){
   if(globeT>0.4){tmpV.set(0,0,0).project(camera);siteTag.style.left=((tmpV.x+1)/2*innerWidth)+'px';siteTag.style.top=((1-tmpV.y)/2*innerHeight)+'px';siteTag.style.opacity=sstep(.5,.9,globeT);}else siteTag.style.opacity=0;
 
   composer.render(dt);
+  if(!frames)warmUp(renderer,scene,()=>composer.render(0));
   if(++frames===3){document.getElementById('veil').classList.add('gone');window.__ready=true;
     if(QS.has('go')&&!QS.has('p'))setTimeout(()=>{pS=parseFloat(QS.get('go'));scrollTo({top:pS/U*maxScroll()});},60);}
   requestAnimationFrame(frame);

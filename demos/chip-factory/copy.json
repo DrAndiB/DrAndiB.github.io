@@ -171,7 +171,7 @@
   "credits.kicker": "About this demo",
   "credits.title": "Built by Andreas Braun",
   "credits.text": "An experiment in explaining a machine through scroll and light. Part of a series with the [AI Gigafactory](https://andreasbraun.lu/demos/ai-gigafactory/) and the [Quantum Computer](https://andreasbraun.lu/demos/quantum-computer/). [More demos](https://andreasbraun.lu/demos/)",
-  "credits.small": "three.js · procedural geometry · map from Natural Earth · figures illustrative, as of late 2026",
+  "credits.small": "three.js · scanner, pods, tools and package modelled in Blender · map from Natural Earth · figures illustrative, as of late 2026",
   "credits.back": "Back to the start ↑",
 
   "label.ffu": "Filter ceiling",
