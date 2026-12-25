@@ -504,10 +504,11 @@ const stGeo = new THREE.BufferGeometry(); stGeo.setAttribute('position', new THR
 const streaks = new THREE.LineSegments(stGeo, new THREE.LineBasicMaterial({vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); streaks.frustumCulled = false; scene.add(streaks);
 
 // Sputnik
-const SPUT_TURN = QO.st ?? -2.5;   // turns the ground under the close-up: it flies from the Pacific over Peru and Brazil to the Atlantic
+let SPUT_MAP = 0; const SPUT_TURN = QO.st ?? -2.5;   // turns the ground under the close-up: it flies from the Pacific over Peru and Brazil to the Atlantic
 const SPUT_AZ = 148;   // the launch site, in degrees round from the noon point: just on the night side, as on the night of 4 October 1957
 const sputMat = spriteMat(); sputMat.uniforms.uCol.value.set(3,2.9,2.6);
 const sput = new THREE.Mesh(quad, sputMat); sput.scale.setScalar(0.1); scene.add(sput);
+const SPUT_INCL = 65, sputAxis = new V3(), sputEast = new V3();   // the orbit Sputnik flew: 65 degrees to the equator, launched to the north-east
 const padMat = spriteMat(); padMat.uniforms.uCol.value.set(2.8,2.3,1.6);   // the light at the launch site
 const pad = new THREE.Mesh(quad, padMat); pad.scale.setScalar(0.055); pad.visible = false; scene.add(pad);
 const TRAIL = 90; const trailPos = new Float32Array(TRAIL*3), trailCol = new Float32Array(TRAIL*3);
@@ -584,14 +585,18 @@ function buildTables(){ for (const name of ORDER) { const pl = planets[name], tb
   for (let i=0;i<NT;i++){ tb[i] = acc; const s = locate(Math.min(i*STEP, TOTAL-.01)).s; acc += KEP*Math.pow(semiMajor(name,s),-1.5)*STEP*K.warpT(s); } } }
 buildTables();
 let beltOrb = 0; const beltTable = new Float32Array(NT); (function(){ let acc = 0; for (let i=0;i<NT;i++){ beltTable[i] = acc; acc += KEP*STEP*K.warpT(locate(Math.min(i*STEP,TOTAL-.01)).s); } })();
-const tableAt = (tb, T) => { const x = clamp(T/STEP,0,NT-1.001), i = Math.floor(x); return lerp(tb[i], tb[i+1], x-i); };
+/* While Sputnik is seen from afar (the first 20 s of event 16, which is also what the cold open shows) the planets stand still on their orbits: it is one night in 1957. Before, Earth went
+   a quarter of the way round the Sun in that time, so the stars swept past, the ground slid under the satellite about four times too fast and the plane of its orbit kept tilting.
+   Earth still turns on its axis. The angles move on at the cut to the close-up, which is as it was. (Andreas, 25 December 2026) */
+let holdFree = false; const HOLD = 15, HOLD_S = 20, orbT = T => !holdFree && T > CUM[HOLD] && T < CUM[HOLD]+HOLD_S ? CUM[HOLD] : T;
+const tableAt = (tb, T) => { const x = clamp(orbT(T)/STEP,0,NT-1.001), i = Math.floor(x); return lerp(tb[i], tb[i+1], x-i); };
 function posAt(name, T, out){ const a = semiMajor(name, locate(Math.min(T,TOTAL-.01)).s), th = tableAt(planets[name].table, T); return out.set(Math.cos(th)*a, 0, -Math.sin(th)*a); }   // y points north: seen from there everything goes round counter-clockwise, so z runs against the angle
 const _qz = new THREE.Quaternion(), _qy = new THREE.Quaternion(), ZAX = new V3(0,0,1), YAX = new V3(0,1,0);
 function tiltOf(name, T){ return name === 'uranus' ? K.uTilt(locate(Math.min(T,TOTAL-.01)).s)*97.8*DEG : planets[name].tiltDeg*DEG; }
 function quatAt(name, T, out){ _qz.setFromAxisAngle(ZAX, tiltOf(name,T)); _qy.setFromAxisAngle(YAX, spinAt(name,T)); return out.copy(_qz).multiply(_qy); }
 /* The giant impact leaves Earth turning fast; the extra turn dies away over the following minute of film. */
 let _tTh; function spinAt(name, T){ const a = name === 'earth' ? T-(_tTh === undefined ? _tTh = timeOf(4,.37) : _tTh) : 0; const x = name === 'earth' ? T-CUM[15]-20 : -1;
-  return planets[name].spin*T+(name === 'venus' ? 0 : 2*tableAt(planets[name].table, T))+(a > 0 ? .2*13*(1-Math.exp(-a/13)) : 0)+(x >= 0 && T < CUM[16] ? SPUT_TURN-.24*x : 0); }   // the orbit is part of it: the camera goes round the Sun with the planet, and seen from there the ground must still turn eastwards (on Venus westwards). In the close-up of Sputnik, which flies east faster than the ground turns, the ground falls back
+  return planets[name].spin*T+(name === 'venus' ? 0 : 2*tableAt(planets[name].table, T))+(a > 0 ? .2*13*(1-Math.exp(-a/13)) : 0)+(x >= 0 && T < CUM[16] ? SPUT_TURN-SPUT_MAP-.24*x : 0); }   // the orbit is part of it: the camera goes round the Sun with the planet, and seen from there the ground must still turn eastwards (on Venus westwards). In the close-up of Sputnik, which flies east faster than the ground turns, the ground falls back
 
 /* ---------- camera: each event is a list of shots; "cut" jumps, otherwise values run on from the previous shot ---------- */
 const SHOTS = [
@@ -698,7 +703,8 @@ const thAt = (nm, T) => tableAt(planets[nm].table, T), PH_SAT = 2*thAt('saturn',
 const swallowT = nm => { for (let T=CUM[19]; T<CUM[20]; T+=.05) { const s = locate(T).s, sE = Math.min(s,19.75); if (ss(K.sunR(sE), K.sunR(sE)*1.12, semiMajor(nm,sE)) < .5) return T; } return CUM[20]; }, T_SWM = swallowT('mercury'), T_SWV = swallowT('venus');
 const T_LIFT = CUM[15]+4, LL = (lat, phi, out) => out.set(-Math.cos(phi)*Math.cos(lat*DEG), Math.sin(lat*DEG), Math.sin(phi)*Math.cos(lat*DEG));
 { const phi = Math.atan2(SITE.chix.z, -SITE.chix.x); LL(21.3, phi, SITE.chix); REAL.off14 = (-89.5+180)/360-phi/(2*Math.PI); }
-SITE.baik = new V3(); siteAt('earth', T_LIFT, SPUT_AZ, .12, SITE.baik); { const phi = Math.atan2(SITE.baik.z, -SITE.baik.x); LL(45.9, phi, SITE.baik); REAL.off15 = (63.3+180)/360-phi/(2*Math.PI); }
+SITE.baik = new V3(); siteAt('earth', T_LIFT, SPUT_AZ, .12, SITE.baik); { const phi = Math.atan2(SITE.baik.z, -SITE.baik.x); holdFree = true; siteAt('earth', T_LIFT, SPUT_AZ, .12, SITE.baik); holdFree = false; SPUT_MAP = phi-Math.atan2(SITE.baik.z, -SITE.baik.x);   // the planets stand still until the close-up, so the map sits a little differently on the globe: the close-up is turned back by as much and shows the ground it showed before
+  LL(45.9, phi, SITE.baik); REAL.off15 = (63.3+180)/360-phi/(2*Math.PI); }
 SITE.crater = new V3(); siteAt('earth', T_CR, CR_AZ, CR_UP, SITE.crater);   // the one impact of the bombardment that is watched from close by
 /* Theia's path, as a function of time: the camera rides along behind it */
 const _qt = new THREE.Quaternion(), _tw = new V3(), _ts = new V3();
@@ -972,10 +978,16 @@ function applyState(T, t){
     tmp3.copy(tmp2).multiplyScalar(-.80).addScaledVector(F.s, .34).addScaledVector(tmp, .34).normalize(); SPM.mesh.quaternion.setFromUnitVectors(ZAX, tmp3).multiply(qB.setFromAxisAngle(ZAX, .35+x*.06));
     posAt('earth', T, SPM.u.uEP.value); SPM.u.uL.value.copy(SPM.u.uEP.value).multiplyScalar(-1).normalize(); quatAt('earth', T, qA).invert(); SPM.u.uE.value.setFromMatrix4(m4.makeRotationFromQuaternion(qA)); SPM.u.uBeep.value = Math.exp(-(tEv-Math.floor(tEv))*5); } }
   if (sa > 0.003) {
-    const u0 = tEv-4; quatAt('earth', T_LIFT, qA); tmp2.copy(SITE.baik).applyQuaternion(qA); dirAround('earth', T, 170, .0, tmp3); tmp3.addScaledVector(UP, 1.9).addScaledVector(tmp2, -tmp3.dot(tmp2)).normalize();
-    for (let i=0;i<TRAIL;i++){ const uu = Math.max(u0 - i*0.05, 0), a = .42*uu, r = 1.004+.166*ss(0,7,uu);
-      tmp.copy(tmp2).multiplyScalar(Math.cos(a)*r).addScaledVector(tmp3, Math.sin(a)*r).add(E.g.position); trailPos[i*3]=tmp.x; trailPos[i*3+1]=tmp.y; trailPos[i*3+2]=tmp.z;
-      const f = u0 - i*0.05 > 0 ? Math.pow(1-i/TRAIL,2)*sa*1.6 : 0; trailCol[i*3]=f; trailCol[i*3+1]=f*.92; trailCol[i*3+2]=f*.8;
+    const u0 = tEv-4; quatAt('earth', T_LIFT, qA); tmp2.copy(SITE.baik).applyQuaternion(qA);
+    // one fixed circle through the place the launch site had at lift-off: east is the way the ground turns, and the heading follows from the inclination and the site's latitude
+    sputAxis.set(0,1,0).applyQuaternion(qA); sputEast.copy(sputAxis).cross(tmp2).normalize(); tmp3.copy(tmp2).cross(sputEast);
+    { const hz = Math.min(1, Math.cos(SPUT_INCL*DEG)/Math.sqrt(1-Math.pow(tmp2.dot(sputAxis),2))); tmp3.multiplyScalar(Math.sqrt(1-hz*hz)).addScaledVector(sputEast, hz).normalize(); }
+    // The foot of the trail stays on the launch site: what was laid down in the first 2.5 s of the flight, low in the air, turns on with the ground, and the trail fades out towards the site.
+    // Before, the foot stayed where the site had been at lift-off and the site's light slid away from under it. (Andreas, 25 December 2026)
+    for (let i=0;i<TRAIL;i++){ const age = i*0.05, uu = Math.max(u0 - age, 0), a = .42*uu, r = 1.004+.166*ss(0,7,uu);
+      tmp.copy(tmp2).multiplyScalar(Math.cos(a)*r).addScaledVector(tmp3, Math.sin(a)*r); if (i && uu < 2.5) tmp.applyAxisAngle(sputAxis, (1-ss(0,2.5,uu))*planets.earth.spin*Math.min(age, Math.max(u0,0)));
+      tmp.add(E.g.position); trailPos[i*3]=tmp.x; trailPos[i*3+1]=tmp.y; trailPos[i*3+2]=tmp.z;
+      const f = u0 - age > 0 ? Math.pow(1-i/TRAIL,2)*ss(0,1,uu)*sa*1.6 : 0; trailCol[i*3]=f; trailCol[i*3+1]=f*.92; trailCol[i*3+2]=f*.8;
       if (i===0) sput.position.copy(tmp); }
     trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true;
     // in the score Sputnik beeps once a second from lift-off: the satellite pulses with each beep
