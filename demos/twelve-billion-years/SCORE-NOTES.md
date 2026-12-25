@@ -4,6 +4,25 @@ Running notes from the chat that works on the picture, for the session that work
 
 The picture is being reworked after Andreas's review of 18 December. Timings will change, and he has said that rescoring afterwards is fine. So: collect notes here, do not rescore yet.
 
+## 25 December: Sputnik, the orbit and the moving Earth
+
+From the session that works on the score, for the chat that works on the picture. Andreas asked me directly: "Minor point on twelve billion years, but the sputnik orbit circle and the moving earth look odd". Two changes in `solar.js`, nothing else; no length, no cue and no text changed (`__tby.cues()` still equals `cues.json`).
+
+What was odd, measured in the code:
+
+- Earth goes round the Sun at 4.5 degrees a second in the film (`KEP`, a year of 80 s). During the 26 s of the flight that is 117 degrees. The camera is fixed to the Sun's direction, so the stars swept past, and the ground slid under the satellite at about 6 degrees a second: 93 degrees for one 15-second orbit, where the real Earth turns 24 degrees during one orbit of Sputnik.
+- The orbit was spanned by the launch site at lift-off (fixed in space) and a direction tied to the Sun (`dirAround('earth', T, 170, ...)`, moving with `T`). So its plane tilted all the time, and the trail, drawn new each frame on the plane of that moment, did not lie on the path the satellite had flown.
+
+What is there now:
+
+- `orbT` and `HOLD = 15`, next to `tableAt`: during event 16 the orbital angles of all planets are held at their value at its start. Earth still turns on its axis (1.7 degrees a second, 26 degrees an orbit). The angles move on to their old values at the end of the event, in the black before chapter 5, so every later scene is as it was. The cold open uses the same times and has the same picture.
+- The orbit is one fixed circle through the place the launch site had at lift-off, with the inclination Sputnik had: `SPUT_INCL = 65` degrees, launched to the north-east (the heading follows from the inclination and the site's latitude). Radius, speed (15 s an orbit) and the climb over 7 s are as before.
+- In the frame: it rises up and to the right from the site, goes behind Earth about 3 s after lift-off, comes round at the lower limb about 12 s after, crosses the night side in front of Earth (around 417 s) and goes over the top again.
+
+- Second round the same day, after Andreas saw it ("The path still moves away from the launch point. Maybe the path can fade to mask it?"): the foot of the trail had stayed where the site was at lift-off while the site's light turned on with the ground. In the trail loop, what was laid down in the first 2.5 s of the flight now turns with the ground (fully at the foot, not at all from 2.5 s on), and the trail's brightness goes to nothing over its first second, towards the site. Checked at 402.8 to 407 s: the foot stays just above the site's light until both are gone.
+
+One thing I saw and left alone, for you and Andreas: in the film the planets go round the Sun clockwise seen from the side Earth's north pole is on (`th` grows from +x to +z), while Earth turns the right way, eastward. In the real solar system both run the same way. It is only visible where a wide shot shows orbital motion, and changing it would mirror every wide shot.
+
 ## 20 December: Andreas has heard it. Softer after the impacts, and no dip before the Sun
 
 From the session that works on the score, for the chat that works on the picture.

@@ -443,6 +443,7 @@ const streaks = new THREE.LineSegments(stGeo, new THREE.LineBasicMaterial({verte
 const SPUT_AZ = 148;   // the launch site, in degrees round from the noon point: just on the night side, as on the night of 4 October 1957
 const sputMat = spriteMat(); sputMat.uniforms.uCol.value.set(3,2.9,2.6);
 const sput = new THREE.Mesh(quad, sputMat); sput.scale.setScalar(0.1); scene.add(sput);
+const SPUT_INCL = 65, sputAxis = new V3(), sputEast = new V3();   // the orbit Sputnik flew: 65 degrees to the equator, launched to the north-east
 const padMat = spriteMat(); padMat.uniforms.uCol.value.set(2.8,2.3,1.6);   // the light at the launch site
 const pad = new THREE.Mesh(quad, padMat); pad.scale.setScalar(0.055); pad.visible = false; scene.add(pad);
 const TRAIL = 90; const trailPos = new Float32Array(TRAIL*3), trailCol = new Float32Array(TRAIL*3);
@@ -519,7 +520,11 @@ function buildTables(){ for (const name of ORDER) { const pl = planets[name], tb
   for (let i=0;i<NT;i++){ tb[i] = acc; const s = locate(Math.min(i*STEP, TOTAL-.01)).s; acc += KEP*Math.pow(semiMajor(name,s),-1.5)*STEP*K.warpT(s); } } }
 buildTables();
 let beltOrb = 0; const beltTable = new Float32Array(NT); (function(){ let acc = 0; for (let i=0;i<NT;i++){ beltTable[i] = acc; acc += KEP*STEP*K.warpT(locate(Math.min(i*STEP,TOTAL-.01)).s); } })();
-const tableAt = (tb, T) => { const x = clamp(T/STEP,0,NT-1.001), i = Math.floor(x); return lerp(tb[i], tb[i+1], x-i); };
+/* During Sputnik (event 16) the planets stand still on their orbits: it is one night in 1957. Before, Earth went a third of the way round the Sun during the flight, so the sky swept past,
+   the ground slid under the satellite about four times too fast and the plane of its orbit kept tilting. Earth still turns on its axis. The angles move on to where they would have been
+   in the black between chapters 4 and 5. (Andreas, 25 December 2026) */
+const HOLD = 15, orbT = T => T > CUM[HOLD] && T < CUM[HOLD+1] ? CUM[HOLD] : T;
+const tableAt = (tb, T) => { const x = clamp(orbT(T)/STEP,0,NT-1.001), i = Math.floor(x); return lerp(tb[i], tb[i+1], x-i); };
 function posAt(name, T, out){ const a = semiMajor(name, locate(Math.min(T,TOTAL-.01)).s), th = tableAt(planets[name].table, T); return out.set(Math.cos(th)*a, 0, Math.sin(th)*a); }
 const _qz = new THREE.Quaternion(), _qy = new THREE.Quaternion(), ZAX = new V3(0,0,1), YAX = new V3(0,1,0);
 function tiltOf(name, T){ return name === 'uranus' ? K.uTilt(locate(Math.min(T,TOTAL-.01)).s)*97.8*DEG : planets[name].tiltDeg*DEG; }
@@ -869,10 +874,16 @@ function applyState(T, t){
   // Sputnik: lift-off just on the night side of the day-night line, then orbit
   const sa = K.sput(s); sput.visible = trail.visible = sa > 0.003;
   if (sa > 0.003) {
-    const u0 = tEv-4; quatAt('earth', T_LIFT, qA); tmp2.copy(SITE.baik).applyQuaternion(qA); dirAround('earth', T, 170, .0, tmp3); tmp3.addScaledVector(UP, 1.9).addScaledVector(tmp2, -tmp3.dot(tmp2)).normalize();
-    for (let i=0;i<TRAIL;i++){ const uu = Math.max(u0 - i*0.05, 0), a = .42*uu, r = 1.004+.166*ss(0,7,uu);
-      tmp.copy(tmp2).multiplyScalar(Math.cos(a)*r).addScaledVector(tmp3, Math.sin(a)*r).add(E.g.position); trailPos[i*3]=tmp.x; trailPos[i*3+1]=tmp.y; trailPos[i*3+2]=tmp.z;
-      const f = u0 - i*0.05 > 0 ? Math.pow(1-i/TRAIL,2)*sa*1.6 : 0; trailCol[i*3]=f; trailCol[i*3+1]=f*.92; trailCol[i*3+2]=f*.8;
+    const u0 = tEv-4; quatAt('earth', T_LIFT, qA); tmp2.copy(SITE.baik).applyQuaternion(qA);
+    // one fixed circle through the place the launch site had at lift-off: east is the way the ground turns, and the heading follows from the inclination and the site's latitude
+    sputAxis.set(0,1,0).applyQuaternion(qA); sputEast.copy(sputAxis).cross(tmp2).normalize(); tmp3.copy(tmp2).cross(sputEast);
+    { const hz = Math.min(1, Math.cos(SPUT_INCL*DEG)/Math.sqrt(1-Math.pow(tmp2.dot(sputAxis),2))); tmp3.multiplyScalar(Math.sqrt(1-hz*hz)).addScaledVector(sputEast, hz).normalize(); }
+    // The foot of the trail stays on the launch site: what was laid down in the first 2.5 s of the flight, low in the air, turns on with the ground, and the trail fades out towards the site.
+    // Before, the foot stayed where the site had been at lift-off and the site's light slid away from under it. (Andreas, 25 December 2026)
+    for (let i=0;i<TRAIL;i++){ const age = i*0.05, uu = Math.max(u0 - age, 0), a = .42*uu, r = 1.004+.166*ss(0,7,uu);
+      tmp.copy(tmp2).multiplyScalar(Math.cos(a)*r).addScaledVector(tmp3, Math.sin(a)*r); if (i && uu < 2.5) tmp.applyAxisAngle(sputAxis, (1-ss(0,2.5,uu))*planets.earth.spin*Math.min(age, Math.max(u0,0)));
+      tmp.add(E.g.position); trailPos[i*3]=tmp.x; trailPos[i*3+1]=tmp.y; trailPos[i*3+2]=tmp.z;
+      const f = u0 - age > 0 ? Math.pow(1-i/TRAIL,2)*ss(0,1,uu)*sa*1.6 : 0; trailCol[i*3]=f; trailCol[i*3+1]=f*.92; trailCol[i*3+2]=f*.8;
       if (i===0) sput.position.copy(tmp); }
     trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true;
     // in the score Sputnik beeps once a second from lift-off: the satellite pulses with each beep
