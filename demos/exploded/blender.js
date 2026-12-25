@@ -53,7 +53,7 @@ export async function startBlender(machine, { sets, swap, small = 0, glow = {}, 
   }
 
   async function load() {
-    const ktx = new KTX2Loader().setTranscoderPath('../vendor/addons/libs/basis/'), probe = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') }); ktx.detectSupport(probe); probe.dispose(); probe.forceContextLoss();
+    const ktx = new KTX2Loader().setTranscoderPath(new URL('vendor/addons/libs/basis/', import.meta.url).href), probe = new THREE.WebGLRenderer({ canvas: document.createElement('canvas') }); ktx.detectSupport(probe); probe.dispose(); probe.forceContextLoss();
     const [g, env] = await Promise.all([new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder).loadAsync(glb), new RGBELoader().loadAsync(envFile)]); const out = {};
     env.mapping = THREE.EquirectangularReflectionMapping; newEnv = env;
     g.scene.updateMatrixWorld(true);
