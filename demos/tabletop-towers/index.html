@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tabletop Towers: Andreas Braun</title>
+<meta name="description" content="Plush kings on toy castles, a spoon for a catapult and a kitchen table as the battlefield. Pull back, let go, and bat his marbles away with a frying pan. One thumb, half a minute a castle.">
+<meta property="og:title" content="Tabletop Towers">
+<meta property="og:description" content="Knock the king off his castle with a spoon and a marble. Twelve castles, one thumb.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f1a17">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ffc93c'/%3E%3Cpath d='M12 54V22h9v7h6v-7h10v7h6v-7h9v32z' fill='%23d8412f' stroke='%231f1a17' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M26 54V43a6 6 0 0 1 12 0v11z' fill='%231f1a17'/%3E%3Cpath d='M23 18V8l5 4 4-6 4 6 5-4v10z' fill='%23fff4dc' stroke='%231f1a17' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/game.css">
+<link rel="modulepreload" href="vendor/three.bundle.js">
+</head>
+<body data-screen="boot">
+<canvas id="game" aria-label="Game view"></canvas>
+<div id="stick"></div>
+
+<div id="hud" class="hidden">
+  <div id="rush"></div>
+  <div id="tags"></div>
+  <div id="topmid"><div id="num"></div><div id="sub"></div><div id="tries"></div></div>
+  <div id="ladder"></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="combo"></div>
+  <div id="event-hud"></div>
+  <div id="bottom"><div id="hint"></div><div id="gauge"></div></div>
+  <button id="btn-pause" class="icon-btn" aria-label="Pause"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button>
+</div>
+
+<!-- Home -->
+<section id="screen-home" class="screen">
+  <h1 class="logo"><span class="l1">Tabletop</span><span class="l2">Towers</span></h1>
+  <div class="hatbar">
+    <button id="hat-prev" class="round" aria-label="Hat before">‹</button>
+    <div id="hat-name"></div>
+    <button id="hat-next" class="round" aria-label="Next hat">›</button>
+  </div>
+  <div class="home-buttons">
+    <button id="btn-cup" class="btn big yellow"><b id="cup-name"></b><small>three kings, about 2 minutes</small></button>
+    <div class="two">
+      <button id="btn-castles" class="btn"><b>Castles</b><small id="coin-count"></small></button>
+      <button id="btn-party" class="btn"><b>Together</b><small>pass it round</small></button>
+    </div>
+    <div class="icons">
+      <button id="btn-face" class="face-btn" aria-label="Pick your king"></button>
+      <button id="btn-options" class="icon-btn light" aria-label="Options"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+      <button id="btn-sound" class="icon-btn light" aria-label="Sound"></button>
+      <button id="btn-fs" class="icon-btn light" aria-label="Fullscreen">⛶</button>
+    </div>
+  </div>
+  <a class="site-link" href="https://andreasbraun.lu/demos/">andreasbraun.lu</a>
+</section>
+
+<!-- Castles -->
+<section id="screen-castles" class="screen">
+  <div class="panel tall">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Castles</h2><span id="castles-total" class="pill"></span></header>
+    <p class="lead">Win the bronze round to open the silver one, then gold.</p>
+    <div id="castle-grid" class="castle-grid"></div>
+  </div>
+</section>
+
+<!-- Together -->
+<section id="screen-party" class="screen">
+  <div class="panel tall">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Together</h2><span></span></header>
+    <p class="lead">One phone, taking turns at the same castle: three shots each, a point for every block that falls.</p>
+    <div id="party-list"></div>
+    <button id="party-add" class="btn dashed">+ Add a player</button>
+    <div class="opt"><span>Castles</span><div class="seg" id="party-n"><button data-n="1">1</button><button data-n="3">3</button><button data-n="5">5</button></div></div>
+    <button id="btn-party-go" class="btn big yellow">Start</button>
+  </div>
+</section>
+
+<!-- Kings -->
+<section id="screen-kings" class="screen">
+  <div class="panel tall">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Pick a king</h2><span></span></header>
+    <div id="king-grid" class="king-grid"></div>
+  </div>
+</section>
+
+<!-- Options -->
+<section id="screen-options" class="screen">
+  <div class="panel">
+    <header><button class="round back" data-back aria-label="Back">‹</button><h2>Options</h2><span></span></header>
+    <div class="opt"><span>Easy helper<small>more time and a longer line to aim by, for small hands</small></span><div class="seg" data-opt="easy"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+    <div class="opt"><span>Music</span><div class="seg" data-opt="music"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="opt touch-only"><span>Vibration</span><div class="seg" data-opt="haptics"><button data-v="true">On</button><button data-v="false">Off</button></div></div>
+    <div class="opt app-only"><span>Screen</span><div class="seg" data-opt="orient"><button data-v="auto">Auto</button><button data-v="portrait">Portrait</button><button data-v="landscape">Landscape</button></div></div>
+    <div class="opt"><span>Graphics</span><div class="seg" data-opt="quality"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div></div>
+    <div class="opt"><span>Game log<small id="log-n"></small></span><div class="seg" id="log-buttons"><button id="log-copy">Copy</button><button id="log-send">Send</button><button id="log-clear">Clear</button></div></div>
+  </div>
+</section>
+
+<!-- Before a castle -->
+<section id="screen-card" class="screen">
+  <div class="card">
+    <p id="card-kicker" class="kicker"></p>
+    <div id="card-icon"></div>
+    <h2 id="card-title"></h2>
+    <p id="card-goal" class="goal"></p>
+    <div id="card-how"></div>
+    <p id="card-foe"></p>
+    <div id="card-foot"></div>
+  </div>
+</section>
+
+<!-- Pause -->
+<section id="screen-pause" class="screen">
+  <div class="panel small">
+    <h2>Paused</h2>
+    <button id="btn-resume" class="btn big yellow">Carry on</button>
+    <button id="btn-restart" class="btn">Start again</button>
+    <button id="btn-quit" class="btn">Leave</button>
+  </div>
+</section>
+
+<!-- After a castle -->
+<section id="screen-result" class="screen">
+  <div class="card result">
+    <p id="res-kicker" class="kicker"></p>
+    <div id="res-coin"></div>
+    <h2 id="res-title"></h2>
+    <p id="res-line" class="goal"></p>
+    <div id="res-list"></div>
+    <div id="res-buttons" class="res-buttons"></div>
+  </div>
+</section>
+
+<div id="confetti" aria-hidden="true"></div>
+<div id="boot"><div class="boot-fig"></div><p>Laying the table…</p></div>
+<script>
+// a file that did not arrive would leave the loading screen up for ever
+window.__bootFailed = function (why) {
+  var b = document.getElementById('boot');
+  if (b.classList.contains('done')) return;
+  b.innerHTML = '<p>The kitchen did not open.<br><small></small></p><button class="btn yellow">Try again</button>';
+  b.querySelector('small').textContent = why || 'Some of it did not load.';
+  b.querySelector('button').onclick = function () { location.reload(); };
+};
+window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') window.__bootFailed(); }, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
