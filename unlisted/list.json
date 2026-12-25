@@ -1,0 +1,98 @@
+{
+  "groups": [
+    {
+      "id": "try",
+      "title": "Games and tools",
+      "look": "cards",
+      "items": [
+        {
+          "title": "Tabletop Towers",
+          "url": "/demos/tabletop-towers/",
+          "kicker": "Game",
+          "added": "2026-12-25",
+          "text": "Twelve toy castles on the kitchen table, each with one trick. Pull back, let go, and bat the king's marbles away.",
+          "img": "tabletop-towers.webp"
+        },
+        {
+          "title": "Tabletop Trials",
+          "url": "/demos/tabletop-trials/",
+          "kicker": "Game",
+          "added": "2026-12-24",
+          "text": "The rebuilt sports game: twelve events around the house, played with one thumb.",
+          "img": "tabletop-trials.webp"
+        },
+        {
+          "title": "Physical AI benchmark",
+          "url": "/demos/physical-ai-benchmark/",
+          "kicker": "Tool",
+          "added": "2026-12-23",
+          "text": "Where the EU stands in robotics and physical AI against five other countries. The data is encrypted; the page asks for the passphrase.",
+          "icon": "lock"
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "title": "Before and after",
+      "look": "cards",
+      "items": [
+        {
+          "title": "Tabletop Trials: before and after",
+          "url": "/demos/tabletop-trials-compare/",
+          "kicker": "Comparison",
+          "added": "2026-12-24",
+          "text": "The events with the old and the new models, and the recorded sounds.",
+          "img": "tabletop-trials-compare.webp"
+        },
+        {
+          "title": "Tabletop Turbo: old and new",
+          "url": "/demos/tabletop-turbo-asset-viewer/",
+          "kicker": "3D viewer",
+          "added": "2026-12-22",
+          "text": "Every remodelled vehicle and table next to its old version, to turn and zoom.",
+          "img": "tabletop-turbo-viewer.webp"
+        },
+        {
+          "title": "Alien Worlds: before and after",
+          "url": "/demos/alien-worlds-review/",
+          "kicker": "Comparison",
+          "added": "2026-12-22",
+          "text": "Pictures of the new stones, plants, jets and planets in Ten Alien Worlds.",
+          "img": "alien-worlds-review.webp"
+        }
+      ]
+    },
+    {
+      "id": "apps",
+      "title": "Android apps",
+      "note": "Each link opens the download page on GitHub. Tap the .apk file there.",
+      "look": "rows",
+      "items": [
+        { "title": "Tabletop Towers", "url": "https://github.com/DrAndiB/TabletopTowers/releases/tag/android-rework", "text": "The rebuilt castle game." },
+        { "title": "Tabletop Trials", "url": "https://github.com/DrAndiB/TabletopTrials/releases/tag/android-rework", "text": "The rebuilt sports game." },
+        { "title": "Tabletop Turbo", "url": "https://github.com/DrAndiB/TabletopTurbo/releases/tag/android-preview", "text": "The racing game." },
+        { "title": "Small State", "url": "https://github.com/DrAndiB/small-state/releases/tag/android-preview", "text": "Strategy game: a tiny country between three empires." },
+        { "title": "Dispatch", "url": "https://github.com/DrAndiB/dispatch/releases/tag/android-preview", "text": "Strategy game about commanding by courier. Parked." },
+        { "title": "Object Scan and Lens Probe", "url": "https://github.com/DrAndiB/lens-probe/releases", "text": "3D scanner for small objects." },
+        { "title": "Moderator Timer", "url": "https://github.com/DrAndiB/moderator-timer/releases", "text": "Speaking-time timer with very large digits." },
+        { "title": "Orbitarium", "url": "https://github.com/DrAndiB/Orbitarium/releases", "text": "Chemistry learning app, a planetarium for atoms." },
+        { "title": "Guitar Tuner", "url": "https://github.com/DrAndiB/guitar-tuner/releases", "text": "Tuner, chord sheet reader and metronome." },
+        { "title": "GPS Toolbox", "url": "https://github.com/DrAndiB/gps-toolbox/releases", "text": "Satellite readouts, sky plot and field tools." }
+      ]
+    },
+    {
+      "id": "old",
+      "title": "Old test pages",
+      "note": "Their finished versions are on the normal pages. The three engine pages have to stay, because the normal pages load their parts from them.",
+      "look": "rows",
+      "items": [
+        { "title": "The Quantum Computer", "url": "/demos/quantum-computer-blender/", "live": "/demos/quantum-computer/", "added": "2026-12-23" },
+        { "title": "The Chip Factory", "url": "/demos/chip-factory-blender/", "live": "/demos/chip-factory/", "added": "2026-12-23" },
+        { "title": "The AI Gigafactory", "url": "/demos/ai-gigafactory-blender/", "live": "/demos/ai-gigafactory/", "added": "2026-12-23" },
+        { "title": "Radial Engine", "url": "/demos/exploded/radial-engine-blender/", "live": "/demos/exploded/radial-engine/", "added": "2026-12-22" },
+        { "title": "Beam Engine", "url": "/demos/exploded/beam-engine-blender/", "live": "/demos/exploded/beam-engine/", "added": "2026-12-22" },
+        { "title": "Turbofan", "url": "/demos/exploded/turbofan-blender/", "live": "/demos/exploded/turbofan/", "added": "2026-12-22" }
+      ]
+    }
+  ]
+}
