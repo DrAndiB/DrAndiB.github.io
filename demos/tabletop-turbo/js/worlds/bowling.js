@@ -121,6 +121,9 @@ export default {
     envIntensity: 0.3, exposure: 1.14, background: 0x050407, shadowRadius: 2.4,
   },
 
+  // called when the table is left: drop what build() kept, so the whole scene can be freed
+  unload() { A = null; },
+
   async build(K) {
     const { THREE: T, TX, r, track } = K;
     const BU = K.BufferGeometryUtils;
@@ -250,7 +253,7 @@ export default {
     });
     const envTex = tex(envC, [1, 1], false);
     envTex.mapping = T.EquirectangularReflectionMapping;
-    if (BL) for (const m of [BL.mat, BL.matte, BL.thin]) { m.envMap = envTex; m.envMapIntensity = 0.9; }
+    if (BL) for (const m of [BL.mat, BL.matte, BL.thin, BL.leafy]) { m.envMap = envTex; m.envMapIntensity = 0.9; }
 
     // ============================================================ lane maple (13 boards across a 35-unit tile)
     const BOARD = (2 * LHW) / 39;

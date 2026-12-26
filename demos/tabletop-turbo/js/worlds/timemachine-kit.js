@@ -38,7 +38,7 @@ export function tmTools(K) {
   // Objects made in Blender (js/props.js): after use(BL), whatever is built with { model: 'name' } comes from there;
   // several names: variants taking turns, a function (o, i): the name for this one. thin: leaves, seen from both sides; plain: only the main part casts a shadow
   let BL = null;
-  const use = (models) => { BL = models; }, rel = (a, s = 1) => (a == null ? undefined : a / s);
+  const use = (models) => { BL = models; }, models = () => BL, rel = (a, s = 1) => (a == null ? undefined : a / s);
   const waiting = [];
   function instances(geo, mat, list, { model, thin, plain, cell, room, ...opts } = {}) {
     if (!BL || !model) return K.instances(geo, mat, list, opts);
@@ -87,7 +87,7 @@ export function tmTools(K) {
   }
   // a toy: its parts merged into one mesh at (x, y, z), turned to heading `angle` (local +x points along it)
   function toy(parts, mat, x = 0, y = 0, z = 0, angle = 0, opts = {}) {
-    const m = BL && opts.model ? new T.Group().add(BL.mesh(opts.model)) : new T.Mesh(geoOf(parts), mat);
+    const m = BL && opts.model ? new T.Group().add(BL.mesh(opts.model)) : BL && parts.build ? new T.Group().add(parts.build(BL)) : new T.Mesh(geoOf(parts), mat); // (build: xmas-kit.js)
     m.position.set(x, y, z); m.rotation.y = -angle;
     if (opts.scale) m.scale.setScalar(opts.scale);
     return K.add(m, opts);
@@ -102,13 +102,14 @@ export function tmTools(K) {
   }
 
   // the table with its floor far below; returns the wood material
-  function table({ w, d, wood = [0xb07a45, 0x6e4524, 0xd7a46b], floorA = '#c9b79c', floorB = '#8f5f45', floorY = -76, legs = true, top = -0.02 }) {
+  function table({ w, d, wood = [0xb07a45, 0x6e4524, 0xd7a46b], floorA = '#c9b79c', floorB = '#8f5f45', floorY = -76, legs = true, top = -0.02, slab = true }) {
     const oak = TX.woodTextures({ size: 512, seed: 4, planks: 4, base: wood[0], dark: wood[1], light: wood[2], ringFreq: 18, gap: 0.004, roughBase: 0.5 });
     for (const t of Object.values(oak)) { t.repeat.set(w / 64, d / 64); t.rotation = PI / 2; t.center.set(0.5, 0.5); }
     const mat = K.std({ map: oak.map, normalMap: oak.normalMap, roughnessMap: oak.roughnessMap, normalScale: new T.Vector2(0.6, 0.6) });
-    K.mesh(new T.BoxGeometry(w, 4, d), mat, 0, top - 2, 0, { cast: false });
+    // slab: false leaves the top and its apron to the table (one that cuts a notch into them, say)
+    if (slab) K.mesh(new T.BoxGeometry(w, 4, d), mat, 0, top - 2, 0, { cast: false });
     const legMat = K.std({ color: wood[1], roughness: 0.6 });
-    K.mesh(new T.BoxGeometry(w - 14, 8, d - 14), legMat, 0, top - 8, 0, { cast: false });
+    if (slab) K.mesh(new T.BoxGeometry(w - 14, 8, d - 14), legMat, 0, top - 8, 0, { cast: false });
     if (legs) for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.mesh(new T.BoxGeometry(8, -floorY - 4, 8), legMat, sx * (w / 2 - 12), (floorY - 4) / 2, sz * (d / 2 - 12), { cast: false });
     const c = TX.makeCanvas(256), g = c.getContext('2d');
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
@@ -283,7 +284,7 @@ export function tmTools(K) {
     return K.mesh(new T.PlaneGeometry(w, d), top, x, y, z, { rx: -PI / 2, rz: -ang, cast: false });
   }
   const sAt = (x, z) => track.nearest(x, z).s;
-  return { T, G, P, geoOf, use, instances, settle, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
+  return { T, G, P, geoOf, use, models, instances, settle, toy, wedge, table, road, cutRibbon, groundCanvas, groundUV, signBoard, bunting, decal, flat, startLine, edges, scatter, sAt, PI, TAU };
 }
 
 // shove every car within R of (x, z) outwards and spin it (a stomp, a cannonball, a punch)
