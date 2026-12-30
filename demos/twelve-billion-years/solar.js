@@ -1,4 +1,4 @@
-/* Twelve billion years: scene, timeline, staging and interface. Shaders are in glsl.js, texts in index.html. */
+/* Twelve billion years: scene, timeline, staging and interface. Shaders are in glsl.js, texts in index.html (English) and de.js (German). */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -10,17 +10,25 @@ import * as G from './glsl.js';
 import { makeFx } from './fx.js';
 import { loadTheia } from './theia.js';
 import { loadSputnik } from './sputnik.js';
+import { DE, lang, say, onLang } from './lang.js';
 
 const $ = id => document.getElementById(id);
 const V3 = THREE.Vector3, SRGB = THREE.SRGBColorSpace;
 const QO = window.__TBY_Q || {};
 
 /* ---------- texts ---------- */
-const TEXTS = JSON.parse($('texts').textContent);
+const FILM = {en:JSON.parse($('texts').textContent)};
+FILM.de = Object.assign({}, FILM.en, DE.film, {events:FILM.en.events.map(e => Object.assign({}, e, {span:''}, DE.film.events[e.id]))});
+/* TEXTS, EV and CHN stay the same objects and are filled again when the language changes. Text edits are kept for each language on its own. */
+const TEXTS = {}, EV = FILM.en.events.map(() => ({})), CHN = [];
 let saved = {};
-try { saved = JSON.parse(localStorage.getItem('tby-texts') || '{}') || {}; } catch (e) { saved = {}; }
-const TOP0 = {hook:TEXTS.hook, coda:TEXTS.coda}; if (saved._top) Object.assign(TEXTS, saved._top);
-const EV = TEXTS.events.map(e => Object.assign({}, e, saved[e.id] || {}));
+const savedKey = () => lang === 'de' ? 'tby-texts-de' : 'tby-texts';
+function fillTexts(){
+  try { saved = JSON.parse(localStorage.getItem(savedKey()) || '{}') || {}; } catch (e) { saved = {}; }
+  const own = FILM[lang]; for (const k in TEXTS) delete TEXTS[k]; Object.assign(TEXTS, own, saved._top);
+  own.events.forEach((e,i) => Object.assign(EV[i], {span:''}, e, saved[e.id])); CHN.splice(0, CHN.length, ...own.chapters);
+}
+fillTexts();
 const N = EV.length;
 /* The score is master: a bar lasts 4 seconds throughout, every event is a whole number of bars, and the hard impacts fall on a bar line. */
 const DUR0 = [28,36,32,32,44,28,36,32,28,28,24,24,24,32,32,36,24,28,28,44,40];   // the lengths the first score was written to
@@ -1009,8 +1017,8 @@ function applyState(T, t){
 }
 
 /* ---------- labels ---------- */
-const labelEls = {};
-for (const name of ORDER) { const el = document.createElement('span'); el.textContent = planets[name].label; $('labels').appendChild(el); labelEls[name] = el; }
+const labelEls = {}, nameOf = name => (TEXTS.names && TEXTS.names[name]) || planets[name].label;
+for (const name of ORDER) { const el = document.createElement('span'); el.textContent = nameOf(name); $('labels').appendChild(el); labelEls[name] = el; }
 let W = 1, H = 1; const placed = [];
 function updateLabels(){
   placed.length = 0; const dim = grade.uniforms.uFade.value;
@@ -1042,10 +1050,10 @@ function capSet(el, html){
   if (el.classList.contains('in')) { el.classList.remove('in'); el._t = setTimeout(set, 430); } else set();
 }
 const capNow = (el, html) => { el._want = html; clearTimeout(el._t); el.innerHTML = html; el.classList.toggle('in', !!html); };
-const sentences = x => x.replace(/([.!?])\s+(?=[A-Z0-9“"‘(−+])/g, '$1\n').split('\n').filter(Boolean);
+const sentences = x => x.replace(/([.!?])\s+(?=[A-ZÄÖÜ0-9“„"‘(−+])/g, '$1\n').split('\n').filter(Boolean);
 const T_TITLE = 4.3, T_CAP = 4.9;
 /* Five chapters. Only a chapter opens with a title card and a fade through black; the events inside it are joined by cuts and named by a small line. */
-const CHAP = [0,0,0,0, 1,1,1,1, 2,2, 3,3,3,3,3,3, 4,4,4,4,4], CHN = TEXTS.chapters || ['I','II','III','IV','V'];
+const CHAP = [0,0,0,0, 1,1,1,1, 2,2, 3,3,3,3,3,3, 4,4,4,4,4];
 const chapStart = e => e === 0 || CHAP[e] !== CHAP[e-1], tCap = e => chapStart(e) ? T_CAP : 1.2;
 const RUN_ON = new Set([1]);   // events that begin without the dip in brightness, because the camera and the picture run on from the event before: the cloud into the birth of the Sun (Andreas, 20 December 2026)
 /* The running clock: where each event stands, in years from 1957 (Venus has no date; its number is only used to run the clock on). It crawls within an event, races to the next one at its end, and stands still in 1957. */
@@ -1056,7 +1064,10 @@ const runYears = (x0, x1, u) => x0*x1 > 0 ? Math.sign(x0)*Math.exp(lerp(Math.log
 function clockYears(e, tEv){ const a = YR[e], b2 = e < N-1 ? YR[e+1] : a, D = DUR[e], x0 = YR_END[e] !== undefined ? YR_END[e] : a === 0 ? 0 : a+(b2-a)*.02;
   if (tEv < D-CLOCK_RACE) return a+(x0-a)*clamp(tEv/(D-CLOCK_RACE),0,1);
   return runYears(x0, b2, ss(0,1,(tEv-(D-CLOCK_RACE))/CLOCK_RACE)); }
-function clockText(v){ const y = Math.abs(v); if (y < .5) return '<b>4 October 1957</b>';
+function clockText(v){ const y = Math.abs(v); if (y < .5) return say('<b>4 October 1957</b>', '<b>4. Oktober 1957</b>');
+  if (lang === 'de') { const de = (x, d) => x.toLocaleString('de-DE', {minimumFractionDigits:d, maximumFractionDigits:d});
+    const n = y >= 1e9 ? de(y/1e9, 2)+' Milliarden' : y >= 1e8 ? de(y/1e6, 0)+' Millionen' : y >= 1e6 ? de(y/1e6, 1)+' Millionen' : y >= 1e3 ? de(Math.round(y/1e3)*1e3, 0) : de(y, 0);
+    return (v < 0 ? 'vor' : 'in')+' <b>'+n+'</b> Jahren'; }
   const n = y >= 1e9 ? (y/1e9).toFixed(2)+' billion' : y >= 1e8 ? Math.round(y/1e6)+' million' : y >= 1e6 ? (y/1e6).toFixed(1)+' million' : y >= 1e3 ? Math.round(y/1e3)+' thousand' : String(Math.round(y));
   return v < 0 ? '<b>'+n+'</b> years ago' : 'in <b>'+n+'</b> years'; }
 let sched = null;
@@ -1074,7 +1085,7 @@ function cineText(e, tEv, jump){
   cEl.tag.classList.toggle('in', tEv >= t0);
   let i = -1; if (tEv >= tCap(e) && tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
   if (i >= 0 && tEv > sched.starts[i]+sched.hold[i]) i = -1;
-  const nmS = shotAt(e, clamp(tEv/DUR[e],0,1)).sh.nm; set(cEl.k, tEv >= t0 && tEv < sched.end ? (nmS ? esc(nmS) : esc(ev.title)+(clockOn ? '' : ' · '+esc(ev.date))) : ''); set(cEl.b, i >= 0 ? esc(sched.ss[i]) : '');
+  const shS = shotAt(e, clamp(tEv/DUR[e],0,1)).sh, nmS = shS.nm && nameOf(shS.b); set(cEl.k, tEv >= t0 && tEv < sched.end ? (nmS ? esc(nmS) : esc(ev.title)+(clockOn ? '' : ' · '+esc(ev.date))) : ''); set(cEl.b, i >= 0 ? esc(sched.ss[i]) : '');
   const ck = $('cClock'), show = clockOn && tEv >= t0; ck.classList.toggle('in', show);
   if (show) { const txt = (e === YR_NONE && tEv < DUR[e]-CLOCK_RACE ? esc(ev.date) : clockText(clockYears(e, tEv)))+(ev.span && tEv < DUR[e]-CLOCK_RACE ? '<small>'+esc(ev.span)+'</small>' : ''); if (ck._t !== txt) { ck._t = txt; ck.innerHTML = txt; } }
 }
@@ -1084,7 +1095,7 @@ function preText(){ cEl.title.classList.remove('in'); capSet(cEl.k, !clockOn && 
   const ck = $('cClock'), show = clockOn && preT > 2.2 && preT < PRE-.3; ck.classList.toggle('in', show);
   if (show) { const txt = clockText(preT < 15.5 ? 0 : runYears(0, YR[0], ss(15.5, 20, preT))); if (ck._t !== txt) { ck._t = txt; ck.innerHTML = txt; } } }
 const progEls = [];
-(function(){ const P = $('cProg'); EV.forEach((ev,i) => { const el = document.createElement('i'); el.innerHTML = '<b></b>'; el.title = ev.title; if (i && ev.group !== EV[i-1].group) el.className = 'gap';
+(function(){ const P = $('cProg'); EV.forEach((ev,i) => { const el = document.createElement('i'); el.innerHTML = '<b></b>'; if (i && ev.group !== EV[i-1].group) el.className = 'gap';
   el.addEventListener('click', () => { cineBar(); jump(i); }); P.appendChild(el); progEls.push(el); }); })();
 
 /* ---------- exploring: the log block and the timeline ---------- */
@@ -1094,7 +1105,7 @@ function fillLog(e){
   const ev = EV[e];
   $('lNum').textContent = num(e); $('lGroup').textContent = TEXTS.groups[ev.group];
   fields.title.textContent = ev.title; fields.date.textContent = ev.date; fields.body.textContent = ev.body; fields.note.textContent = ev.note || '';
-  $('nTitle').textContent = num(e)+' · '+ev.title; $('nConf').className = 'c-'+ev.conf; $('nConf').textContent = cap1(ev.conf);   // how sure it is lives in the info panel, not on the picture
+  $('nTitle').textContent = num(e)+' · '+ev.title; $('nConf').className = 'c-'+ev.conf; $('nConf').textContent = TEXTS.confNames ? TEXTS.confNames[ev.conf] : cap1(ev.conf);   // how sure it is lives in the info panel, not on the picture
 }
 let swapT = 0;
 /* the title card: as large as fits in two lines (three on a narrow screen) without breaking a word */
@@ -1112,10 +1123,19 @@ function showEvent(e, first){
   ticks.forEach((tk,i) => { tk.classList.toggle('on', i===e); tk.classList.toggle('past', i<e); });
   progEls.forEach((el,i) => { el.classList.toggle('done', i<e); if (i !== e) el.firstChild.style.transform = 'scaleX(0)'; });
 }
-EV.forEach((ev,i) => { const b = document.createElement('button'); b.className = 'tick'; b.style.left = (CUM[i]+DUR[i]*0.02)/TOTAL*100+'%'; b.setAttribute('aria-label', (i+1)+'. '+ev.title); b.title = ev.title; b.innerHTML = '<i></i>';
+EV.forEach((ev,i) => { const b = document.createElement('button'); b.className = 'tick'; b.style.left = (CUM[i]+DUR[i]*0.02)/TOTAL*100+'%'; b.innerHTML = '<i></i>';
   b.addEventListener('click', ev2 => { ev2.stopPropagation(); jump(i); }); track.appendChild(b); ticks.push(b); });
-(function(){ const now = document.createElement('div'); now.className = 'now'; now.style.left = CUM[16]/TOTAL*100+'%'; now.innerHTML = '<b>NOW</b>'; track.appendChild(now);
-  const firsts = [0,8,15,16]; TEXTS.groups.forEach((g,i) => { const sp = document.createElement('span'); sp.textContent = g; sp.style.left = CUM[firsts[i]]/TOTAL*100+'%'; if (i===2) sp.className = 'g-blink'; if (i===3) sp.style.left = (CUM[16]/TOTAL*100+1.2)+'%'; $('groups').appendChild(sp); }); })();
+let nowEl; const groupEls = [];
+(function(){ const now = document.createElement('div'); now.className = 'now'; now.style.left = CUM[16]/TOTAL*100+'%'; now.innerHTML = '<b></b>'; nowEl = now.firstChild; track.appendChild(now);
+  const firsts = [0,8,15,16]; TEXTS.groups.forEach((g,i) => { const sp = document.createElement('span'); groupEls.push(sp); sp.style.left = CUM[firsts[i]]/TOTAL*100+'%'; if (i===2) sp.className = 'g-blink'; if (i===3) sp.style.left = (CUM[16]/TOTAL*100+1.2)+'%'; $('groups').appendChild(sp); }); })();
+/* everything that names an event, a group or a planet and is not written again in every frame */
+function nameAll(){
+  EV.forEach((ev,i) => { ticks[i].setAttribute('aria-label', (i+1)+'. '+ev.title); ticks[i].title = progEls[i].title = ev.title; });
+  groupEls.forEach((el,i) => el.textContent = TEXTS.groups[i]); nowEl.textContent = say('NOW', 'HEUTE');
+  for (const name of ORDER) labelEls[name].textContent = nameOf(name);
+}
+nameAll();
+onLang(() => { fillTexts(); nameAll(); if (curE >= 0) showEvent(curE, true); refreshJson(); if (editing) fillX(); });
 function updateBar(){
   const f = playT/TOTAL*100; $('fill').style.width = f+'%';
   $('clock').textContent = fmt(playT)+' / '+fmt(TOTAL); track.setAttribute('aria-valuenow', Math.round(f));
@@ -1179,10 +1199,10 @@ $('btnClose').onclick = () => setInfo(false);
 function setClock(on){ clockOn = on;   // the clock carries the date; without it the date joins the line above the captions
   $('optClock').checked = on; try { localStorage.setItem('tby-clock', on ? '1' : '0'); } catch (e) {} }
 $('optClock').checked = clockOn; $('optClock').onchange = ev => setClock(ev.target.checked);
-function payload(){ return JSON.stringify({chapters:TEXTS.chapters, hook:TEXTS.hook, coda:TEXTS.coda, groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,span,body,note}) => ({id,group,conf,title,date,span:span||'',body,note}))}, null, 2); }
+function payload(){ return JSON.stringify({lang, chapters:TEXTS.chapters, hook:TEXTS.hook, coda:TEXTS.coda, groups:TEXTS.groups, conf:TEXTS.conf, events:EV.map(({id,group,conf,title,date,span,body,note}) => ({id,group,conf,title,date,span:span||'',body,note}))}, null, 2); }
 const xF = {span:$('xSpan'), hook:$('xHook'), coda:$('xCoda')};   // the three lines that have no place in the log block
 function fillX(){ xF.span.value = (EV[Math.max(curE,0)].span || ''); xF.hook.value = TEXTS.hook || ''; xF.coda.value = TEXTS.coda || ''; }
-function keep(){ try { localStorage.setItem('tby-texts', JSON.stringify(saved)); } catch (e) {} refreshJson(); }
+function keep(){ try { localStorage.setItem(savedKey(), JSON.stringify(saved)); } catch (e) {} refreshJson(); }
 xF.span.addEventListener('input', () => { const ev = EV[curE]; ev.span = xF.span.value.trim(); saved[ev.id] = Object.assign(saved[ev.id]||{}, {span:ev.span}); keep(); });
 for (const k of ['hook','coda']) xF[k].addEventListener('input', () => { TEXTS[k] = xF[k].value.trim(); saved._top = Object.assign(saved._top||{}, {[k]:TEXTS[k]}); keep(); });
 function refreshJson(){ $('jsonOut').value = payload(); }
@@ -1192,10 +1212,10 @@ function setEditing(v){ editing = v; document.body.classList.toggle('editing', v
 $('btnEdit').onclick = () => setEditing(!editing);
 { const f = () => { $('btnEdit').style.display = location.hash === '#edit' ? '' : 'none'; }; f(); window.addEventListener('hashchange', f); }   // for the author: open the page with #edit at the end of the address
 for (const k in fields) fields[k].addEventListener('input', () => { const ev = EV[curE]; ev[k] = fields[k].textContent.trim(); saved[ev.id] = Object.assign(saved[ev.id]||{}, {[k]:ev[k]}); sched = null;
-  try { localStorage.setItem('tby-texts', JSON.stringify(saved)); } catch (e) {} refreshJson(); });
-$('btnCopy').onclick = () => { refreshJson(); const b = $('btnCopy'); const done = ok => { b.textContent = ok ? 'Copied' : 'Select the text below'; setTimeout(() => b.textContent = 'Copy all texts', 1800); };
+  try { localStorage.setItem(savedKey(), JSON.stringify(saved)); } catch (e) {} refreshJson(); });
+$('btnCopy').onclick = () => { refreshJson(); const b = $('btnCopy'); const done = ok => { b.textContent = ok ? say('Copied', 'Kopiert') : say('Select the text below', 'Text unten markieren'); setTimeout(() => b.textContent = say('Copy all texts', DE.ui['edit.copy']), 1800); };
   try { navigator.clipboard.writeText(payload()).then(() => done(true), () => { $('jsonOut').select(); done(false); }); } catch (e) { $('jsonOut').select(); done(false); } };
-$('btnReset').onclick = () => { saved = {}; try { localStorage.removeItem('tby-texts'); } catch (e) {} TEXTS.events.forEach((o,i) => Object.assign(EV[i], {span:''}, o)); Object.assign(TEXTS, TOP0); fillX(); showEvent(curE, true); refreshJson(); };
+$('btnReset').onclick = () => { try { localStorage.removeItem(savedKey()); } catch (e) {} fillTexts(); fillX(); showEvent(curE, true); refreshJson(); };
 
 /* ---------- resize ---------- */
 function resize(){

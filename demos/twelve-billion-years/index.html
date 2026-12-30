@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Twelve Billion Years: Andreas Braun</title>
+<script>
+/* the language, before anything is drawn: ?lang= in the address, then the last choice, then the browser's language; lang.js does the rest */
+(function(){ var q = /[?&]lang=(de|en)\b/.exec(location.search), l = q && q[1], n = navigator.languages || [navigator.language || ''];
+  if (!l) try { l = localStorage.getItem('tby-lang'); } catch (e) {}
+  for (var i = 0; i < n.length && l !== 'de' && l !== 'en'; i++) l = String(n[i]).slice(0,2).toLowerCase();
+  if (l === 'de') { document.documentElement.lang = 'de'; document.documentElement.classList.add('l10n'); } })();
+</script>
+<title data-t="title">Twelve Billion Years: Andreas Braun</title>
 <meta name="description" content="Our solar system from the collapse of its birth cloud to the white dwarf the Sun leaves behind: a 3D film in 21 events and eleven minutes, with music, or a timeline to explore on your own.">
 <link rel="canonical" href="https://andreasbraun.lu/demos/twelve-billion-years/">
 <meta property="og:title" content="Twelve Billion Years">
@@ -45,7 +52,7 @@ body.pre #shade{opacity:0}
 #prep{position:fixed;right:clamp(16px,3vw,40px);bottom:10px;width:90px;height:2px;background:var(--line);z-index:6;opacity:0;transition:opacity .5s}
 #prep i{display:block;height:100%;width:0;background:var(--accent)}
 </style>
-<canvas id="gl" aria-label="3D view of the solar system"></canvas>
+<canvas id="gl" data-l="gl" aria-label="3D view of the solar system"></canvas>
 <div id="labels" aria-hidden="true"></div>
 <div id="shade"></div>
 <div id="prep" aria-hidden="true"><i></i></div>
@@ -77,12 +84,13 @@ body.pre #log,body.pre #tools,body.pre #bar,body.cine #log,body.cine #tools,body
   <div class="eyebrow"><b id="lNum">01 / 21</b><i></i><span><a href="/demos/">Demos</a> / <span id="lGroup">Birth</span></span></div>
   <h1 id="lTitle">A cloud collapses</h1>
   <p id="lBody"></p>
-  <dl><dt>When</dt><dd id="lDate"></dd></dl>
+  <dl><dt data-t="when">When</dt><dd id="lDate"></dd></dl>
 </section>
 <div id="tools">
-  <button class="ib" id="btnTour" aria-label="Play the tour" title="Play the tour (Space)"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
-  <button class="ib" id="btnEdit" aria-pressed="false" aria-label="Edit texts" title="Edit texts"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button>
-  <button class="ib" id="btnInfo" aria-label="The science and about this film" title="The science and about this film (I)"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.5v.1"/><circle cx="12" cy="12" r="9"/></svg></button>
+  <button class="ib" id="btnTour" data-l="tour" aria-label="Play the tour" title="Play the tour (Space)"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
+  <button class="ib" id="btnEdit" data-l="edit" aria-pressed="false" aria-label="Edit texts" title="Edit texts"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg></button>
+  <button class="ib" id="btnInfo" data-l="info" aria-label="The science and about this film" title="The science and about this film (I)"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.5v.1"/><circle cx="12" cy="12" r="9"/></svg></button>
+  <button class="ib" id="btnLang" lang="de" aria-label="Auf Deutsch" title="Auf Deutsch">DE</button>
 </div>
 
 <style>
@@ -102,17 +110,18 @@ body.pre #log,body.pre #tools,body.pre #bar,body.cine #log,body.cine #tools,body
 #track .tick.on i{background:var(--ink);transform:scale(1.9)}
 #track .now{position:absolute;top:4px;height:22px;border-left:1px dashed var(--ink-dim);pointer-events:none}
 #track .now b{position:absolute;left:-12px;top:27px;font-weight:500;font-size:9px;letter-spacing:.16em;color:var(--ink-dim)}
-@media (max-width:900px){#groups span.g-blink{display:none}#hint{display:none}}
+@media (max-width:1200px){#groups span.g-blink{display:none}}
+@media (max-width:900px){#hint{display:none}}
 </style>
 <footer id="bar">
   <div class="row">
-    <button class="ib" id="btnPrev" aria-label="Previous event" title="Previous event (←)"><svg viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button>
-    <button class="ib" id="btnNext" aria-label="Next event" title="Next event (→)"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></svg></button>
+    <button class="ib" id="btnPrev" data-l="prev" aria-label="Previous event" title="Previous event (←)"><svg viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button>
+    <button class="ib" id="btnNext" data-l="next" aria-label="Next event" title="Next event (→)"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></svg></button>
     <span id="clock">0:00 / 10:00</span>
-    <span id="hint">Drag the timeline or press ← → to travel</span>
+    <span id="hint" data-t="hint">Drag the timeline or press ← → to travel</span>
   </div>
   <div id="groups"></div>
-  <div id="track" role="slider" aria-label="Timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div id="fill"></div></div>
+  <div id="track" data-l="track" role="slider" aria-label="Timeline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div id="fill"></div></div>
 </footer>
 
 <style>
@@ -157,13 +166,13 @@ body.cine.cbar #cBar{opacity:1;pointer-events:auto}
   <div id="cCap" aria-live="polite"><div id="cK" class="f"></div><p id="cB" class="f"></p></div>
   <div id="cProg"></div>
   <div id="cBar">
-    <button id="cPrev" class="ib" aria-label="Previous event" title="Previous event (←)"><svg viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button>
-    <button id="cPause" class="ib" aria-pressed="false" aria-label="Pause" title="Pause or continue (Space)"><svg class="pa" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg><svg class="pl" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
-    <button id="cNext" class="ib" aria-label="Next event" title="Next event (→)"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></svg></button>
-    <button id="cSnd" class="ib" aria-pressed="false" aria-label="Music" title="Music (M)"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l4 3.5v-11L7 10z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/></svg></button>
-    <button id="cInfo" class="ib" aria-label="The science behind this event" title="The science behind this event (I)"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.5v.1"/><circle cx="12" cy="12" r="9"/></svg></button>
-    <button id="cFull" class="ib" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <button id="cExit" class="ib" aria-label="Leave the tour" title="Leave the tour (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button id="cPrev" data-l="prev" class="ib" aria-label="Previous event" title="Previous event (←)"><svg viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button>
+    <button id="cPause" data-l="pause" class="ib" aria-pressed="false" aria-label="Pause" title="Pause or continue (Space)"><svg class="pa" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg><svg class="pl" viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></button>
+    <button id="cNext" data-l="next" class="ib" aria-label="Next event" title="Next event (→)"><svg viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></svg></button>
+    <button id="cSnd" data-l="music" class="ib" aria-pressed="false" aria-label="Music" title="Music (M)"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l4 3.5v-11L7 10z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/></svg></button>
+    <button id="cInfo" data-l="science" class="ib" aria-label="The science behind this event" title="The science behind this event (I)"><svg viewBox="0 0 24 24"><path d="M12 11v6M12 7.5v.1"/><circle cx="12" cy="12" r="9"/></svg></button>
+    <button id="cFull" data-l="full" class="ib" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="cExit" data-l="exit" class="ib" aria-label="Leave the tour" title="Leave the tour (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </div>
 
@@ -179,25 +188,40 @@ body.cine.cbar #cBar{opacity:1;pointer-events:auto}
 .big{font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:15px 20px;border:1px solid var(--line);border-radius:2px;background:var(--veil);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .big.primary{background:var(--accent);color:#04060a;border-color:var(--accent);font-weight:500}
 .big:hover{border-color:var(--accent)}
+@media (max-height:480px){.veil{padding-bottom:5vh}.veil h1{font-size:min(8.6vw,13vh)}.veil p{font-size:15px;margin-bottom:14px}.veil .big{padding:11px 16px}.veil small{margin-top:10px!important;max-width:100ch!important}}
 .veil small{display:block;margin-top:20px;font-size:11px;letter-spacing:.06em;line-height:1.6;color:var(--ink-dim);max-width:60ch}
+/* the language */
+.lng{display:flex;gap:4px;font-size:12px;letter-spacing:.08em}
+.lng button{padding:11px 12px;color:var(--ink-dim);border-bottom:1px solid transparent}
+.lng button:hover{color:var(--ink)}
+.lng button[aria-pressed="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.veil .lng{position:absolute;right:clamp(8px,3vw,54px);top:clamp(8px,2.4vw,28px)}
+#panel .lng{margin:0 0 12px -12px}
+#btnLang{font-size:12px;letter-spacing:.06em}
+.l10n .veil{visibility:hidden}   /* no flash of English before lang.js has run */
+/* German words are longer */
+:lang(de) #track .now b{left:-18px}
+:lang(de) .veil h1{margin-top:.36em}   /* room for the dots of the capital O */
+:lang(de) #log h1,:lang(de) #cName,:lang(de) .veil h1{hyphens:manual;overflow-wrap:break-word}
 </style>
 <div class="veil" id="intro">
-  <div class="kicker" data-t="ui.intro.kicker">The solar system, from birth to ember</div>
-  <h1 data-t="ui.intro.title">Twelve billion years</h1>
-  <p data-t="ui.intro.text">One star and its planets, from the cloud that formed them to the white dwarf that will remain. 21 events, about eleven minutes.</p>
+  <div class="lng" role="group" aria-label="Language / Sprache"><button data-lang="en" lang="en" aria-pressed="true">English</button><button data-lang="de" lang="de" aria-pressed="false">Deutsch</button></div>
+  <div class="kicker" data-t="intro.kicker">The solar system, from birth to ember</div>
+  <h1 data-t="intro.title">Twelve billion years</h1>
+  <p data-t="intro.text">One star and its planets, from the cloud that formed them to the white dwarf that will remain. 21 events, about eleven minutes.</p>
   <div class="acts">
-    <button class="big primary" id="btnStart">Play the tour</button>
-    <button class="big" id="btnExplore">Explore on my own</button>
+    <button class="big primary" id="btnStart" data-t="intro.play">Play the tour</button>
+    <button class="big" id="btnExplore" data-t="intro.explore">Explore on my own</button>
   </div>
-  <small data-t="ui.intro.note">Distances, sizes and time are compressed so that everything fits on one screen. Each event is marked as established, likely or debated.</small>
+  <small data-t="intro.note">Distances, sizes and time are compressed so that everything fits on one screen. Each event is marked as established, likely or debated.</small>
 </div>
 <div class="veil" id="outro" hidden>
-  <div class="kicker" data-t="ui.outro.kicker">After the last event</div>
-  <h1 data-t="ui.outro.title">A cooling ember</h1>
-  <p data-t="ui.outro.text">The white dwarf will go on fading for longer than the universe has existed so far. Jupiter, Saturn, Uranus and Neptune will most likely still be circling it.</p>
+  <div class="kicker" data-t="outro.kicker">After the last event</div>
+  <h1 data-t="outro.title">A cooling ember</h1>
+  <p data-t="outro.text">The white dwarf will go on fading for longer than the universe has existed so far. Jupiter, Saturn, Uranus and Neptune will most likely still be circling it.</p>
   <div class="acts">
-    <button class="big primary" id="btnReplay">Play again</button>
-    <button class="big" id="btnBrowse">Browse the events</button>
+    <button class="big primary" id="btnReplay" data-t="outro.replay">Play again</button>
+    <button class="big" id="btnBrowse" data-t="outro.browse">Browse the events</button>
   </div>
 </div>
 
@@ -220,85 +244,86 @@ body.cine.cbar #cBar{opacity:1;pointer-events:auto}
 #editBox[hidden]{display:none}
 #nogl{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;z-index:20;background:var(--void);font-size:14px;line-height:1.6}
 </style>
-<aside id="panel" aria-label="About this film">
-  <button class="ib close" id="btnClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  <h3>About this film</h3>
-  <p>The history and the expected future of the solar system in 21 events. The pictures are drawn live in your browser. The Moon, Mars, today's Earth and the starry sky come from maps made by spacecraft; the collision that makes the Moon, the smoke and the clouds of the giant planets come from computer simulations; the rest is generated.</p>
+<aside id="panel" data-l="panel" aria-label="About this film">
+  <button class="ib close" id="btnClose" data-l="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <h3 data-t="about.title">About this film</h3>
+  <div class="lng" role="group" aria-label="Language / Sprache"><button data-lang="en" lang="en" aria-pressed="true">English</button><button data-lang="de" lang="de" aria-pressed="false">Deutsch</button></div>
+  <p data-t="about.text">The history and the expected future of the solar system in 21 events. The pictures are drawn live in your browser. The Moon, Mars, today's Earth and the starry sky come from maps made by spacecraft; the collision that makes the Moon, the smoke and the clouds of the giant planets come from computer simulations; the rest is generated.</p>
 
-  <p><label style="cursor:pointer"><input type="checkbox" id="optClock" checked> Show the running clock in the film (key C)</label></p>
+  <p><label style="cursor:pointer"><input type="checkbox" id="optClock" checked> <span data-t="about.clock">Show the running clock in the film (key C)</span></label></p>
 
-  <h4>The science behind this event</h4>
+  <h4 data-t="about.science">The science behind this event</h4>
   <p class="sciT"><b id="nTitle"></b><span id="nConf"></span></p>
   <p id="nBody"></p>
 
   <div id="editBox" hidden>
-    <h4>Your text edits</h4>
-    <p>Edit mode is on. Click the title, the paragraph or the date of the event you are on, or the science note above, and type. Edits stay in this browser. To make them permanent, copy the texts below and send them back.</p>
-    <label style="display:block;margin:0 0 10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)">Line under the clock for this event (how long it takes)<input id="xSpan" type="text" spellcheck="true" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:3px;color:inherit;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none"></label>
-    <label style="display:block;margin:0 0 10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)">Opening line, over the Sputnik preview<input id="xHook" type="text" spellcheck="true" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:3px;color:inherit;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none"></label>
-    <label style="display:block;margin:0 0 10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)">Closing line, over the last cloud<input id="xCoda" type="text" spellcheck="true" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:3px;color:inherit;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none"></label>
-    <div class="acts"><button class="big" id="btnCopy">Copy all texts</button><button class="big" id="btnReset">Discard my edits</button></div>
-    <label for="jsonOut" style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)">All texts as JSON</label>
+    <h4 data-t="edit.title">Your text edits</h4>
+    <p data-t="edit.text">Edit mode is on. Click the title, the paragraph or the date of the event you are on, or the science note above, and type. Edits stay in this browser. To make them permanent, copy the texts below and send them back.</p>
+    <label style="display:block;margin:0 0 10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)"><span data-t="edit.span">Line under the clock for this event (how long it takes)</span><input id="xSpan" type="text" spellcheck="true" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:3px;color:inherit;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none"></label>
+    <label style="display:block;margin:0 0 10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)"><span data-t="edit.hook">Opening line, over the Sputnik preview</span><input id="xHook" type="text" spellcheck="true" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:3px;color:inherit;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none"></label>
+    <label style="display:block;margin:0 0 10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)"><span data-t="edit.coda">Closing line, over the last cloud</span><input id="xCoda" type="text" spellcheck="true" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.18);border-radius:3px;color:inherit;font-family:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none"></label>
+    <div class="acts"><button class="big" id="btnCopy" data-t="edit.copy">Copy all texts</button><button class="big" id="btnReset" data-t="edit.reset">Discard my edits</button></div>
+    <label for="jsonOut" data-t="edit.json" style="font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-dim)">All texts as JSON</label>
     <textarea id="jsonOut" readonly spellcheck="false"></textarea>
   </div>
 
-  <h4>How sure is each event</h4>
-  <p>Each note above carries one of three labels.</p>
+  <h4 data-t="conf.title">How sure is each event</h4>
+  <p data-t="conf.text">Each note above carries one of three labels.</p>
   <ul class="legend">
-    <li><b class="c-established">Established</b><span data-t="ui.conf.established">Well supported by evidence or basic physics.</span></li>
-    <li><b class="c-likely">Likely</b><span data-t="ui.conf.likely">The leading explanation, with open details.</span></li>
-    <li><b class="c-debated">Debated</b><span data-t="ui.conf.debated">Researchers disagree on whether or when it happened.</span></li>
+    <li><b class="c-established" data-t="conf.established.name">Established</b><span data-t="conf.established">Well supported by evidence or basic physics.</span></li>
+    <li><b class="c-likely" data-t="conf.likely.name">Likely</b><span data-t="conf.likely">The leading explanation, with open details.</span></li>
+    <li><b class="c-debated" data-t="conf.debated.name">Debated</b><span data-t="conf.debated">Researchers disagree on whether or when it happened.</span></li>
   </ul>
 
-  <h4>What is simplified</h4>
+  <h4 data-t="simple.title">What is simplified</h4>
   <ul>
-    <li>Distances are squeezed: Neptune is really 30 times farther from the Sun than Earth, here about four times.</li>
-    <li>Planets are drawn far too large for their orbits. In close-ups the Sun is drawn smaller and the other planets are left out, so the subject has the frame to itself.</li>
-    <li>Earth's continents are invented and stay in place; the real ones have drifted, merged and split many times. The exceptions are the Chicxulub impact and Sputnik, which show today's map (NASA Blue Marble).</li>
-    <li>The Moon and Mars wear their present faces from early on, with mountains and craters drawn higher than they are, so that they show from this distance. The large crater on the young Earth borrows its shape from Mare Orientale on the Moon.</li>
-    <li>The collision with Theia is played back from a physics simulation with 321,522 particles, slow at the first touch and then faster and faster. That is coarse: a <a href="https://arxiv.org/abs/1901.09934">study of such collisions</a> needed more than ten million before the numbers settled. In it, roughly half of Theia survives the first blow, swings out and strikes again six and a half hours later. Trust the course of events, not the amounts. The simulation covers the first ten hours; how the Moon gathers afterwards is animated by hand.</li>
-    <li>The clouds of Jupiter, Saturn and Neptune are simulated and only resemble the real ones. Gas and dust are far denser here than in space, where you would mostly see through them.</li>
-    <li>Sputnik was 58 centimetres across. Here it is drawn as large as a mountain range, or it could not be seen.</li>
-    <li>Time is uneven: the marks on the timeline are evenly spaced events, not evenly spaced years. Orbital motion is for orientation only.</li>
-    <li>Where science offers several stories, the film shows one. Venus is shown losing oceans, Saturn's rings are shown forming from a moon, and Earth is shown surviving the red giant.</li>
+    <li data-t="simple.1">Distances are squeezed: Neptune is really 30 times farther from the Sun than Earth, here about four times.</li>
+    <li data-t="simple.2">Planets are drawn far too large for their orbits. In close-ups the Sun is drawn smaller and the other planets are left out, so the subject has the frame to itself.</li>
+    <li data-t="simple.3">Earth's continents are invented and stay in place; the real ones have drifted, merged and split many times. The exceptions are the Chicxulub impact and Sputnik, which show today's map (NASA Blue Marble).</li>
+    <li data-t="simple.4">The Moon and Mars wear their present faces from early on, with mountains and craters drawn higher than they are, so that they show from this distance. The large crater on the young Earth borrows its shape from Mare Orientale on the Moon.</li>
+    <li data-t="simple.5">The collision with Theia is played back from a physics simulation with 321,522 particles, slow at the first touch and then faster and faster. That is coarse: a <a href="https://arxiv.org/abs/1901.09934">study of such collisions</a> needed more than ten million before the numbers settled. In it, roughly half of Theia survives the first blow, swings out and strikes again six and a half hours later. Trust the course of events, not the amounts. The simulation covers the first ten hours; how the Moon gathers afterwards is animated by hand.</li>
+    <li data-t="simple.6">The clouds of Jupiter, Saturn and Neptune are simulated and only resemble the real ones. Gas and dust are far denser here than in space, where you would mostly see through them.</li>
+    <li data-t="simple.7">Sputnik was 58 centimetres across. Here it is drawn as large as a mountain range, or it could not be seen.</li>
+    <li data-t="simple.8">Time is uneven: the marks on the timeline are evenly spaced events, not evenly spaced years. Orbital motion is for orientation only.</li>
+    <li data-t="simple.9">Where science offers several stories, the film shows one. Venus is shown losing oceans, Saturn's rings are shown forming from a moon, and Earth is shown surviving the red giant.</li>
   </ul>
 
-  <h4>Controls</h4>
+  <h4 data-t="keys.title">Controls</h4>
   <ul>
-    <li>When exploring, drag the timeline or use the arrow keys to move through time.</li>
-    <li>In the tour, tap or move the pointer for the controls. Space pauses, the arrow keys change event, F is fullscreen, Esc leaves the tour.</li>
+    <li data-t="keys.1">When exploring, drag the timeline or use the arrow keys to move through time.</li>
+    <li data-t="keys.2">In the tour, tap or move the pointer for the controls. Space pauses, the arrow keys change event, F is fullscreen, Esc leaves the tour.</li>
   </ul>
 
-  <h4>Further reading on the open questions</h4>
+  <h4 data-t="read.title">Further reading on the open questions</h4>
   <ul>
-    <li><a href="https://www.scientificamerican.com/article/saturns-rings-may-be-ancient-after-all/">Saturn's rings: young or ancient</a> (Scientific American)</li>
-    <li><a href="https://www.astronomy.com/science/venus-may-never-have-had-oceans/">Did Venus ever have oceans</a> (Astronomy)</li>
-    <li><a href="https://www.nature.com/articles/nature.2015.18852">Phobos and the future ring of Mars</a> (Nature)</li>
-    <li><a href="https://www.eurekalert.org/news-releases/1085453">Odds of a collision with Andromeda</a> (Durham University)</li>
-    <li><a href="https://www.scientificamerican.com/article/the-sun-will-eventually-engulf-earth-maybe/">Will the red giant Sun engulf Earth</a> (Scientific American)</li>
+    <li data-t="read.1"><a href="https://www.scientificamerican.com/article/saturns-rings-may-be-ancient-after-all/">Saturn's rings: young or ancient</a> (Scientific American)</li>
+    <li data-t="read.2"><a href="https://www.astronomy.com/science/venus-may-never-have-had-oceans/">Did Venus ever have oceans</a> (Astronomy)</li>
+    <li data-t="read.3"><a href="https://www.nature.com/articles/nature.2015.18852">Phobos and the future ring of Mars</a> (Nature)</li>
+    <li data-t="read.4"><a href="https://www.eurekalert.org/news-releases/1085453">Odds of a collision with Andromeda</a> (Durham University)</li>
+    <li data-t="read.5"><a href="https://www.scientificamerican.com/article/the-sun-will-eventually-engulf-earth-maybe/">Will the red giant Sun engulf Earth</a> (Scientific American)</li>
   </ul>
 
-  <h4>How it is made</h4>
+  <h4 data-t="made.title">How it is made</h4>
   <ul>
-    <li>Three.js with custom shaders, rendered in high dynamic range with bloom and filmic tone mapping, on the same approach as Ten alien worlds.</li>
-    <li>Smoke, dust and blast clouds were simulated in Blender and stored lit from six sides, so that the Sun or an explosion can light them from any direction. Sputnik was modelled in Blender from its published measurements and mirrors the Earth below it.</li>
-    <li>The collision with Theia was computed with SWIFT, a program astronomers use for such impacts, on starting planets built with WoMa. The film moves and lights up to 10,000 pieces of the debris along their simulated paths.</li>
-    <li>Each rocky world without a real map gets a terrain map generated on the graphics card when the page opens: continents, mountain belts and craters, with a matching relief map for the lighting. Oceans, ice, vegetation, lava, clouds and city lights are layered on top as the timeline moves.</li>
-    <li>Atmospheres are computed from how much air the sunlight and the line of sight pass through, which gives the blue limb and the red twilight band.</li>
-    <li>The whole scene, including every orbit and impact, is a function of the timeline position, so any moment can be reached by scrubbing.</li>
-    <li>Rendering resolution drops automatically on slower devices.</li>
+    <li data-t="made.1">Three.js with custom shaders, rendered in high dynamic range with bloom and filmic tone mapping, on the same approach as Ten alien worlds.</li>
+    <li data-t="made.2">Smoke, dust and blast clouds were simulated in Blender and stored lit from six sides, so that the Sun or an explosion can light them from any direction. Sputnik was modelled in Blender from its published measurements and mirrors the Earth below it.</li>
+    <li data-t="made.3">The collision with Theia was computed with SWIFT, a program astronomers use for such impacts, on starting planets built with WoMa. The film moves and lights up to 10,000 pieces of the debris along their simulated paths.</li>
+    <li data-t="made.4">Each rocky world without a real map gets a terrain map generated on the graphics card when the page opens: continents, mountain belts and craters, with a matching relief map for the lighting. Oceans, ice, vegetation, lava, clouds and city lights are layered on top as the timeline moves.</li>
+    <li data-t="made.5">Atmospheres are computed from how much air the sunlight and the line of sight pass through, which gives the blue limb and the red twilight band.</li>
+    <li data-t="made.6">The whole scene, including every orbit and impact, is a function of the timeline position, so any moment can be reached by scrubbing.</li>
+    <li data-t="made.7">Rendering resolution drops automatically on slower devices.</li>
   </ul>
 
-  <h4>Maps and tools</h4>
+  <h4 data-t="maps.title">Maps and tools</h4>
   <ul>
-    <li>Moon: <a href="https://svs.gsfc.nasa.gov/4720">CGI Moon Kit</a>, NASA's Scientific Visualization Studio, from Lunar Reconnaissance Orbiter data.</li>
-    <li>Mars: <a href="https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m">Viking colour mosaic</a>, NASA/JPL/USGS, and <a href="https://pds-geosciences.wustl.edu/missions/mgs/mola.html">heights from the MOLA laser altimeter</a>, NASA.</li>
-    <li>Earth: <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble">Blue Marble</a>, NASA.</li>
-    <li>Stars and Milky Way: <a href="https://svs.gsfc.nasa.gov/4851">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio, with Gaia data from ESA/Gaia/DPAC.</li>
-    <li>Software: <a href="https://www.blender.org/">Blender</a>, <a href="https://swiftsim.com">SWIFT</a>, <a href="https://github.com/srbonilla/WoMa">WoMa</a>, <a href="https://github.com/smcameron/gaseous-giganticus">Gaseous Giganticus</a> and <a href="https://threejs.org/">three.js</a>.</li>
+    <li data-t="maps.1">Moon: <a href="https://svs.gsfc.nasa.gov/4720">CGI Moon Kit</a>, NASA's Scientific Visualization Studio, from Lunar Reconnaissance Orbiter data.</li>
+    <li data-t="maps.2">Mars: <a href="https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m">Viking colour mosaic</a>, NASA/JPL/USGS, and <a href="https://pds-geosciences.wustl.edu/missions/mgs/mola.html">heights from the MOLA laser altimeter</a>, NASA.</li>
+    <li data-t="maps.3">Earth: <a href="https://visibleearth.nasa.gov/collection/1484/blue-marble">Blue Marble</a>, NASA.</li>
+    <li data-t="maps.4">Stars and Milky Way: <a href="https://svs.gsfc.nasa.gov/4851">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio, with Gaia data from ESA/Gaia/DPAC.</li>
+    <li data-t="maps.5">Software: <a href="https://www.blender.org/">Blender</a>, <a href="https://swiftsim.com">SWIFT</a>, <a href="https://github.com/srbonilla/WoMa">WoMa</a>, <a href="https://github.com/smcameron/gaseous-giganticus">Gaseous Giganticus</a> and <a href="https://threejs.org/">three.js</a>.</li>
   </ul>
 </aside>
-<div id="nogl"><p>This film needs WebGL 2, which is not available in this browser or view. Try opening it in Chrome, Safari, Firefox or Edge.</p></div>
+<div id="nogl"><p data-t="nogl">This film needs WebGL 2, which is not available in this browser or view. Try opening it in Chrome, Safari, Firefox or Edge.</p></div>
 
 <script type="application/json" id="texts">
 {
@@ -340,9 +365,10 @@ body.cine.cbar #cBar{opacity:1;pointer-events:auto}
 <script type="importmap">
 {"imports":{"three":"../alien-worlds/vendor/three/three.module.min.js","three/addons/":"../alien-worlds/vendor/three/addons/"}}
 </script>
+<script type="module" src="lang.js"></script>
 <script type="module" src="solar.js"></script>
 <script>
-setTimeout(function(){ if (!window.__tby) { var n = document.getElementById('nogl'); n.style.display = 'grid'; n.firstElementChild.textContent = 'The 3D scene could not start. It needs WebGL 2 and a network connection for its 3D library. Reload, or try Chrome, Safari, Firefox or Edge.'; } }, 20000);
+setTimeout(function(){ if (!window.__tby) { var n = document.getElementById('nogl'); n.style.display = 'grid'; n.firstElementChild.textContent = document.documentElement.lang === 'de' ? 'Die 3D-Szene konnte nicht starten. Sie braucht WebGL 2 und eine Netzverbindung für ihre 3D-Bibliothek. Laden Sie die Seite neu oder versuchen Sie es mit Chrome, Safari, Firefox oder Edge.' : 'The 3D scene could not start. It needs WebGL 2 and a network connection for its 3D library. Reload, or try Chrome, Safari, Firefox or Edge.'; } }, 20000);
 </script>
 </body>
 </html>
