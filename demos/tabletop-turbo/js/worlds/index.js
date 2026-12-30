@@ -35,6 +35,10 @@ import dino from './dino.js';
 import castle from './castle.js';
 import pirate from './pirate.js';
 import robot from './robot.js';
+import longgrass from './longgrass.js';
+import fridge from './fridge.js';
+import duck from './duck.js';
+import cheese from './cheese.js';
 // Gudde Rutsch!, the Christmas racer (gudde-rutsch.html), has its own registry; its four cups are the last ones here
 import { XMAS } from '../edition.js';
 import * as X from './index-xmas.js';
@@ -58,6 +62,8 @@ const MAIN_CUPS = [
   { id: 'egypt', name: 'Pharaoh Cup', level: 3, color: '#d9a21b', blurb: 'Sand, the Nile and a pharaoh\'s tomb', worlds: ['giza', 'nile', 'tomb', 'valley'] },
   // four toy sets from four ages, easy to expert: dinosaurs, a knights' castle, a pirate cove, a tin-robot city
   { id: 'time', name: 'Time Machine Cup', level: 3, color: '#12b5a0', blurb: 'Dinosaurs, knights, pirates and robots', worlds: ['dino', 'castle', 'pirate', 'robot'] },
+  // the upside-down cup, easy to expert: grass to mow, an upright door, road, water and air in one lap, two floors in a cheese
+  { id: 'topsy', name: 'Topsy-Turvy Cup', level: 3, color: '#8fbf1f', blurb: 'Mow, climb, swim, fly and fall', worlds: ['longgrass', 'fridge', 'duck', 'cheese'] },
   // Luxembourg in December, from Saint Nicholas' Day to New Year's Eve (Gudde Rutsch! opens these by date)
   ...X.DEFS.map(({ opens, ...cup }) => cup),
 ];
@@ -77,6 +83,7 @@ const ALL = [
   sushi, vinyl, stage, volcano,
   giza, nile, tomb, valley,
   dino, castle, pirate, robot,
+  longgrass, fridge, duck, cheese,
   ...X.TABLES,
 ];
 // Worlds still under construction can be listed here: they stay out of the menu but load with ?world=<id>.

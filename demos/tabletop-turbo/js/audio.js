@@ -9,7 +9,7 @@
 // Muted or in the background, the AudioContext is suspended: nothing runs.
 import { MusicKit, Player, compileSong, pieceFor, mulberry } from './music.js';
 import { Ambience, CUES, EV, makeNoises } from './ambience.js';
-import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, LIQUIDS, SKIDS, WORLDS, prefetch } from './samples.js';
+import { SampleLib, SampledPlayer, SampledAmbience, MENU, ENGINES, PILOT, JINGLES, HITS, LIQUIDS, SHOTS, SKIDS, WORLDS, prefetch } from './samples.js';
 import { XMAS } from './edition.js';
 
 const LOOKAHEAD = 0.3;
@@ -37,6 +37,11 @@ const VEH = {
   bob: { fan: true, base: 55, step: 4, gears: 1, spread: 0, range: 0.7, a: 'sine', b: 'sawtooth', bRatio: 2, bMix: 0.25, lp: [260, 380, 200], q: 0.8, vol: 0.6, skid: 'snow' },
   snowmobile: { cvt: true, base: 84, step: 7, a: 'square', b: 'sawtooth', bRatio: 1, bMix: 0.6, det: 12, drive: 4, am: [0.5, 0.45], lp: [1100, 3000, 700], q: 2.5, vol: 0.7, skid: 'snow' },
   drifter: { base: 100, step: 9, gears: 5, spread: 0.26, range: 0.8, a: 'sawtooth', b: 'square', bRatio: 0.5, bMix: 0.45, whine: 3, lp: [620, 1900, 700], q: 2, vib: [27, 4], vol: 0.95, crackle: true, skid: 'squeal' },
+  // Topsy-Turvy Cup: a one-cylinder mower, a humming magnet, a whirring duck, a mouse with a ratchet for a heart
+  mower: { base: 58, step: 4, gears: 1, spread: 0, range: 0.75, a: 'square', b: 'sawtooth', bRatio: 0.5, bMix: 0.8, drive: 3, am: [0.5, 0.75], clatter: 0.16, lp: [420, 1300, 500], q: 1.2, vol: 0.8, skid: 'soft' },
+  magnet: { electric: true, hum: 100, base: 130, top: 430, step: 10, a: 'triangle', b: 'sine', bRatio: 1, bMix: 1, lp: [900, 900, 300], q: 0.7, sparks: true, vol: 0.7, skid: 'rubber' },
+  duck: { electric: true, base: 210, top: 760, step: 18, a: 'triangle', b: 'sine', bRatio: 2.01, bMix: 0.3, lp: [1400, 2400, 0], q: 0.7, servo: true, vol: 0.62, skid: 'rubber' },
+  mouse: { electric: true, base: 26, top: 74, step: 2.5, a: 'sawtooth', b: 'square', bRatio: 6.02, bMix: 0.22, drive: 2, am: [1, 0.85], clatter: 0.3, lp: [900, 2600, 300], q: 1.5, vol: 1.4, skid: 'rubber' },
   bumper: { electric: true, hum: 100, base: 170, top: 520, step: 12, a: 'triangle', b: 'sine', bRatio: 1, bMix: 1, lp: [900, 900, 300], q: 0.7, sparks: true, vol: 0.66, skid: 'rubber' },
 };
 // skid layer: noise (buffer name, playback rate) through a filter; g = level at full slide, roll = level while
@@ -496,7 +501,9 @@ export class Sound {
         vol *= Math.max(0.25, Math.min(1, 1.2 - d));
       }
     }
-    C(this.fxA, this.ctx.currentTime + 0.01, pan, vol, o);
+    const S = this.lib.shot(this.want && this.want[0], name); // recorded for this table
+    if (S) this.playTake(SHOTS.src, S.takes, name, S.gain * vol, pan);
+    else C(this.fxA, this.ctx.currentTime + 0.01, pan, vol, o);
   }
 
   // ---------------------------------------------------------------- one-shots
@@ -535,10 +542,14 @@ export class Sound {
   // A recorded hit (samples.js HITS) on tables that have them. key: the material that was hit, 'car' or the table's
   // landing. Returns false when there is no recording for it, and the caller makes today's synthesised sound.
   strike(key, strength, pan = 0) {
-    const set = key && this.ctx && this.lib.hits(this.want && this.want[0]) && HITS.sets[key];
+    const H = key && this.ctx && this.lib.hits(this.want && this.want[0]), set = H && HITS.sets[key];
     if (!set) return false;
     if (!this.fx()) return true;
     const ctx = this.ctx, t = ctx.currentTime;
+    if (key === 'car' && H.car && strength > 12 && !(t - this.chirped < 0.45)) { // bath ducks squeak when they bump
+      const S = this.lib.shot(this.want[0], H.car);
+      if (S) { this.chirped = t; this.playTake(SHOTS.src, S.takes, H.car, S.gain * Math.min(1, 0.4 + strength / 60), pan); }
+    }
     this.strikes = this.strikes.filter((x) => x.end > t);
     // (each hit still sounding takes a little off the next one, so a pile-up doesn't add up to a roar)
     const v = set.gain * Math.pow(Math.min(1, Math.max(0.1, strength / set.full)), HITS.curve) * Math.pow(0.85, this.strikes.length);
@@ -564,6 +575,7 @@ export class Sound {
   }
   // a random take of a recording, never the same one twice running (id: which set they belong to)
   playTake(src, takes, id, level, pan) {
+    if (takes.length < 2) delete this.lastTake[id]; // (a single one has to repeat)
     let k = Math.floor(Math.random() * (takes.length - (id in this.lastTake ? 1 : 0)));
     if (id in this.lastTake && k >= this.lastTake[id]) k++;
     this.lastTake[id] = k;

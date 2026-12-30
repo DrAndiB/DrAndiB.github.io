@@ -42,26 +42,49 @@ export class AIDriver {
     return clamp(k * 70 + wave * half, -half, half);
   }
 
-  blocked(x, z, rad) {
-    const P = this.physics, cols = P.colliders, n = cols.length;
+  // lv: the floor to look on, where a table has two (Track.lv: 0, 1, or 2 where the road changes floors)
+  blocked(x, z, rad, lv) {
+    const P = this.physics, cols = P.colliders, n = cols.length, floors = P.levels, over = this.car.airborne && this.car.spec.glide ? this.car.y - 2 : 0;
     if (!P.cH || P.cH.length !== n) P.refreshColliderCache();
     const BB = P.cBB, H = P.cH; // boxes and heights as flat arrays (physics.js refreshColliderCache)
     for (let i = 0; i < n; i++) {
-      if (H[i] < 1.2) continue;
+      if (H[i] < 1.2 || H[i] < over) continue;
       const o = i * 4;
       if (x + rad < BB[o] || x - rad > BB[o + 2] || z + rad < BB[o + 1] || z - rad > BB[o + 3]) continue;
+      if (floors && cols[i].level != null && lv !== 2 && cols[i].level !== lv) continue;
       if (P.circleVsCollider(x, z, rad, cols[i])) return true;
     }
+    if (floors && lv === 1) { const f = floors[1].solid, q = rad + 0.4; if (!f(x, z) || !f(x + q, z) || !f(x - q, z) || !f(x, z + q) || !f(x, z - q)) return true; } // a gap in the upper floor
     for (const d of P.dynamics) {
       if (d.state === 'live' && (x - d.x) ** 2 + (z - d.z) ** 2 < (rad + d.r) ** 2) return true;
     }
-    for (const h of P.holes) if (h.open !== false && (h.hw != null ? P.inHole({ ...h, hw: h.hw + rad, hd: h.hd + rad }, x, z) : (x - h.x) ** 2 + (z - h.z) ** 2 < (rad + h.r) ** 2)) return true;
+    for (const h of P.holes) if (h.open !== false && (h.level == null || h.level === lv) && (h.hw != null ? P.inHole({ ...h, hw: h.hw + rad, hd: h.hd + rad }, x, z) : (x - h.x) ** 2 + (z - h.z) ** 2 < (rad + h.r) ** 2)) return true;
     return false;
   }
 
-  hazard(x, z) {
-    const k = this.physics.surfaceAt(x, z, 0, 99);
+  hazard(x, z, lv) {
+    const k = this.physics.surfaceAt(x, z, 0, 99, lv === 1 ? 1 : 0);
     return k === 'slick' || k === 'sticky' || k === 'water';
+  }
+
+  // Ground that is quicker in places (Long Grass: mown strips). pace(x, z) -> share of top speed: the lane with the most
+  // of it over the next stretch, unless it lies too far from the racing line. Decided a few times a second.
+  quickLane(s, look, off, dt, pace) {
+    const tr = this.track;
+    this.laneT = (this.laneT ?? 0) - dt;
+    if (this.laneT <= 0) {
+      this.laneT = 0.22;
+      const half = tr.w[tr.idx(s + look)] / 2 - this.car.spec.r - 0.6;
+      let best = -Infinity, pick = 0;
+      for (let l = -half; l <= half + 1e-6; l += half / 4) {
+        let q = 0;
+        for (const d of [look * 0.7, look, look * 1.5, look * 2.1]) { const p = tr.place(s + d, l); q += pace(p.x, p.z); }
+        q -= Math.abs(l - off) * 0.035 + Math.abs(l - (this.lane ?? off)) * 0.012;
+        if (q > best) { best = q; pick = l; }
+      }
+      this.lane = pick;
+    }
+    return this.lane;
   }
 
   update(dt, cars, opts = {}) {
@@ -79,25 +102,26 @@ export class AIDriver {
 
     const look = 6 + speed * 0.28;
     let off = this.lineOffset(s + look);
+    if (opts.paceLine) off = this.quickLane(s, look, off, dt, opts.paceLine);
     // obstacle / hazard probing along the line ahead
     const half = tr.w[tr.idx(s + look)] / 2 - car.spec.r - 0.6;
     let shift = 0;
     for (let d = 5; d <= 22; d += 4.5) {
       const base = this.lineOffset(s + d) + this.avoid;
-      const p = tr.place(s + d, base);
-      if (this.blocked(p.x, p.z, car.spec.r + 0.8) || this.hazard(p.x, p.z)) {
+      const p = tr.place(s + d, base), lv = tr.lv ? tr.lv[tr.idx(s + d)] : undefined;
+      if (this.blocked(p.x, p.z, car.spec.r + 0.8, lv) || this.hazard(p.x, p.z, lv)) {
         // pick the clearer side
         let best = null;
         for (const o of [3.5, -3.5, 6.5, -6.5, 9.5, -9.5]) {
           const q = tr.place(s + d, clamp(base + o, -half - 2, half + 2));
-          if (!this.blocked(q.x, q.z, car.spec.r + 1.0) && !this.hazard(q.x, q.z)) { best = o; break; }
+          if (!this.blocked(q.x, q.z, car.spec.r + 1.0, lv) && !this.hazard(q.x, q.z, lv)) { best = o; break; }
         }
         if (best !== null) { shift = best; break; }
       }
     }
     // overtaking: car right ahead, slower
     for (const o of cars) {
-      if (o === car || o.state !== 'drive') continue;
+      if (o === car || o.state !== 'drive' || ((this.physics.levels || o.spec.glide || car.spec.glide) && Math.abs(o.y - car.y) > 3)) continue; // (on another floor, in the air)
       const dx = o.x - car.x, dz = o.z - car.z;
       const ahead = dx * Math.cos(car.angle) + dz * Math.sin(car.angle);
       const side = -dx * Math.sin(car.angle) + dz * Math.cos(car.angle);
@@ -129,7 +153,7 @@ export class AIDriver {
     off = clamp(off + this.avoid, -half - 1.5, half + 1.5);
     if (opts.lat != null) off = opts.lat; // the game steers it past a timed hazard (Game.aiDodge)
 
-    const tgt = tr.place(s + look, off);
+    const tgt = opts.aim || tr.place(s + look, off); // (aim: a way off the road the table knows, def.aiAim)
     const want = Math.atan2(tgt.z - car.z, tgt.x - car.x);
     let diff = wrapAngle(want - car.angle);
     let steer = clamp(diff * 2.6 - car.w * 0.12, -1, 1);
@@ -162,8 +186,12 @@ export class AIDriver {
     const pace = Math.min(1, opts.paceMul ?? 1);
     const vCurve = kmax > 1e-4 ? pace * (opts.cornerMul ?? 1) * Math.min(Math.sqrt((sp.latGrip * 0.82 * sk.corner) / kmax), (sp.turnRate * 0.78 * sk.corner) / kmax) : 999;
     let vTarget = Math.min(sp.maxSpeed * sk.speed * (opts.speedMul ?? 1), vCurve);
+    if (this.physics.pull) vTarget = Math.min(vTarget, pace * this.pullSpeed(s, speed, sp, sk));
     if (opts.vCap != null) vTarget = Math.min(vTarget, opts.vCap);
+    if (opts.aim) vTarget = opts.aim.v;
     if (Math.abs(diff) > 0.9) vTarget = Math.min(vTarget, 14);
+    // waiting at a hazard's line (Game.aiTiming): stand still instead of creeping over it
+    if (opts.hold) { car.steer = clamp(steer, -1, 1); car.throttle = 0; car.brake = speed > 1 ? 1 : 0; this.stuckT = 0; return; }
     if (car.surface === 'slick') vTarget = Math.min(vTarget, 22);
 
     car.steer = clamp(steer, -1, 1);
@@ -173,6 +201,21 @@ export class AIDriver {
 
     // stuck detection
     this.stuckCheck(dt, speed, diff);
+  }
+
+  // On an upright table (PhysicsWorld.pull): the pull helps or hurts the tyres in a corner, and braking on the way down
+  // takes longer, so look further ahead and work back from the slowest corner.
+  pullSpeed(s, speed, sp, sk) {
+    const tr = this.track, g = this.physics.pull;
+    let v = 999;
+    for (let d = 0; d <= 16 + speed * 1.5; d += 3) {
+      const i = tr.idx(s + d), k = tr.curv[i], a = Math.abs(k);
+      if (a < 0.004) continue;
+      const inward = (-tr.tz[i] * g.x + tr.tx[i] * g.z) * Math.sign(k), down = tr.tx[i] * g.x + tr.tz[i] * g.z;
+      const c = Math.min(Math.sqrt(Math.max(20, sp.latGrip * 0.8 * sk.corner + inward * 1.3) / a), (sp.turnRate * 0.76 * sk.corner) / a);
+      v = Math.min(v, Math.sqrt(c * c + 2 * Math.max(15, sp.brake * 0.5 - Math.max(0, down) * 1.3) * Math.max(0, d - 5)));
+    }
+    return v;
   }
 
   stuckCheck(dt, speed, diff) {
@@ -220,8 +263,8 @@ export class AIDriver {
     let turn = 0, near = 0;
     for (let x = 4; x <= 34; x += 2) { const k = tr.curv[tr.idx(s + x)] * 2; turn += k; if (x <= 12) near += k; }
     if (Math.abs(turn) < 0.75 || Math.abs(near) < 0.12 || Math.sign(near) !== Math.sign(turn)) return false;
-    // cars that only drift in Pro (spec.proDrift): only where the road is wide enough to slide without going over
-    if (sp.proDrift) { for (let x = 0; x <= 34; x += 4) if (tr.w[tr.idx(s + x)] < 15.5) return false; }
+    // cars that only drift in Pro (spec.proDrift): only where the road is wide enough to slide without going over (a world may say how wide: def.aiDriftWidth)
+    if (sp.proDrift) { for (let x = 0; x <= 34; x += 4) if (tr.w[tr.idx(s + x)] < (this.driftWidth ?? 15.5)) return false; }
     if (car.brakePrev > 0.3) { car.brake = 0; car.throttle = 0.6; car.steer = Math.sign(turn); return true; } // let go first
     this.driftCool = 1.2;
     if (this.r() > this.skill.drift * (this.driftMul ?? 1)) return false; // a world may make its computer drivers slide less (def.aiDrift)

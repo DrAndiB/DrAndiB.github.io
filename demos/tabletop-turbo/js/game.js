@@ -7,7 +7,7 @@ import { buildCar, syncCar, disposeCar, showCar, loadCarModel } from './cars.js'
 import { AIDriver } from './ai.js';
 import { makeKit } from './kit.js';
 import { SkidMarks, WetTracks, Particles } from './fx.js';
-import { PLAYER_COLORS, clamp, damp, smoothstep } from './util.js';
+import { PLAYER_COLORS, clamp, damp, smoothstep, wrapAngle } from './util.js';
 import { XMAS } from './edition.js';
 import { Collect } from './collect.js';
 import { Snowfall } from './snow.js';
@@ -78,7 +78,8 @@ export const FINISH = { wait: 8, party: 1.5 };
 // Warning markers for hazards off screen (Game.updateHazardMarks): how far down the road, how many at once, and how
 // many seconds ahead aiHazards() are checked
 const HAZ = { ahead: 80, max: 3, soon: 1.2, merge: 30 };
-export const CUT = { margin: 2.5, slack: 0, gain: 12, decay: 6 };
+// `warn`: people are told this many s ahead when the way they are going would be one.
+export const CUT = { margin: 2.5, slack: 0, gain: 12, decay: 6, warn: 0.7 };
 
 // touch and Easy-keys drivers accelerate by themselves; they time a turbo start with a separate launch press
 const autoGas = (d) => d.type === 'simple' || d.type === 'touch';
@@ -162,6 +163,7 @@ export class Game {
     if (this.collect) this.collect.clear();
     if (this.snow) { this.snow.dispose(); this.snow = null; }
     if (this.kit) this.kit.dispose();
+    this.R.roll = 0;
     if (this.def && this.def.unload) this.def.unload(); // the world drops its own references (see kit.dispose)
     this.kit = null; this.world = null;
   }
@@ -221,7 +223,7 @@ export class Game {
         name: d.type === 'cpu' ? `CPU ${colorDef.name}` : `${colorDef.name}`,
         points: 0, out: false, finished: false, finishTime: 0, place: 0,
         trackI: 0, trackS: 0, lap: 0, maxLap: 0, progress: 0, lastGoodS: 0, offT: 0, respawnT: 0, lateral: 0,
-        ai: d.type === 'cpu' ? Object.assign(new AIDriver(car, this.track, this.physics, skill, i + 1), { driftMul: this.def.aiDrift ?? 1 }) : null,
+        ai: d.type === 'cpu' ? Object.assign(new AIDriver(car, this.track, this.physics, skill, i + 1), { driftMul: this.def.aiDrift ?? 1, driftWidth: this.def.aiDriftWidth }) : null,
         lapStart: 0, bestLap: Infinity, midSeen: false,
         cu: 1, cuTarget: 1, away: 0, gasT0: null, turboGrace: 0, launch: null, whooshT: 0, rumbleT: 0,
         stuckT: 0, stuckP: 0, holdT: 0, gapLaps: null, cutGain: 0, cutX: 0, cutZ: 0,
@@ -264,10 +266,11 @@ export class Game {
       }
       const p = tr.place(s0 - back, lat);
       e.car.place(p.x, p.z, p.angle);
-      e.car.y = e.car.groundY = this.physics.groundAt(p.x, p.z).g; // grid slots on a ramp or platform
+      e.car.level = e.lvl = e.lastGoodL = tr.lv && tr.lv[tr.idx(s0 - back)] === 1 ? 1 : 0;
+      e.car.y = e.car.groundY = this.physics.groundAt(p.x, p.z, e.car.level).g; // grid slots on a ramp or platform
       e.car.turbo = 0; e.car.bog = 0;
       e.out = false; e.offT = 0; e.respawnT = 0;
-      const n = tr.nearest(p.x, p.z);
+      const n = tr.nearest(p.x, p.z, -1, 120, e.car.level);
       e.trackI = n.i; e.trackS = n.s; e.lastGoodS = n.s;
       const r = this.relS(n.s);
       e.lap = Math.round((baseProg - back - r) / L);
@@ -295,7 +298,15 @@ export class Game {
   snapCamera() {
     const f = this.cameraFocus();
     this.camX = f.x; this.camZ = f.z; this.camW = f.w; this.camLead = 0;
-    this.R.placeCamera(this.camX, this.camZ, this.camW);
+    this.camY = this.def.camLift ? this.camHeight() : 0;
+    this.R.placeCamera(this.camX, this.camZ, this.camW, this.camY);
+  }
+
+  // tables with real heights (def.camLift: share of it): the view rises with the cars it follows
+  camHeight() {
+    const list = this.cars.filter((e) => !e.out && (this.mode === 'h2h' || e.human) && e.car.state !== 'falling');
+    if (!list.length) return this.camY || 0;
+    return (this.def.camLift * list.reduce((a, e) => a + Math.max(0, e.car.y), 0)) / list.length;
   }
 
   // ---------- per-frame ----------
@@ -320,6 +331,7 @@ export class Game {
     if (this.collect) this.collect.animate(this.time);
     if (this.snow) this.snow.update(this.time);
     this.warnHazards();
+    this.warnCuts(dt);
     this.shake *= Math.exp(-8 * dt);
     this.R.shake = this.reduceMotion ? 0 : this.shake;
     this.R.render();
@@ -338,13 +350,50 @@ export class Game {
       for (const h of hz) {
         if (!h.warn) continue;
         const d = (((h.s - e.trackS) % L) + L) % L;
-        if (d < 6 || d > sp * 2.6) continue;
+        if (d < 6 || d > sp * (h.early ?? 2.6)) continue;
         const eta = d / sp;
         const busy = h.warnBusy || h.busy; // a hazard may warn you about more than it makes the computer drivers wait for
         if (busy(this.time + eta) || busy(this.time + eta * 0.75)) { text = h.warn; break; }
       }
     }
     if (text !== this.hazWarn) { this.hazWarn = text; this.hud.status('hazard', text ? `⚠ ${text}` : null, '#ffd84a'); }
+  }
+
+  // Before a driver is put back for a shortcut (see CUT): follow the way the car is turning now for CUT.warn s, the way
+  // fixedStep tracks it, and say so while it would be caught. In a hairpin that is all the notice there is: the nearest
+  // road is suddenly the next stretch.
+  warnCuts(dt) {
+    if (!this.hud.status) return;
+    for (const e of this.cars) {
+      if (!e.human) continue;
+      const on = this.state === 'race' && !e.out && !e.finished && this.cutAhead(e, dt);
+      e.cutWarnT = on ? 0.6 : Math.max(0, (e.cutWarnT || 0) - dt); // (long enough to read)
+      const show = e.cutWarnT > 0 && this.state === 'race';
+      if (show !== !!e.cutWarn) { e.cutWarn = show; this.hud.status('cut' + e.colorIndex, show ? `⚠ ${this.humanCount() > 1 ? e.name + ': s' : 'S'}hortcut! Back to the road` : null, '#ffd84a'); }
+    }
+  }
+  cutAhead(e, frame) {
+    const c = e.car, tr = this.track, L = tr.length, v = Math.hypot(c.vx, c.vz), dt = 0.1;
+    // how fast its path turns: in a slide the nose turns differently, so both have to lead across
+    const dir = Math.atan2(c.vz, c.vx), turn = e.pathA == null || v < 12 ? 0 : clamp(wrapAngle(dir - e.pathA) / frame, -4, 4);
+    e.pathA = dir; e.pathW = damp(e.pathW || 0, turn, 12, frame);
+    if (c.state !== 'drive' || c.airborne || c.stun > 0 || v < 12 || Math.abs(e.lateral) < tr.w[e.trackI] / 2 - 0.5) { e.cutSure = 0; return false; }
+    const caught = (w) => {
+      let x = c.x, z = c.z, a = dir, i = e.trackI, s = e.trackS, gain = e.cutGain;
+      for (let t = dt; t <= CUT.warn + 1e-6; t += dt) {
+        a += w * dt; x += Math.cos(a) * v * dt; z += Math.sin(a) * v * dt;
+        const n = tr.nearest(x, z, i, 120, c.level);
+        let dp = n.s - s;
+        if (dp > L / 2) dp -= L; else if (dp < -L / 2) dp += L;
+        if (dp > (this.def.maxShortcut ?? 45)) return true;
+        gain = Math.abs(n.lateral) > tr.w[n.i] / 2 + CUT.margin ? Math.max(0, gain + dp - v * dt) : Math.max(0, gain - CUT.decay * dt);
+        if (gain > (this.def.maxCutGain ?? CUT.gain)) return true;
+        i = n.i; s = n.s;
+      }
+      return false;
+    };
+    e.cutSure = caught(e.pathW) && caught(c.w) ? (e.cutSure || 0) + frame : 0;
+    return e.cutSure > 0.04; // (not for a twitch)
   }
 
   // Advance the simulation without rendering (used by automated tests).
@@ -402,7 +451,7 @@ export class Game {
         // Matched and Pro drivers above a Hard driver's pace also corner faster (MATCH.corner, up to cornerMax)
         const ease = 1 - PRO.ease * e.away;
         const cornerMul = this.paced ? Math.min(this.pro ? PRO.cornerMax : MATCH.cornerMax, 1 + Math.max(0, e.cu - 1) * MATCH.corner) : 1;
-        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, ...this.aiDodge(e) });
+        e.ai.update(dt, allCars, { speedMul: Math.min(e.cu, this.cpuTopMax) * ease * this.boostTop(c), paceMul: e.cu, cornerMul: cornerMul * ease, paceLine: this.def.paceLine, aim: this.def.aiAim?.(e), ...this.aiDodge(e) });
       } else {
         const ctl = this.input.read(e.driver);
         c.throttle = ctl.throttle; c.brake = ctl.brake; c.steer = ctl.steer;
@@ -431,8 +480,9 @@ export class Game {
       // humans get the catch-up bonus as more top speed and pull; CPU ease-off lives in the AI's pace
       const cu = e.human ? e.cu : Math.min(this.cpuTopMax, Math.max(1, e.cu));
       // (Pro's ease-off far ahead is on the car itself: a driver over its pace only lifts, which holds top speed)
-      const top = this.boostTop(c) * cu * (1 - PRO.ease * e.away);
-      const acc = this.boostAcc(c) * (1 + (cu - 1) * 1.5);
+      let top = this.boostTop(c) * cu * (1 - PRO.ease * e.away);
+      let acc = this.boostAcc(c) * (1 + (cu - 1) * 1.5);
+      if (P.paceAt) { const k = P.paceAt(c); top *= k; acc *= 0.4 + 0.6 * k; }
       P.stepCar(c, dt, { lateral: e.lateral, trackW: this.track.w[e.trackI], speedMul: top, accelMul: acc });
       if (c.turbo > 0) c.turbo = Math.max(0, c.turbo - dt);
       if (c.bog > 0) {
@@ -455,7 +505,17 @@ export class Game {
       if (e.out) continue;
       const c = e.car;
       if (c.state === 'drive') {
-        const n = tr.nearest(c.x, c.z, e.trackI);
+        const off = this.def.offRoadS?.(c); // off the road on purpose (the den under the short cut of The Big Cheese): the table says which point of the lap that is
+        const n = off != null ? { i: tr.idx(off), s: tr.idx(off) * tr.ds, dist: 0, lateral: 0 } : tr.nearest(c.x, c.z, e.trackI, 120, c.level);
+        // dropped to the floor below through a gap in the upper one: it drives on from there, further round the lap or
+        // further back, still on the same lap
+        if (tr.lv && c.level !== e.lvl) {
+          e.lvl = c.level;
+          if (Math.abs(n.s - e.trackS) > 30) {
+            if (this.def.mayDrop && !this.def.mayDrop(e, n.s)) { this.caughtCutting(e, true); continue; }
+            this.moveOn(e, n);
+          }
+        }
         // no extreme shortcuts: the nearest road point may only move on a little at a time. A big forward jump
         // means the car crossed the infield to a later part of the lap: put it back where it left the road.
         let skip = n.s - e.trackS;
@@ -473,11 +533,12 @@ export class Game {
         const w = tr.w[n.i];
         // ...nor smaller cuts across the inside of a hairpin or U-bend (see CUT)
         if (this.offRoadGain(e, n.lateral, w, e.progress - prog0, dt) && (racing || this.state === 'countdown')) { this.caughtCutting(e, true); continue; }
+        if (this.state === 'race') this.log?.at(e);
         const limit = w / 2 + (this.def.offCourse ?? 14);
-        if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) e.lastGoodS = n.s;
+        if (Math.abs(n.lateral) < w / 2 + 1 && !c.airborne) { e.lastGoodS = n.s; e.lastGoodL = c.level; }
         if (Math.abs(n.lateral) > limit) e.offT += dt; else e.offT = Math.max(0, e.offT - dt * 2);
-        if (e.offT > 1.6 && racing) { this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
-        c.groundY = c.y;
+        if (e.offT > (c.airborne && c.spec.glide ? 2.6 : 1.6) && racing) { /* (more time to find the way back in the air) */ this.particles.emit(c.x, c.y + 1, c.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 }); this.log?.lost(e, 'off'); this.respawn(e); }
+        c.groundY = c.spec.glide && c.airborne ? this.physics.groundAt(c.x, c.z, c.level).g : c.y; // (a flying duck's shadow stays below)
       } else if (c.state === 'falling') {
         e.respawnT += dt;
         if (e.respawnT > (c.fallKind === 'hole' ? 0.9 : 1.25)) { this.log?.lost(e, 'fall'); this.respawn(e); }
@@ -502,7 +563,7 @@ export class Game {
 
   // Timed hazards a world lists in aiHazards() (a stretch of road [lo, hi] across, at arc length s, busy(t) while
   // it would hit a car): a computer driver that would arrive while one is busy steers for the free side, or slows
-  // to arrive later when there is none (and counts as waiting, not stuck).
+  // to arrive later when there is none (and counts as waiting, not stuck). One with `hit` is timed by aiTiming().
   aiDodge(e) {
     const list = this.def.aiHazards && this.def.aiHazards();
     if (!list || !list.length) return null;
@@ -511,6 +572,13 @@ export class Game {
     let out = null;
     for (const h of list) {
       const d = (((h.s - e.trackS) % L) + L) % L;
+      if (h.ai === false) continue; // only there to warn people
+      if (h.side != null) { if (d < 24 || L - d < h.run) { const side = typeof h.side === 'function' ? h.side(e) : h.side; if (side != null) { out = out || {}; out.lat = side; } } continue; } // a puddle: the better side to pass it on
+      if (h.hit) {
+        const past = d > 75 ? L - d : -d; // units past its line
+        if (past < h.run) { const w = this.aiTiming(e, h, past); if (w) { out = Object.assign(out || {}, w); if (w.vCap != null) e.holdT = 0.25; } }
+        continue;
+      }
       if (d > 46 || d < 1.5) continue;
       const ta = d / v;
       if (!(h.busy(t + ta) || h.busy(t + ta + 0.3) || h.busy(t + Math.max(0, ta - 0.2)))) continue;
@@ -520,6 +588,43 @@ export class Game {
       else { out.vCap = Math.min(out.vCap ?? Infinity, Math.sqrt(2 * 40 * Math.max(0, d - 7))); e.holdT = 0.25; }
     }
     return out;
+  }
+
+  // A hazard on a whole stretch of road, `run` units from its line h.s on: hit(t, u, lat) says whether it would touch a
+  // car u units past the line and lat across the road at time t. A computer driver keeps to its racing line if that
+  // stays clear all the way, else takes the nearest of `lanes` that does, else slows down to come when the racing line
+  // is clear; with `stop` it stands still that far short of the line if it has to (vCap 0). past: units past the line
+  // (negative: still to go). Returns what to change ({ lat } or { vCap }), or null: drive on.
+  aiTiming(e, h, past) {
+    const c = e.car, t = this.time, acc = c.spec.accel * 0.85, top = c.spec.maxSpeed * (h.pace ?? 0.88), v0 = clamp(c.fwdSpeed, 0, top);
+    const tTop = (top - v0) / acc, dTop = (top * top - v0 * v0) / (2 * acc);
+    const need = (x) => (x < dTop ? (Math.sqrt(v0 * v0 + 2 * acc * x) - v0) / acc : tTop + (x - dTop) / top); // seconds for x units
+    const step = h.step ?? 5, from = Math.max(0, past), n = Math.ceil((h.run - from) / step);
+    const at = this.aiAt || (this.aiAt = []), line = this.aiLine || (this.aiLine = []);
+    for (let i = 0; i <= n; i++) { at[i] = need(from + i * step - past); line[i] = e.ai.lineOffset(h.s + from + i * step); }
+    const clear = (lane, late) => {
+      for (let i = 0; i <= n; i++) {
+        const reach = 0.3 * (from + i * step - past); // (it takes some road to get over there)
+        if (h.hit(t + late + at[i], from + i * step, e.lateral + clamp((lane ?? line[i]) - e.lateral, -reach, reach))) return false;
+      }
+      return true;
+    };
+    if (clear(null, 0)) { e.aiLane = null; return null; }
+    if (e.aiLane != null && clear(e.aiLane, 0)) return { lat: e.aiLane };
+    let best = null;
+    for (const l of h.lanes) if ((best == null || Math.abs(l - e.lateral) < Math.abs(best - e.lateral)) && clear(l, 0)) best = l;
+    e.aiLane = best;
+    if (best != null) return { lat: best };
+    const d = -past - (h.stop ?? 0);
+    if (past > -10 && h.stop == null || past > 0) { // too late to wait: make for the lane that is clear next
+      for (let late = 0.2; late < 1.5; late += 0.2) for (const l of h.lanes) if (clear(l, late)) return { lat: l };
+      return null;
+    }
+    if (h.stop != null && d < 0.5) return { vCap: 0, hold: true };
+    let late = 0.3;
+    while (late < 8 && !clear(null, late)) late += 0.3;
+    const v = -past / (at[0] + late);
+    return { vCap: h.stop == null ? Math.max(12, v) : Math.min(Math.sqrt(2 * 40 * d), v) };
   }
 
   // ---------- arcade layer ----------
@@ -721,10 +826,22 @@ export class Game {
     return true;
   }
 
+  // On another stretch of the lap in one go, as the table means it (the lower floor of The Big Cheese).
+  moveOn(e, n) {
+    const L = this.track.length, was = e.progress;
+    e.trackI = n.i; e.trackS = n.s; e.car.trackS = n.s; e.lateral = n.lateral;
+    e.progress = e.lap * L + this.relS(n.s);
+    e.cutGain = 0; e.cutX = e.car.x; e.cutZ = e.car.z; e.offT = 0;
+    this.clearStuck(e);
+    e.moved = e.progress - was;
+    if (e.moved < 0) this.log?.lost(e, 'drop');
+  }
+
   caughtCutting(e, forward = true) {
-    e.cuts = (e.cuts || 0) + 1;
+    e.cuts = (e.cuts || 0) + 1; e.cutWarnT = 0;
     this.log?.lost(e, 'cut');
-    if (e.human && forward) this.hud.flash(this.humanCount?.() > 1 ? `${e.name}: no shortcuts!` : 'No shortcuts!', e.color.hex);
+    const air = e.car.airborne && e.car.spec.glide && this.def.lostInAir; // (flown away, not a short cut)
+    if (e.human && (forward || air)) this.hud.flash(this.humanCount?.() > 1 ? `${e.name}: ${air ? air.toLowerCase() : 'no shortcuts!'}` : air || 'No shortcuts!', e.color.hex);
     this.particles.emit(e.car.x, e.car.y + 1, e.car.z, { color: 0xffffff, n: 14, size: 2.2, life: 0.6, spread: 8, up: 4, grav: 0, grow: 2.5, alpha: 0.7 });
     this.respawn(e);
   }
@@ -740,10 +857,11 @@ export class Game {
     }
     const p = tr.place(s, lat);
     c.place(p.x, p.z, p.angle);
-    c.y = c.groundY = this.physics.groundAt(p.x, p.z).g; // respawning on a viaduct, bridge or platform
+    c.level = e.lvl = e.lastGoodL ?? 0;
+    c.y = c.groundY = this.physics.groundAt(p.x, p.z, c.level).g; // respawning on a viaduct, bridge or platform
     c.ghost = 1.2;
     e.offT = 0; e.respawnT = 0;
-    const n = tr.nearest(p.x, p.z, e.trackI);
+    const n = tr.nearest(p.x, p.z, e.trackI, 120, c.level);
     // keep the lap count: pick the lap that puts the car nearest to its progress before the respawn
     const r = this.relS(n.s), L = tr.length;
     e.lap = Math.round((e.progress - r) / L);
@@ -804,7 +922,7 @@ export class Game {
       case 'land': S.land(ev.strength, pan); this.particles.emit(ev.car.x, 0.3, ev.car.z, { color: this.def.dustColor ?? 0xe8e0d0, n: 8, size: 1.4, life: 0.5, spread: 10, up: 2, grav: 4, grow: 1.6, alpha: 0.5 }); break;
       case 'jump': S.jump(); break;
       case 'fall': if (ev.kind === 'hole') S.plop(); else S.fall(); break;
-      case 'pocket': S.plop(); break;
+      case 'pocket': case 'drop': S.plop(); break;
       case 'driftLevel': {
         if (this.state === 'attract') break;
         const hum = this.cars.find((x) => x.car === ev.car)?.human;
@@ -851,7 +969,7 @@ export class Game {
     out.length = 0;
     if (!list) return out;
     for (const h of list) {
-      const now = h.busy(t);
+      const now = h.mark || h.busy(t); // (mark: it is always there, like a hole)
       if (!now && !h.busy(t + HAZ.soon * 0.5) && !h.busy(t + HAZ.soon)) continue;
       const p = this.track.place(h.s, (h.lo + h.hi) / 2);
       out.push({ x: p.x, z: p.z, s: h.s, k: now ? 1 : 0.6 });
@@ -1214,7 +1332,7 @@ export class Game {
   // across the short side of the screen (sideways on a phone held upright, up or down when it is held flat).
   soloFocus(e, baseW, asp) {
     const tr = this.track, c = e.car, S = SOLO_CAM;
-    const look = clamp(Math.hypot(c.vx, c.vz) * S.secs, S.min, S.max);
+    const look = clamp(Math.hypot(c.vx, c.vz) * S.secs, S.min, S.max) * (this.def.camLook || 1); // (camLook: a table may look less far)
     let minX = c.x, maxX = c.x, minZ = c.z, maxZ = c.z;
     for (const k of [0.5, 1]) {
       const a = tr.at(e.trackS + look * k);
@@ -1247,7 +1365,8 @@ export class Game {
     this.camX = damp(this.camX, f.x + this.camLead + (ff ? f.solo.vx * ff : 0), rate, dt);
     this.camZ = damp(this.camZ, f.z + (ff ? f.solo.vz * ff : 0), rate, dt);
     this.camW = damp(this.camW, f.w, 2, dt);
-    this.R.placeCamera(this.camX, this.camZ, this.camW);
+    this.camY = this.def.camLift ? damp(this.camY || 0, this.camHeight(), 2.4, dt) : 0;
+    this.R.placeCamera(this.camX, this.camZ, this.camW, this.camY);
   }
 
   // ---------- visuals & audio ----------
