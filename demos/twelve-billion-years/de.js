@@ -87,7 +87,7 @@ export const DE = {
     'title': 'Zwölf Milliarden Jahre: Andreas Braun',
     'when': 'Wann',
     'hint': 'Zeitleiste ziehen oder mit ← → durch die Zeit reisen',
-    'intro.kicker': 'Das Sonnensystem, von der Geburt bis zur Glut',
+    'intro.kicker': 'Das Sonnensystem, von der Geburt bis zum Untergang',
     'intro.title': 'Zwölf Milliarden Jahre',
     'intro.text': 'Ein Stern und seine Planeten, von der Wolke, aus der sie entstanden, bis zum Weißen Zwerg, der bleiben wird. 21 Ereignisse, rund elf Minuten.',
     'intro.play': 'Film abspielen',

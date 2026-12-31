@@ -183,6 +183,8 @@ body.cine.cbar #cBar{opacity:1;pointer-events:auto}
 .veil .kicker{display:flex;align-items:center;gap:12px;font-size:clamp(11px,1.25vw,15px);letter-spacing:.24em;text-transform:uppercase}
 .veil .kicker::after{content:"";width:44px;height:1px;background:var(--accent)}
 .veil h1{font-family:var(--display);font-weight:700;font-size:clamp(34px,8.6vw,128px);line-height:1;letter-spacing:.02em;text-transform:uppercase;margin:.2em 0 .22em -.04em;max-width:12em;text-wrap:balance}
+/* on a wide, low screen the height sets the size of the title: what is left over the other texts */
+@media (min-width:900px) and (min-height:481px){.veil h1{font-size:clamp(34px,min(8.6vw,(89vh - 355px)/2.6),128px)}:lang(de) .veil h1{max-width:14.4em;font-size:clamp(34px,min(6.6vw,(89vh - 355px)/2.75),128px)}}
 .veil p{font-size:clamp(15px,1.7vw,22px);line-height:1.45;max-width:34em;margin:0 0 26px}
 .veil .acts{display:flex;flex-wrap:wrap;gap:10px}
 .big{font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:15px 20px;border:1px solid var(--line);border-radius:2px;background:var(--veil);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -201,7 +203,10 @@ body.cine.cbar #cBar{opacity:1;pointer-events:auto}
 .l10n .veil{visibility:hidden}   /* no flash of English before lang.js has run */
 /* German words are longer */
 :lang(de) #track .now b{left:-18px}
-:lang(de) .veil h1{margin-top:.36em}   /* room for the dots of the capital O */
+@media (max-width:1400px){:lang(de) #groups span.g-blink{display:none}}
+@media (max-height:400px){#log h1{font-size:20px}#log p{font-size:13px;line-height:1.45}#log dl{margin-top:8px}}
+:lang(de) .veil h1{margin-top:.36em}
+@media (max-height:480px){:lang(de) .veil h1{font-size:min(8.6vw,11vh);margin-top:.3em}}   /* room for the dots of the capital O */
 :lang(de) #log h1,:lang(de) #cName,:lang(de) .veil h1{hyphens:manual;overflow-wrap:break-word}
 </style>
 <div class="veil" id="intro">
