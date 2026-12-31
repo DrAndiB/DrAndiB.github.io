@@ -1,5 +1,5 @@
 /* The German texts. The English ones are in index.html: the events in the JSON block "texts", everything else in the markup.
-   film    same shape as that JSON block; the events go by id. An event must keep its number of sentences in "body", because the captions are timed to the music sentence by sentence;
+   film    same shape as that JSON block; the events go by id. An event must keep its number of sentences in "body", because every sentence has its place in the music (SAY in solar.js), and the narrator (voice.js) speaks these very words;
            a full stop followed by a space and a capital or a figure ends a sentence, so no "4. Oktober" and no "z. B." in there.
    ui      by the key in data-t (text, may hold HTML)
    labels  by the key in data-l: [name for screen readers, tooltip] */
@@ -21,22 +21,22 @@ export const DE = {
         body:'Eine kalte Wolke aus Gas und Staub, Lichtjahre groß, beginnt in sich zusammenzufallen. Den Anstoß gab vielleicht die Explosion einer nahen Supernova.',
         note:'Dass die Sonne aus einer kollabierenden Wolke entstand, ist gut gesichert: Bei anderen Sternen können wir dabei zusehen. Die Supernova ist eine Hypothese. Spuren kurzlebiger radioaktiver Elemente in Meteoriten deuten auf eine nahe Explosion hin, die Wolke könnte aber auch ohne sie kollabiert sein.'},
       sun: {title:'Die Geburt der Sonne', date:'Vor 4,6 Milliarden Jahren',
-        body:'Die Wolke dreht sich beim Zusammenfallen zu einer flachen Scheibe. In ihrer Mitte beginnt die junge Sonne zu glühen, aufgeheizt vom eigenen Kollaps, und schießt Gasstrahlen aus ihren Polen.',
+        body:'Die Wolke dreht sich beim Zusammenfallen zu einer flachen Scheibe. In ihrer Mitte heizt der eigene Kollaps die junge Sonne auf, bis sie zu glühen beginnt. Aus ihren Polen schießen Strahlen aus Gas.',
         note:'Solche Scheiben und Strahlen sieht man heute bei jungen Sternen, dieser Abschnitt ist also gut gesichert. Die Scheibe ist viel kleiner und dicker gezeichnet als eine echte, und die 50 Millionen Jahre bis zur stabilen Kernfusion vergehen hier in Sekunden.'},
       jupiter: {title:'Jupiter entsteht', date:'In den ersten paar Millionen Jahren', span:'dauert einige Millionen Jahre',
-        body:'Weit weg von der Sonne, wo Wasser gefriert, wächst wahrscheinlich zuerst ein Kern aus Gestein und Eis. Dann zieht seine Schwerkraft immer schneller Gas an, bis Jupiter mehr wiegt als alle anderen Planeten zusammen.',
+        body:'Weit weg von der Sonne, wo Wasser gefriert, wächst wahrscheinlich zuerst ein Kern aus Gestein und Eis. Seine Schwerkraft reißt immer mehr Gas an sich, bis Jupiter alle anderen Planeten zusammen überwiegt.',
         note:'Das Wachstum um einen festen Kern ist das führende Modell. Wie groß der Kern war und wie lange der Gaseinfall dauerte, ist offen, und in einem konkurrierenden Modell entstehen Riesenplaneten direkt durch den Kollaps der Scheibe. Messungen der Raumsonde Juno sprechen dafür, dass Jupiters Kern heute weit ausgedehnt ist und keine kompakte Kugel.'},
       rocky: {title:'Die Gesteinsplaneten', date:'In den ersten 100 Millionen Jahren', span:'dauert etwa 100 Millionen Jahre',
-        body:'Staub ballt sich zu Brocken, Brocken werden zu glutflüssigen Welten, und deren Zusammenstöße lassen vier Planeten übrig. Merkur, der innerste, ist größtenteils Eisenkern: Ein später Einschlag hat ihm vielleicht die äußeren Schichten entrissen.',
+        body:'Staub ballt sich zu Brocken, Brocken werden zu glutflüssigen Welten, und deren Zusammenstöße lassen vier Planeten übrig. Merkur, der innerste, ist größtenteils Eisenkern. Ein später Einschlag hat ihm vielleicht die äußeren Schichten entrissen.',
         note:'Das Wachstum durch Zusammenstöße ist gut gesichert. Warum Merkur größtenteils aus Eisen besteht, ist es nicht. Eine Erklärung ist ein Rieseneinschlag, der ihm den Mantel nahm; eine andere, dass er sich einfach aus metallreichem Material nahe der Sonne bildete.'},
       moon: {title:'Eine Kollision formt den Mond', date:'Vor etwa 4,5 Milliarden Jahren', span:'in Stunden vorbei',
         body:'Ein Körper von der Größe des Mars, genannt Theia, trifft höchstwahrscheinlich die junge Erde. Beide Welten schmelzen. Aus den Trümmern in der Umlaufbahn bildet sich der Mond, anfangs viel näher als heute.',
         note:'Der Rieseneinschlag ist die führende Erklärung: Er passt zur Zusammensetzung des Mondes und zur Drehung der Erde. Offen ist, wie groß Theia war, wie heftig der Einschlag ausfiel und ob sich der Mond in Stunden oder über Jahre bildete.'},
       uranus: {title:'Uranus kippt um', date:'Vor mehr als 4 Milliarden Jahren',
-        body:'Etwas, das schwerer ist als die Erde, trifft wahrscheinlich den jungen Uranus. Seitdem ist der Planet um 98 Grad gekippt und rollt auf der Seite liegend um die Sonne.',
+        body:'Etwas, das schwerer ist als die Erde, hat wahrscheinlich den jungen Uranus getroffen. Seitdem ist der Planet um 98 Grad gekippt und rollt auf der Seite liegend um die Sonne.',
         note:'Für das Ereignis selbst gibt es keine Belege. Ein einzelner großer Einschlag passt zur Neigung des Planeten und seiner Monde. Andere Möglichkeiten sind mehrere kleinere Einschläge oder ein langsames Kippen durch einen großen Mond, der später verloren ging.'},
       migration: {title:'Die Riesen wandern', date:'In den ersten paar Hundert Millionen Jahren',
-        body:'Die Riesenplaneten entstanden wahrscheinlich nicht dort, wo sie heute sind. Saturn, Uranus und Neptun driften nach außen, und ihre Schwerkraft schleudert unzählige Eiskörper davon; was zurückbleibt, ist der Kuipergürtel.',
+        body:'Die Riesenplaneten entstanden wahrscheinlich nicht dort, wo sie heute sind. Saturn, Uranus und Neptun driften nach außen. Ihre Schwerkraft verstreut unzählige Eiskörper; der Rest ist der Kuipergürtel.',
         note:'Dass die Riesen gewandert sind, ist weithin anerkannt; wie, das ist modelliert und nicht beobachtet. Im Nizza-Modell beginnen sie dicht gedrängt, etwa beim 5- bis 17-Fachen des Abstands der Erde von der Sonne; Neptun ist heute beim 30-Fachen. In etwa der Hälfte der Rechnungen tauschen Uranus und Neptun die Plätze, und diese Fassung ist hier zu sehen: Neptun beginnt innerhalb der Uranusbahn und überholt. Manche Fassungen brauchen einen fünften Riesen, der hinausgeworfen wurde.'},
       oceans: {title:'Einschläge und erste Ozeane', date:'Vor 4,4 bis 3,8 Milliarden Jahren', span:'dauert 600 Millionen Jahre',
         body:'Die Oberfläche der Erde kühlt ab, und Wasser sammelt sich in den ersten Ozeanen. Übrig gebliebene Trümmer treffen weiterhin die inneren Planeten.',
@@ -45,7 +45,7 @@ export const DE = {
         body:'Der Mars hatte einst Flüsse, Seen und vielleicht ein Meer im Norden. Dann versagte sein Magnetfeld, und der Sonnenwind trug den größten Teil seiner Luft und seines Wassers davon.',
         note:'Flusstäler, Deltas und Seeböden sind aus der Umlaufbahn kartiert und wurden von Rovern besucht. Ein Ozean im Norden ist umstritten. Offen ist, wie viel Wasser ins All entwich und wie viel im Untergrund gebunden ist.'},
       venus: {title:'Venus überhitzt', date:'Zeitpunkt unbekannt',
-        body:'Die Venus hatte vielleicht Milliarden Jahre lang Ozeane, vielleicht auch nie. So oder so ließ ein galoppierender Treibhauseffekt eine erdrückende Atmosphäre aus Kohlendioxid zurück und eine 460 °C heiße Oberfläche.',
+        body:'Die Venus hatte vielleicht Milliarden Jahre lang Ozeane, vielleicht auch nie. So oder so endete sie als erdrückendes Treibhaus aus Kohlendioxid, 460 Grad heiß.',
         note:'Die Klimamodelle widersprechen sich. In manchen behielt die Venus bis zu drei Milliarden Jahre lang Ozeane, in anderen kondensierte ihr Wasser nie. Gestein aus dieser Zeit wurde noch nie untersucht.'},
       life: {title:'Das Leben fasst Fuß', date:'Vor mindestens 3,5 Milliarden Jahren',
         body:'Die ältesten klaren Spuren des Lebens sind Matten aus Mikroben in flachen Meeren. Die nächsten drei Milliarden Jahre ist fast alles, was lebt, zu klein, um es zu sehen.',
@@ -57,7 +57,7 @@ export const DE = {
         body:'Das Eis erreicht die Tropen und bedeckt vielleicht Millionen Jahre lang den ganzen Planeten. Kohlendioxid aus Vulkanen beendet schließlich den Frost, und bald darauf erscheinen komplexe Tiere.',
         note:'Gletscherablagerungen, die nahe am Äquator entstanden, sind ein starker Beleg. Ob die Ozeane ganz zufroren oder in den Tropen offenes Wasser blieb, ist umstritten. Es gab mindestens zwei solche Phasen.'},
       rings: {title:'Die Ringe des Saturn', date:'Vielleicht vor 100 bis 400 Millionen Jahren',
-        body:'Nach Messungen der Sonde Cassini sind die hellen Ringe wohl jung, vielleicht Reste eines Mondes, den Gezeitenkräfte zerrissen haben.',
+        body:'Nach Messungen der Sonde Cassini sind Saturns Ringe wohl jung. Vielleicht sind sie die Reste eines Mondes, den Gezeitenkräfte zerrissen haben.',
         note:'Für junge Ringe spricht: Sie sind hell, fast reines Eis und überraschend leicht. Für alte Ringe spricht: Sie reinigen sich vielleicht selbst, und das würde ihr Alter verbergen. Der von Gezeitenkräften zerrissene Mond ist eine von mehreren Entstehungsgeschichten.'},
       impact: {title:'Der Einschlag von Chicxulub', date:'Vor 66 Millionen Jahren', span:'in Minuten vorbei',
         body:'Ein etwa zehn Kilometer großer Brocken schlägt im heutigen Mexiko ein. Staub und Ruß verdunkeln den Himmel, und drei Viertel aller Arten sterben aus. Als die Luft aufklart, erben die Säugetiere das Land.',
@@ -66,7 +66,7 @@ export const DE = {
         body:'Zum ersten Mal umkreist etwas einen Planeten, das auf ihm gebaut wurde. Liefe diese Zeitleiste gleichmäßig, würde alles seit diesem Tag drei Millionstelsekunden dauern.',
         note:'Eine historische Tatsache. Der Start erfolgte nachts in Baikonur im heutigen Kasachstan. Die Lichter der Städte liegen dort, wo es heute am hellsten ist, nur ausgedünnt; der Satellit und seine Spur sind viel größer gezeichnet als in Wirklichkeit, und seine Lichtpulse stehen für die Pieptöne seines Senders.'},
       phobos: {title:'Ein Ring für den Mars', date:'In 20 bis 40 Millionen Jahren',
-        body:'Phobos kommt dem Mars jedes Jahr etwa zwei Zentimeter näher. Gezeitenkräfte werden den brüchigen Mond wahrscheinlich zerreißen und die Trümmer zu einem Ring verteilen.',
+        body:'Phobos kommt dem Mars jedes Jahr etwa zwei Zentimeter näher. Gezeitenkräfte werden ihn wahrscheinlich zerreißen und die Trümmer zu einem Ring verteilen.',
         note:'Die Annäherung ist gemessen. Ob Phobos zu einem Ring zerbricht oder weitgehend in einem Stück abstürzt, hängt von seiner Festigkeit ab; bei einem losen Schutthaufen ist ein Ring wahrscheinlicher.'},
       dry: {title:'Die Erde trocknet aus', date:'In etwa 1 Milliarde Jahren',
         body:'Die Sonne wird heller, und laut Modellen entweicht Wasserdampf schneller ins All, als er zurückkehrt, bis die Ozeane verschwunden sind.',
@@ -102,6 +102,7 @@ export const DE = {
     'about.title': 'Über diesen Film',
     'about.text': 'Die Geschichte und die erwartete Zukunft des Sonnensystems in 21 Ereignissen. Die Bilder entstehen live in Ihrem Browser. Mond, Mars, die heutige Erde und der Sternenhimmel stammen aus Karten von Raumsonden; die Kollision, aus der der Mond entsteht, der Rauch und die Wolken der Riesenplaneten stammen aus Computersimulationen; der Rest ist generiert.',
     'about.clock': 'Die laufende Uhr im Film zeigen (Taste C)',
+    'about.voice': 'Erzählstimme im Film (Taste V)',
     'about.science': 'Die Wissenschaft hinter diesem Ereignis',
 
     'edit.title': 'Ihre Textänderungen',
@@ -153,6 +154,8 @@ export const DE = {
     'made.6': 'Die ganze Szene mit jeder Bahn und jedem Einschlag hängt allein von der Stelle auf der Zeitleiste ab, daher ist jeder Moment direkt erreichbar.',
     'made.7': 'Auf langsameren Geräten sinkt die Auflösung automatisch.',
 
+    'made.8': 'Die Erzählstimme ist künstlich. Sie wurde mit Qwen3-TTS nach einer Beschreibung entworfen; keine echte Person wurde nachgeahmt.',
+
     'maps.title': 'Karten und Werkzeuge',
     'maps.1': 'Mond: <a href="https://svs.gsfc.nasa.gov/4720">CGI Moon Kit</a>, Scientific Visualization Studio der NASA, aus Daten des Lunar Reconnaissance Orbiter.',
     'maps.2': 'Mars: <a href="https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m">Farbmosaik der Viking-Sonden</a>, NASA/JPL/USGS, und <a href="https://pds-geosciences.wustl.edu/missions/mgs/mola.html">Höhen vom Laser-Höhenmesser MOLA</a>, NASA.',
@@ -173,6 +176,7 @@ export const DE = {
     track: ['Zeitleiste'],
     pause: ['Pause', 'Anhalten oder weiter (Leertaste)'],
     music: ['Musik', 'Musik (M)'],
+    voice: ['Erzählstimme', 'Erzählstimme (V)'],
     science: ['Die Wissenschaft hinter diesem Ereignis', 'Die Wissenschaft hinter diesem Ereignis (I)'],
     full: ['Vollbild', 'Vollbild (F)'],
     exit: ['Film verlassen', 'Film verlassen (Esc)'],

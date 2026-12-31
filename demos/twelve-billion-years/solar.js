@@ -11,6 +11,7 @@ import { makeFx } from './fx.js';
 import { loadTheia } from './theia.js';
 import { loadSputnik } from './sputnik.js';
 import { DE, lang, say, onLang } from './lang.js';
+import { VOICE } from './voice.js';
 
 const $ = id => document.getElementById(id);
 const V3 = THREE.Vector3, SRGB = THREE.SRGBColorSpace;
@@ -631,7 +632,10 @@ const SHOTS = [
   [{p:0,k:'wide',d:[100,170],az:[235,256],el:[24,30],orbits:.25,labels:1},{p:.42,k:'wide',d:[170,330],az:[256,276],el:[30,36],orbits:.25,labels:1,cue:'pull back over the whole system'},{p:.70,cut:1,k:'wide',d:[30,6.5],az:[300,316],el:[10,6],cue:'the shell thins away; slow push in on the white dwarf, alone'},{p:.92,k:'wide',d:[6.5,6.2],az:[316,318],el:[6,6],cue:'the push in ends; the white dwarf is held to the end'}],   // the last shot goes in on what is left and stays there
 ];
 /* when each sentence of an event's text comes up in the tour, as a fraction of the event; without an entry the sentences share the time by length */
-const SYNC = { 0:[.16,.42], 1:[.13,.50], 2:[.15,.45], 3:[.15,.56], 4:[.11,.406,.5842], 5:[.17,.46], 6:[.13,.42], 8:[.40,.66], 12:[.19,.62], 14:[.15,.39,.80], 19:[.11,.36,.67], 20:[.10,.72] };
+/* When each sentence comes, in seconds after its event begins, for the captions and the narrator. The sentences keep clear of the strong places of the score:
+   HUSH lists those as [event, from, to]; nothing is said there, and a caption is gone before one begins. */
+const SAY = [[4.9,11.6],[1.2,6.8,28.8],[1.4,22.5],[1.6,11.2,22.4],[4.9,24.4,27.3],[9.8,16.5],[1.2,7.6,25.6],[1.2,18.4],[9.6,15.3],[.8,6.8],[4.7,11.2],[1.2,8.9],[3,11.2],[.9,19.3],[5,16.4,26.2],[5.5,13],[4.6,10.6],[1.4],[1.2,14.9],[1.5,10.8,28.3],[17.2,31]];
+const HUSH = [[1,14,28.5],[2,9.5,22.3],[3,16.5,22.2],[4,13.5,24.2],[5,5.2,9.7],[6,11.7,25.4],[7,13.6,17.6],[9,14.2,20],[12,19,22],[13,5.8,19],[14,11.5,16.2],[14,22.5,26],[19,14.5,28],[19,31.3,44],[20,0,17]];
 const UP = new V3(0,1,0), ORIGIN = new V3();
 let portrait = false;
 const _a = new V3(), _b = new V3(), _c = new V3();
@@ -1054,7 +1058,7 @@ const sentences = x => x.replace(/([.!?])\s+(?=[A-ZÄÖÜ0-9“„"‘(−+])/g,
 const T_TITLE = 4.3, T_CAP = 4.9;
 /* Five chapters. Only a chapter opens with a title card and a fade through black; the events inside it are joined by cuts and named by a small line. */
 const CHAP = [0,0,0,0, 1,1,1,1, 2,2, 3,3,3,3,3,3, 4,4,4,4,4];
-const chapStart = e => e === 0 || CHAP[e] !== CHAP[e-1], tCap = e => chapStart(e) ? T_CAP : 1.2;
+const chapStart = e => e === 0 || CHAP[e] !== CHAP[e-1];
 const RUN_ON = new Set([1]);   // events that begin without the dip in brightness, because the camera and the picture run on from the event before: the cloud into the birth of the Sun (Andreas, 20 December 2026)
 /* The running clock: where each event stands, in years from 1957 (Venus has no date; its number is only used to run the clock on). It crawls within an event, races to the next one at its end, and stands still in 1957. */
 const YR = [-4.6e9,-4.6e9,-4.598e9,-4.595e9,-4.5e9,-4.48e9,-4.45e9,-4.4e9,-3.8e9,-3.6e9,-3.5e9,-2.4e9,-7e8,-2e8,-6.6e7,0,3e7,1e9,4.5e9,5e9,8e9], YR_NONE = 9, CLOCK_RACE = 1.8;
@@ -1072,10 +1076,8 @@ function clockText(v){ const y = Math.abs(v); if (y < .5) return say('<b>4 Octob
   return v < 0 ? '<b>'+n+'</b> years ago' : 'in <b>'+n+'</b> years'; }
 let sched = null;
 function schedule(e){
-  const ss_ = sentences(EV[e].body), D = DUR[e], t1 = D-1.6, c0 = tCap(e); let starts;
-  if (SYNC[e] && SYNC[e].length === ss_.length) starts = SYNC[e].map(q => Math.max(timeOf(e,q)-CUM[e], c0));
-  else { const w = ss_.map(x => 2+x.length/16), tot = w.reduce((a,b) => a+b, 0); let acc = c0; starts = w.map(x => { const r = acc; acc += x/tot*(t1-c0); return r; }); }
-  return {e, ss:ss_, starts, end:t1, hold:ss_.map(x => clamp(2.6+x.length/15, 4, 8))};   // a caption leaves once it has been read; the picture then stands alone
+  const ss_ = sentences(EV[e].body), D = DUR[e], t1 = D-.6, starts = ss_.map((x,i) => SAY[e][i] ?? Math.max(t1-3, 0));   // an edited text may have a sentence too many
+  return {e, ss:ss_, starts, end:t1, hold:ss_.map((x,i) => { const h = HUSH.find(h => h[0] === e && h[1] > starts[i]); return Math.min(clamp(2.6+x.length/15, 4, 10.5), h ? h[1]-starts[i] : 99); })};   // a caption leaves once it has been read; the picture then stands alone
 }
 function cineText(e, tEv, jump){
   if (!sched || sched.e !== e) sched = schedule(e);
@@ -1083,7 +1085,7 @@ function cineText(e, tEv, jump){
   const cs = chapStart(e), t0 = cs ? T_CAP : .6;
   cEl.title.classList.toggle('in', cs && tEv > .45 && tEv < T_TITLE);
   cEl.tag.classList.toggle('in', tEv >= t0);
-  let i = -1; if (tEv >= tCap(e) && tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
+  let i = -1; if (tEv < sched.end) for (let k=0;k<sched.ss.length;k++) if (tEv >= sched.starts[k]) i = k;
   if (i >= 0 && tEv > sched.starts[i]+sched.hold[i]) i = -1;
   const shS = shotAt(e, clamp(tEv/DUR[e],0,1)).sh, nmS = shS.nm && nameOf(shS.b); set(cEl.k, tEv >= t0 && tEv < sched.end ? (nmS ? esc(nmS) : esc(ev.title)+(clockOn ? '' : ' · '+esc(ev.date))) : ''); set(cEl.b, i >= 0 ? esc(sched.ss[i]) : '');
   const ck = $('cClock'), show = clockOn && tEv >= t0; ck.classList.toggle('in', show);
@@ -1135,7 +1137,7 @@ function nameAll(){
   for (const name of ORDER) labelEls[name].textContent = nameOf(name);
 }
 nameAll();
-onLang(() => { fillTexts(); nameAll(); if (curE >= 0) showEvent(curE, true); refreshJson(); if (editing) fillX(); });
+onLang(() => { fillTexts(); nameAll(); voiceLang(); if (curE >= 0) showEvent(curE, true); refreshJson(); if (editing) fillX(); });
 function updateBar(){
   const f = playT/TOTAL*100; $('fill').style.width = f+'%';
   $('clock').textContent = fmt(playT)+' / '+fmt(TOTAL); track.setAttribute('aria-valuenow', Math.round(f));
@@ -1144,7 +1146,7 @@ function updateBar(){
 
 /* ---------- modes: the tour (cine) and exploring ---------- */
 const cineBar = (ms = 2800) => { if (!cine) return; document.body.classList.add('cbar'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (cine && playing) document.body.classList.remove('cbar'); }, ms); };
-function setPlaying(v, ring){ playing = v; if (!v && AC && !ring) musStop(); $('cPause').setAttribute('aria-pressed', v ? 'false' : 'true'); if (cine) cineBar(); }
+function setPlaying(v, ring){ playing = v; if (!v && AC && !ring) { musStop(); voiceStop(); } $('cPause').setAttribute('aria-pressed', v ? 'false' : 'true'); if (cine) cineBar(); }
 function setCine(on){
   if (on && editing) setEditing(false);
   cine = on; document.body.classList.toggle('cine', on); if (!on) { document.body.classList.remove('cbar'); clearTimeout(barTimer); }
@@ -1152,7 +1154,7 @@ function setCine(on){
 }
 function startTour(){ if (playT >= TOTAL-0.01) goTo(0); if (playT < 0.01) { preOn = true; preT = 0; } $('outro').hidden = true; setCine(true); setPlaying(true); cineBar(4000); }
 function leaveTour(ring){ preOn = postOn = false; setPlaying(false, ring === true); setCine(false); }
-const goTo = t => { preOn = postOn = false; playT = t; if (AC) musStop(.12); };   // every jump in time goes through here, so the score starts again from the new place
+const goTo = t => { preOn = postOn = false; playT = t; if (AC) { musStop(.12); voiceStop(.1); } };   // every jump in time goes through here, so the score starts again from the new place
 function jump(i){ preOn = postOn = false; i = clamp(i,0,N-1); goTo(CUM[i]+0.001); $('outro').hidden = true; }
 function begin(play){ started = true; document.body.classList.remove('pre'); $('intro').classList.add('out'); setTimeout(() => $('intro').hidden = true, 900); if (play) { setSound(true); startTour(); } else { setCine(false); setPlaying(false); } }
 $('btnStart').onclick = () => begin(true);
@@ -1185,7 +1187,7 @@ window.addEventListener('keydown', ev => {
   if (ev.code === 'Space') { ev.preventDefault(); if (!started) begin(true); else if (cine) setPlaying(!playing); else startTour(); }
   else if (ev.key === 'ArrowRight') jump(curE+1); else if (ev.key === 'ArrowLeft') jump(curE-1);
   else if (ev.key === 'Escape') { if ($('panel').classList.contains('open')) setInfo(false); else if (cine) leaveTour(); }
-  else if (k === 'f') toggleFull(); else if (k === 'm') setSound(!sndOn); else if (k === 'i' && started) setInfo(!$('panel').classList.contains('open')); else if (k === 'c') setClock(!clockOn);
+  else if (k === 'f') toggleFull(); else if (k === 'm') setSound(!sndOn); else if (k === 'i' && started) setInfo(!$('panel').classList.contains('open')); else if (k === 'c') setClock(!clockOn); else if (k === 'v' && VOICE[lang]) setVoice(!voiceOn);
   if (cine) cineBar();
 });
 
@@ -1238,7 +1240,8 @@ window.addEventListener('resize', () => { resize(); fitTitle(); }); resize();
    While a score plays, the film's clock follows it. While one loads, the film waits, for up to 20 seconds. With sound off, or for events without a score, the clock runs by itself. */
 const SCORES = [ {file:'0-signal', t0:.5-PRE, t1:0}, {file:'1-out-of-dust', from:0, to:4}, {file:'2-the-violent-age', from:4, to:8}, {file:'3-three-worlds', from:8, to:10},
   {file:'4-the-living-planet', from:10, to:16}, {file:'5-what-comes-after', from:16, to:21}, {file:'6-dust', t0:TOTAL, t1:TOTAL+POST} ].map(x => ({t0:CUM[x.from], t1:CUM[x.to], ...x}));
-let AC = null, sndOn = false, musWait = 0;
+let AC = null, BUS = null, sndOn = false, musWait = 0;   // BUS carries the music, so that it can step back while the narrator speaks
+function audioOn(){ if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); BUS = AC.createGain(); BUS.connect(AC.destination); } AC.resume(); }
 const musBufs = new Map(), musLive = new Map();   // score -> {buf, failed}; score -> {src, g, at}, at the context time of its beginning
 const musBytes = sc => sc.bytes || (sc.bytes = fetch('music/'+sc.file+'.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }));
 function musLoad(sc){
@@ -1249,7 +1252,7 @@ function musLoad(sc){
 }
 function musStart(sc, when, offset){
   const e = musBufs.get(sc), g = AC.createGain(), src = AC.createBufferSource();
-  src.buffer = e.buf; src.connect(g); g.connect(AC.destination);
+  src.buffer = e.buf; src.connect(g); g.connect(BUS);
   if (offset > .02) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when+.08); }
   src.start(when, offset); const p = {src, g, at:when-offset};
   src.onended = () => { if (musLive.get(sc) === p) musLive.delete(sc); };
@@ -1275,11 +1278,37 @@ function musClock(dt, T = playT){
 }
 function setSound(on){
   if (!SCORE_OK) { sndOn = false; return; }
-  try { if (on && !AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (on) AC.resume(); else if (AC) musStop(); sndOn = on; } catch (e) { sndOn = false; }
+  try { if (on) audioOn(); else if (AC) musStop(); sndOn = on; } catch (e) { sndOn = false; }
   $('cSnd').setAttribute('aria-pressed', sndOn ? 'true' : 'false');
 }
 $('cSnd').onclick = () => { cineBar(); setSound(!sndOn); };
-document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn) AC.resume(); } });
+document.addEventListener('visibilitychange', () => { if (AC) { if (document.hidden) AC.suspend(); else if (sndOn || voiceOn) AC.resume(); } });
+/* ---------- the narrator ----------
+   voice.js lists, for each language that has one, every sentence as [film time, seconds, dB the music steps back, file]. It is written by _dev/tby-blender/narration.
+   The sentences are loaded shortly before they are due and played through the same clock as the score. The voice is a switch of its own: it also speaks when the music is off. */
+let voiceOn = true, vLive = null, duckNow = 0; try { voiceOn = localStorage.getItem('tby-voice') !== '0'; } catch (e) {}
+const vBufs = new Map(), vLines = {}; for (const k in VOICE) vLines[k] = VOICE[k].map(([at,s,duck,file]) => ({at, s, duck, file}));
+function vLoad(l){ const e = {buf:null}; vBufs.set(l, e); fetch(new URL('voice/'+l.file, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => { const r = AC.decodeAudioData(b, ok, no); if (r && r.catch) r.catch(() => {}); })).then(b => e.buf = b).catch(() => {}); }
+function voiceStop(fade = .12){ if (vLive) { const t = AC.currentTime, g = vLive.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t+fade); try { vLive.src.stop(t+fade+.03); } catch (e) {} vLive = null; } duckTo(0); }
+function duckTo(dB){ if (dB === duckNow || !BUS) return; duckNow = dB; const t = AC.currentTime, g = BUS.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(Math.pow(10, -dB/20), t, dB ? .15 : .45); }
+function voiceClock(T){
+  if (!AC || AC.state !== 'running' || musWait) return;
+  const L = voiceOn && vLines[lang] || []; let duck = 0, due = null;
+  for (const l of vBufs.keys()) if (!L.includes(l) || l.at < T-20 || l.at > T+45) vBufs.delete(l);
+  for (const l of L) { if (l.at > T-l.s && l.at < T+30 && !vBufs.has(l)) vLoad(l); const e = vBufs.get(l); if (!e || !e.buf) continue;
+    if (T > l.at-.5 && T < l.at+l.s+.1) duck = l.duck; if (T > l.at-.1 && T < l.at+l.s-.15) due = l; }
+  if (vLive && (!L.includes(vLive.l) || T < vLive.l.at-.6 || T > vLive.l.at+vLive.l.s+.4)) voiceStop();
+  duckTo(duck);
+  if (due && (!vLive || vLive.l !== due)) { voiceStop(); duckTo(duck); const off = T-due.at > .15 ? T-due.at : 0, when = AC.currentTime+Math.max(.01, due.at-T), src = AC.createBufferSource(), g = AC.createGain();
+    src.buffer = vBufs.get(due).buf; src.connect(g); g.connect(AC.destination); if (off) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when+.08); } src.start(when, off); vLive = {l:due, src, g, at:when-off}; }
+}
+function setVoice(on){ voiceOn = on; if (on) { try { audioOn(); } catch (e) {} } else if (AC) voiceStop(); $('cVoice').setAttribute('aria-pressed', on); $('optVoice').checked = on; try { localStorage.setItem('tby-voice', on ? '1' : '0'); } catch (e) {} }
+function voiceLang(){ if (AC) voiceStop(); document.body.classList.toggle('novoice', !VOICE[lang]); }
+$('cVoice').onclick = () => { cineBar(); setVoice(!voiceOn); }; $('optVoice').onchange = ev => setVoice(ev.target.checked);
+$('cVoice').setAttribute('aria-pressed', voiceOn); $('optVoice').checked = voiceOn; voiceLang();
+/* what is said when, with the opening and the closing line: for making the narrator's files */
+function lines(){ return [{id:'hook', at:-PRE+7, text:TEXTS.hook}, ...EV.flatMap((ev,e) => { const sc = schedule(e); return sc.ss.map((x,i) => ({id:ev.id+'-'+(i+1), at:CUM[e]+sc.starts[i], text:x})); }), {id:'coda', at:TOTAL+4.5, text:TEXTS.coda}]; }
+
 if (SCORE_OK) musBytes(SCORES[0]).catch(() => {});   // the first score comes in while the opening screen stands
 
 /* ---------- main loop ---------- */
@@ -1288,14 +1317,14 @@ function step(dt){
   if (jobs.length) { const n = QO.bakeAll ? jobs.length : 1; for (let i=0;i<n && jobs.length;i++) { jobs.shift()(); jobsDone++; } $('prep').style.opacity = jobs.length ? 1 : 0; if (jobs.length) $('prep').firstElementChild.style.width = (jobsDone/jobsTotal*100)+'%'; }
   simT += dt; U.time.value = simT; grade.uniforms.uTime.value = simT;
   if (preOn && cine) {   // cold open
-    if (playing) preT += musClock(dt, preT-PRE); if (preT >= PRE) { preOn = false; playT = 0; curE = -1; } else {
+    if (playing) { preT += musClock(dt, preT-PRE); voiceClock(preT-PRE); } if (preT >= PRE) { preOn = false; playT = 0; curE = -1; } else {
       const Ts = CUM[15]+clamp(preT-.5, .2, 17.5), Ls = locate(Ts); applyState(Ts, simT); updateCamera(Ls.e, Ls.p, simT); applyState(Ts, simT);
       grade.uniforms.uFade.value = ss(1,2.6,preT)*(1-ss(16.2,18.2,preT)); composer.render(dt); updateLabels(); updateBar(); preText(); return; } }
   if (postOn && cine) {   // coda
-    if (playing) postT += musClock(dt, TOTAL+postT); if (postT >= POST) { postOn = false; showEnd(); } else {
+    if (playing) { postT += musClock(dt, TOTAL+postT); voiceClock(TOTAL+postT); } if (postT >= POST) { postOn = false; showEnd(); } else {
       const Ts = CUM[0]+1.5+postT*.35, Ls = locate(Ts); applyState(Ts, simT); updateCamera(Ls.e, Ls.p, simT); applyState(Ts, simT);
       grade.uniforms.uFade.value = ss(.6,3.5,postT)*(1-ss(POST-3.2,POST-.6,postT)); grade.uniforms.uFlash.value = 0; composer.render(dt); updateLabels(); updateBar(); postText(); return; } }
-  if (playing) { playT += musClock(dt); if (playT >= TOTAL) { playT = TOTAL; if (cine) { postOn = true; postT = 0; } else showEnd(); } }
+  if (playing) { playT += musClock(dt); if (cine) voiceClock(playT); if (playT >= TOTAL) { playT = TOTAL; if (cine) { postOn = true; postT = 0; } else showEnd(); } }
   const T = Math.min(playT, TOTAL-0.002), L = locate(T);
   let jumped = false;
   if (L.e !== curE) { const first = curE < 0; curE = L.e; showEvent(curE, first); jumped = true; }
@@ -1353,4 +1382,4 @@ function cues(){ const out = [], add = (t, kind, label, e) => out.push({t:+t.toF
   add(TOTAL,'coda','film time ends; the coda begins in black',N); add(TOTAL+.6,'coda','fade in on a cloud like the first one (full by 3.5 s)',N); add(TOTAL+4.5,'text',TEXTS.coda,N); add(TOTAL+11.5,'text-out','',N); add(TOTAL+POST-3.2,'fade-out','the cloud fades to black, black from '+(POST-.6)+' s',N);
   add(TOTAL+POST,'end','end card',N);
   return out.sort((x,y) => x.t-y.t); }
-window.__tby = { pre(t){ preOn = true; preT = t; }, post(t){ playT = TOTAL; postOn = true; postT = t; }, cues, total: TOTAL, pre_s: PRE, coda_s: POST, chap: CHAP, chapters: CHN, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, events: EV, sentences, SYNC };
+window.__tby = { pre(t){ preOn = true; preT = t; }, post(t){ playT = TOTAL; postOn = true; postT = t; }, cues, lines, hush: HUSH.map(([e,a,b]) => [CUM[e]+a, CUM[e]+b]), total: TOTAL, pre_s: PRE, coda_s: POST, chap: CHAP, chapters: CHN, stop(){ looping = false; }, seek(t){ goTo(t); }, sound:setSound, music: () => ({on:sndOn, ctx:AC && AC.state, live:[...musLive].map(([sc,p]) => ({file:sc.file, t:+(sc.t0+AC.currentTime-p.at).toFixed(3)})), held:[...musBufs].map(([sc,e]) => [sc.file, e.failed ? 'failed' : e.buf ? +e.buf.duration.toFixed(2) : 'loading'])}), step, begin, startTour, leaveTour, state: () => ({playT, curE, DPR, cine, playing, jobs:jobs.length}), cum: CUM, dur: DUR, events: EV, sentences, SAY, voice: () => ({on:voiceOn, line:vLive && vLive.l.file, t:vLive && +(AC.currentTime-vLive.at).toFixed(2), duck:duckNow, held:vBufs.size}) };
