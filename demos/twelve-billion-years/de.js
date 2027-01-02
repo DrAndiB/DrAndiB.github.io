@@ -154,7 +154,7 @@ export const DE = {
     'made.6': 'Die ganze Szene mit jeder Bahn und jedem Einschlag hängt allein von der Stelle auf der Zeitleiste ab, daher ist jeder Moment direkt erreichbar.',
     'made.7': 'Auf langsameren Geräten sinkt die Auflösung automatisch.',
 
-    'made.8': 'Die Erzählstimme ist künstlich. Sie wurde mit Qwen3-TTS nach einer Beschreibung entworfen; keine echte Person wurde nachgeahmt.',
+    'made.8': 'Die Erzählstimme ist künstlich und mit Qwen3-TTS gemacht. Die deutsche Stimme wurde nach einer Beschreibung entworfen, die englische baut auf einer britischen Stimme des freien Sprachmodells Kokoro auf.',
 
     'maps.title': 'Karten und Werkzeuge',
     'maps.1': 'Mond: <a href="https://svs.gsfc.nasa.gov/4720">CGI Moon Kit</a>, Scientific Visualization Studio der NASA, aus Daten des Lunar Reconnaissance Orbiter.',
